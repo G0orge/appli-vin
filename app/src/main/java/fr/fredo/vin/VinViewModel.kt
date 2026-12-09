@@ -19,7 +19,7 @@ sealed interface Ecran {
     data object Cave : Ecran
     data class Lecture(val photo: Bitmap) : Ecran
     /** Après la 1re photo : on propose la contre-étiquette pour fiabiliser la lecture. */
-    data class DeuxiemePhoto(val photo: Bitmap, val jpeg: ByteArray, val lecture: Lecture) : Ecran
+    data class DeuxiemePhoto(val photo: Bitmap, val jpeg: ByteArray, val lecture: TexteEtiquette) : Ecran
     /** Fiche d'une bouteille : nouvelle (après un scan) ou déjà en cave. */
     data class Fiche(
         val bouteille: BouteilleCave,

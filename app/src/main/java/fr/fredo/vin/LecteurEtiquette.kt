@@ -9,7 +9,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.tasks.await
 
-data class Lecture(val lignes: List<String>, val codesBarres: List<String>)
+data class TexteEtiquette(val lignes: List<String>, val codesBarres: List<String>)
 
 /** Lit le texte et le code-barres de l'étiquette directement sur le téléphone (ML Kit, sans Internet, gratuit). */
 object LecteurEtiquette {
@@ -22,7 +22,7 @@ object LecteurEtiquette {
         )
     }
 
-    suspend fun lire(photo: Bitmap): Lecture {
+    suspend fun lire(photo: Bitmap): TexteEtiquette {
         val image = InputImage.fromBitmap(photo, 0)
         val texte = lecteur.process(image).await()
         // Les plus gros textes (nom du château, appellation) d'abord : ils sont en général plus importants.
@@ -31,6 +31,6 @@ object LecteurEtiquette {
             .sortedByDescending { it.boundingBox?.height() ?: 0 }
             .map { it.text }
         val codes = runCatching { scanner.process(image).await().mapNotNull { it.rawValue } }.getOrDefault(emptyList())
-        return Lecture(lignes, codes)
+        return TexteEtiquette(lignes, codes)
     }
 }
