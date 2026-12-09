@@ -278,8 +278,12 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     var confirmerSuppression by remember { mutableStateOf(false) }
 
     val annee = millesime.toIntOrNull()?.takeIf { it in 1900..vm.anneeCourante }
-    val photo = remember(fiche) {
-        fiche.jpeg?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+    val photoChoisie by vm.photoChoisie.collectAsStateWithLifecycle()
+    val photoInternet by vm.photoInternet.collectAsStateWithLifecycle()
+    val infoPhoto by vm.infoPhoto.collectAsStateWithLifecycle()
+    val photo = remember(fiche, photoChoisie) {
+        photoChoisie?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+            ?: fiche.jpeg?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
             ?: fiche.bouteille.photo?.let { Photos.miniature(it, 900) }
     }
 
@@ -287,7 +291,26 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        photo?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(200.dp), contentScale = ContentScale.Fit) }
+        photo?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(220.dp), contentScale = ContentScale.Fit) }
+        if (photoChoisie != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Photo : Open Food Facts (CC BY-SA)", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = vm::remettreMaPhoto) { Text("Remettre ma photo") }
+            }
+        }
+        photoInternet?.let { p ->
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Une photo de ce vin existe sur Internet", fontWeight = FontWeight.SemiBold)
+                    Text("${p.nomProduit} · ${p.source}", style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = vm::utiliserPhotoInternet) { Text("Utiliser cette photo") }
+                        TextButton(onClick = vm::ignorerPhotoInternet) { Text("Non merci") }
+                    }
+                }
+            }
+        }
+        infoPhoto?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
         if (fiche.nouvelle && fiche.jpeg != null) {
             Text(
@@ -299,6 +322,12 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
 
         OutlinedTextField(producteur, { producteur = it }, Modifier.fillMaxWidth(),
             label = { Text("Domaine / château / cuvée") }, singleLine = true)
+        if (fiche.autresNoms.isNotEmpty()) {
+            Text("Autres noms lus sur l'étiquette (touche pour choisir) :", style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                fiche.autresNoms.forEach { nom -> AssistChip(onClick = { producteur = nom }, label = { Text(nom) }) }
+            }
+        }
         ChoixAppellation(appellation) { appellation = it }
         OutlinedTextField(
             millesime, { s -> millesime = s.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(),
@@ -315,6 +344,13 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         appellation?.let { ap -> Conseils(ap, annee, vm.anneeCourante) }
 
         OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note perso (emplacement, prix…)") })
+        if (photoInternet == null && photoChoisie == null) {
+            OutlinedButton(
+                onClick = { vm.chercherPhoto(fiche.codeBarres, producteur, appellation?.nom) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = producteur.isNotBlank() || fiche.codeBarres != null,
+            ) { Text("Chercher une plus belle photo sur Internet") }
+        }
 
         Button(
             onClick = {

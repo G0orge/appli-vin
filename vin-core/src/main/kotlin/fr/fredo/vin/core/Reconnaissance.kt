@@ -6,6 +6,8 @@ data class Identification(
     val appellation: Appellation?,
     val millesime: Int?,
     val texteLu: String,
+    /** Autres noms plausibles lus sur l'étiquette, pour corriger le domaine en un clic. */
+    val autresNoms: List<String> = emptyList(),
 )
 
 object Reconnaissance {
@@ -39,7 +41,8 @@ object Reconnaissance {
         if (appellation?.nom == "Champagne" && millesime != null) {
             appellation = BaseAppellations.toutes.first { it.nom == "Champagne millésimé" }
         }
-        return Identification(trouverProducteur(lignes, appellation), appellation, millesime, texte)
+        val noms = candidatsProducteur(lignes, appellation)
+        return Identification(noms.firstOrNull().orEmpty(), appellation, millesime, texte, noms.drop(1).take(5))
     }
 
     fun trouverAppellation(texteNormalise: String): Appellation? {
@@ -114,16 +117,66 @@ object Reconnaissance {
         return candidats.max()
     }
 
-    private fun trouverProducteur(lignes: List<String>, appellation: Appellation?): String {
+    private val misEnBouteille = Regex(
+        "MIS(E)? EN BOUTEILLES? (AU|A LA|AUX|PAR( LE| LA)?|DANS NOS CAVES PAR) (.+)",
+    )
+    private val finAdresse = Regex(" (A|F|FR|SCEA|SARL|SAS|EARL|GFA|SA) | \\d{5}")
+
+    /**
+     * Noms de domaine plausibles, du plus probable au moins probable.
+     * 1. « Mis en bouteille au Château X » (contre-étiquette), 2. lignes avec Château / Domaine / Clos…,
+     * 3. grandes lignes qui ressemblent à un nom (lettres, mots de 3 lettres ou plus, pas de ponctuation bizarre).
+     */
+    fun candidatsProducteur(lignes: List<String>, appellation: Appellation?): List<String> {
         val propres = lignes.map { it.trim() }.filter { it.length >= 3 }
-        val avecMot = propres.firstOrNull { motsProducteur.containsMatchIn(it) && it.length <= 60 }
-        if (avecMot != null) return enTitre(avecMot)
         val nomsAppellation = appellation?.let { (listOf(it.nom) + it.alias).map(Texte::normaliser) }.orEmpty()
-        return propres.firstOrNull { l ->
-            val n = Texte.normaliser(l)
-            n.length >= 4 && !annee.matches(n) && nomsAppellation.none { n.contains(it) } &&
-                !n.contains("APPELLATION") && !n.contains("GRAND VIN")
-        }?.let(::enTitre).orEmpty()
+        val resultat = LinkedHashMap<String, String>() // clé normalisée -> texte affiché
+
+        fun ajouter(brut: String) {
+            val t = brut.trim().trim(',', '.', '-', ' ')
+            val n = Texte.normaliser(t)
+            if (n.length < 4 || n in resultat) return
+            if (resultat.keys.any { it.contains(n) || n.contains(it) }) return
+            resultat[n] = enTitre(t)
+        }
+
+        for (l in propres) {
+            val m = misEnBouteille.find(Texte.normaliser(l)) ?: continue
+            val suite = m.groupValues.last()
+            val coupe = finAdresse.find(" $suite ")?.let { suite.substring(0, maxOf(0, it.range.first - 1)) } ?: suite
+            if (motsProducteur.containsMatchIn(coupe) && coupe.split(' ').size in 2..6) {
+                // On retrouve la forme d'origine (avec accents) dans la ligne si possible.
+                val debut = motsProducteur.find(l)?.range?.first
+                ajouter(if (debut != null) l.substring(debut).split(',')[0].take(coupe.length + 5) else coupe)
+            }
+        }
+        propres.filter { motsProducteur.containsMatchIn(it) && it.length <= 50 && !misEnBouteille.containsMatchIn(Texte.normaliser(it)) }
+            .sortedBy { motsProducteur.find(it)!!.range.first } // « Château X » avant « … du Château »
+            .forEach { ajouter(it.substring(motsProducteur.find(it)!!.range.first)) }
+        propres.filter { ressembleAUnNom(it, nomsAppellation) }.take(4).forEach(::ajouter)
+        return resultat.values.toList()
+    }
+
+    private val motsGeneriques = setOf(
+        "GRAND", "VIN", "VINS", "APPELLATION", "CONTROLEE", "PROTEGEE", "MIS", "BOUTEILLE", "PRODUCT", "PRODUIT",
+        "FRANCE", "WINE", "RED", "WHITE", "ROUGE", "BLANC", "ROSE", "CONTIENT", "SULFITES", "ALC", "VOL", "CL", "ML",
+        "BRUT", "SEC", "DEMI", "CRU", "CLASSE", "RECOLTE", "MILLESIME", "PREMIER", "CUVEE", "RESERVE", "OF",
+    )
+
+    /** Écarte les bribes illisibles (« Dew.a »), les mentions légales et le nom de l'appellation. */
+    private fun ressembleAUnNom(ligne: String, nomsAppellation: List<String>): Boolean {
+        if (ligne.length > 40 || ligne.any { it.isDigit() }) return false
+        if (Regex("[.:;/|_()\\[\\]{}<>@#%*+=?!]").containsMatchIn(ligne)) return false
+        val lettres = ligne.count { it.isLetter() }
+        if (lettres < 6 || lettres < ligne.length * 0.85) return false
+        val n = Texte.normaliser(ligne)
+        val mots = n.split(' ')
+        if (mots.size !in 1..5 || mots.any { it.length < 2 }) return false
+        if (mots.size == 1 && n.length < 6) return false
+        if (mots.count { it in motsGeneriques } * 2 >= mots.size) return false
+        if (nomsAppellation.any { n.contains(it) || it.contains(n) }) return false
+        if (BaseAppellations.toutes.any { Texte.normaliser(it.nom) == n }) return false
+        return true
     }
 
     private fun enTitre(s: String): String =

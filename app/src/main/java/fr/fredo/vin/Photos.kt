@@ -54,7 +54,8 @@ object Photos {
     private fun dossierEtiquettes(context: Context) = File(context.filesDir, "etiquettes").apply { mkdirs() }
 
     fun enregistrer(context: Context, id: String, jpeg: ByteArray): String {
-        val fichier = File(dossierEtiquettes(context), "$id.jpg")
+        // Nom unique à chaque enregistrement, pour que l'affichage se mette à jour si la photo change.
+        val fichier = File(dossierEtiquettes(context), "${id}_${System.currentTimeMillis()}.jpg")
         fichier.writeBytes(jpeg)
         return fichier.absolutePath
     }

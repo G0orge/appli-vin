@@ -81,4 +81,6 @@ dependencies {
 
     // Lecture du texte de l'étiquette sur le téléphone, gratuite et hors ligne (modèle intégré à l'APK).
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Lecture du code-barres de la contre-étiquette (gratuit, hors ligne).
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
 }

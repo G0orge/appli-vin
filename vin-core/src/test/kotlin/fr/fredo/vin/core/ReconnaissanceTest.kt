@@ -98,4 +98,34 @@ class ReconnaissanceTest {
         assertEquals(2015, id.millesime)
         assertEquals("Château Montus", id.producteur)
     }
+
+    @Test
+    fun `les bribes illisibles ne deviennent pas le nom du domaine`() {
+        val id = Reconnaissance.identifier(listOf("Dew.a", "SAINT-JOSEPH", "2020", "Contient des sulfites"), annee)
+        assertEquals("", id.producteur)
+        assertEquals("Saint-Joseph", id.appellation?.nom)
+    }
+
+    @Test
+    fun `le nom vient de la contre-etiquette mis en bouteille au domaine`() {
+        val id = Reconnaissance.identifier(
+            listOf("Dew.a", "Cornas", "2019", "Mis en bouteille au Domaine Auguste Clape, 07130 Cornas, France"), annee,
+        )
+        assertEquals("Domaine Auguste Clape", id.producteur)
+    }
+
+    @Test
+    fun `un nom sans mot domaine est quand meme propose`() {
+        val id = Reconnaissance.identifier(listOf("Dew.a", "Les Vignerons Ardéchois", "Côtes du Rhône", "2022"), annee)
+        assertEquals("Les Vignerons Ardéchois", id.producteur)
+    }
+
+    @Test
+    fun `plusieurs noms proposes au choix`() {
+        val id = Reconnaissance.identifier(
+            listOf("Château Pichon Baron", "Les Tourelles de Longueville", "PAUILLAC", "2018"), annee,
+        )
+        assertEquals("Château Pichon Baron", id.producteur)
+        assertTrue("Les Tourelles De Longueville" in id.autresNoms || "Les Tourelles de Longueville" in id.autresNoms, id.autresNoms.toString())
+    }
 }

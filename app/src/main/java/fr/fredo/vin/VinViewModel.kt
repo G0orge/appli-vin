@@ -19,9 +19,15 @@ sealed interface Ecran {
     data object Cave : Ecran
     data class Lecture(val photo: Bitmap) : Ecran
     /** Après la 1re photo : on propose la contre-étiquette pour fiabiliser la lecture. */
-    data class DeuxiemePhoto(val photo: Bitmap, val jpeg: ByteArray, val lignes: List<String>) : Ecran
+    data class DeuxiemePhoto(val photo: Bitmap, val jpeg: ByteArray, val lecture: Lecture) : Ecran
     /** Fiche d'une bouteille : nouvelle (après un scan) ou déjà en cave. */
-    data class Fiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: ByteArray? = null) : Ecran
+    data class Fiche(
+        val bouteille: BouteilleCave,
+        val nouvelle: Boolean,
+        val jpeg: ByteArray? = null,
+        val autresNoms: List<String> = emptyList(),
+        val codeBarres: String? = null,
+    ) : Ecran
     data class Erreur(val message: String) : Ecran
 }
 
@@ -79,22 +85,24 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun allerALaCave() { _ecran.value = Ecran.Cave }
+    fun allerALaCave() { oublierPhotos(); _ecran.value = Ecran.Cave }
 
-    fun ouvrir(b: BouteilleCave) { _ecran.value = Ecran.Fiche(b, nouvelle = false) }
+    fun ouvrir(b: BouteilleCave) { oublierPhotos(); _ecran.value = Ecran.Fiche(b, nouvelle = false) }
 
     fun ficheManuelle() {
+        oublierPhotos()
         _ecran.value = Ecran.Fiche(nouvelleBouteille(), nouvelle = true)
     }
 
     /** 1re photo (étiquette) : on la lit, puis on demande la contre-étiquette. */
     fun analyser(uri: Uri) {
+        oublierPhotos()
         viewModelScope.launch {
             try {
                 val (photo, jpeg) = withContext(Dispatchers.IO) { Photos.preparer(getApplication(), uri) }
                 _ecran.value = Ecran.Lecture(photo)
-                val lignes = LecteurEtiquette.lire(photo)
-                _ecran.value = Ecran.DeuxiemePhoto(photo, jpeg, lignes)
+                val lecture = LecteurEtiquette.lire(photo)
+                _ecran.value = Ecran.DeuxiemePhoto(photo, jpeg, lecture)
             } catch (e: Exception) {
                 erreurLecture(e)
             }
@@ -105,11 +113,14 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     fun completer(premiere: Ecran.DeuxiemePhoto, uri: Uri?) {
         viewModelScope.launch {
             try {
-                var lignes = premiere.lignes
+                var lignes = premiere.lecture.lignes
+                var codes = premiere.lecture.codesBarres
                 if (uri != null) {
                     _ecran.value = Ecran.Lecture(premiere.photo)
                     val (photo2, _) = withContext(Dispatchers.IO) { Photos.preparer(getApplication(), uri) }
-                    lignes = lignes + LecteurEtiquette.lire(photo2)
+                    val l2 = LecteurEtiquette.lire(photo2)
+                    lignes = lignes + l2.lignes
+                    codes = codes + l2.codesBarres
                 }
                 val id = Reconnaissance.identifier(lignes, anneeCourante)
                 val brouillon = nouvelleBouteille().copy(
@@ -118,7 +129,10 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                     millesime = id.millesime,
                     texteLu = id.texteLu,
                 )
-                _ecran.value = Ecran.Fiche(brouillon, nouvelle = true, jpeg = premiere.jpeg)
+                val fiche = Ecran.Fiche(brouillon, nouvelle = true, jpeg = premiere.jpeg,
+                    autresNoms = id.autresNoms, codeBarres = codes.firstOrNull())
+                _ecran.value = fiche
+                chercherPhoto(fiche.codeBarres, brouillon.producteur, id.appellation?.nom, automatique = true)
             } catch (e: Exception) {
                 erreurLecture(e)
             }
@@ -129,13 +143,58 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         _ecran.value = Ecran.Erreur("Je n'ai pas réussi à lire la photo (${e.message ?: e.javaClass.simpleName}). Réessaie avec l'étiquette bien à plat et éclairée.")
     }
 
+    // ------------------------------------------------ Photo trouvée sur Internet (Open Food Facts)
+
+    private val _photoInternet = MutableStateFlow<PhotoTrouvee?>(null)
+    val photoInternet: StateFlow<PhotoTrouvee?> = _photoInternet
+
+    /** Photo choisie pour remplacer celle de l'utilisateur (octets JPEG), en attente d'enregistrement. */
+    private val _photoChoisie = MutableStateFlow<ByteArray?>(null)
+    val photoChoisie: StateFlow<ByteArray?> = _photoChoisie
+
+    private val _infoPhoto = MutableStateFlow<String?>(null)
+    val infoPhoto: StateFlow<String?> = _infoPhoto
+
+    fun chercherPhoto(codeBarres: String?, producteur: String, appellation: String?, automatique: Boolean = false) {
+        _photoInternet.value = null
+        viewModelScope.launch {
+            if (!automatique) _infoPhoto.value = "Recherche d'une photo…"
+            val trouvee = withContext(Dispatchers.IO) {
+                runCatching { PhotoInternet.chercher(codeBarres, producteur, appellation) }.getOrNull()
+            }
+            _photoInternet.value = trouvee
+            _infoPhoto.value = if (trouvee == null && !automatique) "Aucune photo trouvée pour ce vin sur Open Food Facts." else null
+        }
+    }
+
+    fun utiliserPhotoInternet() {
+        val p = _photoInternet.value ?: return
+        viewModelScope.launch {
+            _infoPhoto.value = "Téléchargement de la photo…"
+            _photoChoisie.value = withContext(Dispatchers.IO) { runCatching { PhotoInternet.telecharger(p.url) }.getOrNull() }
+            _infoPhoto.value = if (_photoChoisie.value == null) "Téléchargement impossible." else null
+            _photoInternet.value = null
+        }
+    }
+
+    fun ignorerPhotoInternet() { _photoInternet.value = null }
+
+    fun remettreMaPhoto() { _photoChoisie.value = null }
+
+    private fun oublierPhotos() {
+        _photoInternet.value = null; _photoChoisie.value = null; _infoPhoto.value = null
+    }
+
     /** Ajoute une nouvelle bouteille ou enregistre les modifications d'une bouteille existante. */
     fun enregistrer(fiche: Ecran.Fiche, modifiee: BouteilleCave) {
         viewModelScope.launch {
             var b = modifiee
-            if (fiche.nouvelle && fiche.jpeg != null) {
-                b = b.copy(photo = withContext(Dispatchers.IO) { Photos.enregistrer(getApplication(), b.id, fiche.jpeg) })
+            val jpeg = _photoChoisie.value ?: fiche.jpeg.takeIf { fiche.nouvelle }
+            if (jpeg != null) {
+                withContext(Dispatchers.IO) { Photos.supprimer(fiche.bouteille.photo) }
+                b = b.copy(photo = withContext(Dispatchers.IO) { Photos.enregistrer(getApplication(), b.id, jpeg) })
             }
+            oublierPhotos()
             val existe = _cave.value.any { it.id == b.id }
             mettreAJour(if (existe) _cave.value.map { if (it.id == b.id) b else it } else _cave.value + b)
             _ecran.value = Ecran.Cave
