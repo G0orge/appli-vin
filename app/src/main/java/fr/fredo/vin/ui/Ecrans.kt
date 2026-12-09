@@ -64,6 +64,9 @@ fun EcranPrincipal(vm: VinViewModel) {
                 navigationIcon = {
                     if (ecran !is Ecran.Cave) TextButton(onClick = vm::allerALaCave) { Text("‹ Cave") }
                 },
+                actions = {
+                    if (ecran is Ecran.Cave) TextButton(onClick = { vm.verifierMiseAJour(manuel = true) }) { Text("Mise à jour") }
+                },
             )
         },
     ) { marges ->
@@ -95,9 +98,25 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
     var couleur by rememberSaveable { mutableStateOf<Couleur?>(null) }
     val groupes = remember(cave, classement, couleur) { Cave.grouper(cave, classement, vm.anneeCourante, couleur) }
     val total = Cave.totalBouteilles(cave)
+    val maj by vm.maj.collectAsStateWithLifecycle()
+    val infoMaj by vm.infoMaj.collectAsStateWithLifecycle()
 
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            maj?.let { v ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Nouvelle version disponible (${v.numero})", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        Button(onClick = vm::installerMiseAJour) { Text("Installer") }
+                    }
+                }
+            }
+            infoMaj?.let { info ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(info, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = vm::effacerInfoMaj) { Text("OK") }
+                }
+            }
             Button(
                 onClick = { Photos.nouvelleUri(context).also { uriPhoto = it; appareil.launch(it) } },
                 modifier = Modifier.fillMaxWidth(),

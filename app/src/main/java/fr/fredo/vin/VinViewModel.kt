@@ -35,7 +35,45 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     private val _ecran = MutableStateFlow<Ecran>(Ecran.Cave)
     val ecran: StateFlow<Ecran> = _ecran
 
+    /** Nouvelle version trouvée sur GitHub (null si l'appli est à jour). */
+    private val _maj = MutableStateFlow<NouvelleVersion?>(null)
+    val maj: StateFlow<NouvelleVersion?> = _maj
+
+    /** Message court sur la mise à jour (vérification, téléchargement, erreur). */
+    private val _infoMaj = MutableStateFlow<String?>(null)
+    val infoMaj: StateFlow<String?> = _infoMaj
+
+    fun verifierMiseAJour(manuel: Boolean) {
+        viewModelScope.launch {
+            if (manuel) _infoMaj.value = "Recherche d'une mise à jour…"
+            try {
+                val v = withContext(Dispatchers.IO) { MiseAJour.verifier() }
+                _maj.value = v
+                _infoMaj.value = if (v == null && manuel) "L'appli est à jour (version ${BuildConfig.VERSION_NAME})." else null
+            } catch (e: Exception) {
+                _infoMaj.value = if (manuel) "Vérification impossible : ${e.message}" else null
+            }
+        }
+    }
+
+    fun installerMiseAJour() {
+        val v = _maj.value ?: return
+        viewModelScope.launch {
+            _infoMaj.value = "Téléchargement de la version ${v.numero}…"
+            try {
+                val apk = withContext(Dispatchers.IO) { MiseAJour.telecharger(getApplication(), v) }
+                _infoMaj.value = null
+                MiseAJour.installer(getApplication(), apk)
+            } catch (e: Exception) {
+                _infoMaj.value = "Téléchargement impossible : ${e.message}"
+            }
+        }
+    }
+
+    fun effacerInfoMaj() { _infoMaj.value = null }
+
     init {
+        verifierMiseAJour(manuel = false)
         viewModelScope.launch {
             _cave.value = withContext(Dispatchers.IO) { runCatching { depot.charger() }.getOrDefault(emptyList()) }
         }

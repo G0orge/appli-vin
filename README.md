@@ -10,7 +10,11 @@ Application Android **gratuite et hors ligne** pour gérer sa cave à vin :
 
 ## Installer sur le téléphone
 
-Dans l'onglet *Actions* du dépôt, ouvre la dernière compilation réussie et télécharge l'artefact `appli-vin-debug` (un .zip contenant l'APK). Décompresse-le sur le téléphone et ouvre le fichier .apk en autorisant l'installation.
+**Première fois** : sur le téléphone, ouvre la page [Releases](https://github.com/G0orge/appli-vin/releases/latest), touche `appli-vin.apk`, puis ouvre le fichier téléchargé et autorise l'installation.
+
+**Ensuite** : l'appli vérifie seule à l'ouverture s'il existe une nouvelle version. Si oui, un bandeau « Nouvelle version disponible » apparaît : touche **Installer**. Le bouton « Mise à jour » en haut de la cave lance la vérification à la main. La cave est conservée.
+
+Chaque envoi de code sur GitHub compile l'appli et publie automatiquement une nouvelle version.
 
 ## Organisation du code
 

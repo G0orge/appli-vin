@@ -12,8 +12,10 @@ android {
         applicationId = "fr.fredo.vin"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        // Numéro de version = numéro de la compilation GitHub, pour que l'appli détecte les mises à jour.
+        val numero = (findProperty("numeroVersion") as String?)?.toIntOrNull() ?: 1
+        versionCode = numero
+        versionName = "1.$numero"
     }
 
     // Clé de signature fixe, enregistrée dans le dépôt : chaque nouvelle version peut s'installer
@@ -40,6 +42,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {

@@ -19,8 +19,19 @@ jobs:
       - name: Tests du coeur
         run: ./gradlew :vin-core:test
       - name: APK de debug
-        run: ./gradlew :app:assembleDebug
+        run: ./gradlew :app:assembleDebug -PnumeroVersion=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: appli-vin-debug
           path: app/build/outputs/apk/debug/*.apk
+      - name: Publier la version pour la mise à jour dans l'appli
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk appli-vin.apk
+          gh release create "v${{ github.run_number }}" appli-vin.apk \
+            --target "${{ github.sha }}" \
+            --title "Version 1.${{ github.run_number }}" \
+            --notes "$(git log -1 --pretty=%B)" \
+            --latest
