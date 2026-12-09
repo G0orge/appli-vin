@@ -43,18 +43,44 @@ object Reconnaissance {
     }
 
     fun trouverAppellation(texteNormalise: String): Appellation? {
-        val norm = if (texteNormalise.startsWith(" ")) texteNormalise else " $texteNormalise "
-        val trouves = noms.filter { norm.contains(" ${it.normalise} ") }
-        if (trouves.isEmpty()) return null
-
+        val norm = " " + texteNormalise.trim() + " "
+        val mots = norm.trim().split(' ').filter { it.isNotEmpty() }
         val mention = mentionAppellation.findAll(norm).map { " ${it.groupValues[1]} " }.toList()
-        val meilleur = trouves.maxBy { n ->
-            var score = n.normalise.length
-            if (mention.any { it.contains(" ${n.normalise} ") }) score += 1000
+
+        var meilleur: Nom? = null
+        var meilleurScore = Int.MIN_VALUE
+        for (n in noms) {
+            val (distance, passage) = (if (norm.contains(" ${n.normalise} ")) 0 to n.normalise else plusProche(n.normalise, mots))
+                ?: continue
+            if (distance > tolerance(n.normalise.length)) continue
+            var score = n.normalise.length - 30 * distance
+            if (mention.any { it.contains(" $passage ") }) score += 1000
             if (n.normalise in generiques) score -= 100
-            score
+            if (score > meilleurScore) { meilleurScore = score; meilleur = n }
         }
-        return choisirCouleur(meilleur.appellation, norm)
+        return meilleur?.let { choisirCouleur(it.appellation, norm) }
+    }
+
+    /** Fautes de lecture tolérées : aucune pour les noms courts, 1 ou 2 lettres pour les longs. */
+    private fun tolerance(longueur: Int) = when {
+        longueur < 6 -> 0
+        longueur < 10 -> 1
+        else -> 2
+    }
+
+    /** Cherche dans le texte le passage le plus proche d'un nom (même nombre de mots). */
+    private fun plusProche(nom: String, mots: List<String>): Pair<Int, String>? {
+        val k = nom.count { it == ' ' } + 1
+        val tol = tolerance(nom.length)
+        if (tol == 0 || mots.size < k) return null
+        var meilleur: Pair<Int, String>? = null
+        for (i in 0..mots.size - k) {
+            val passage = mots.subList(i, i + k).joinToString(" ")
+            if (kotlin.math.abs(passage.length - nom.length) > tol) continue
+            val d = Texte.distance(nom, passage, tol)
+            if (d <= tol && (meilleur == null || d < meilleur.first)) meilleur = d to passage
+        }
+        return meilleur
     }
 
     /** Parmi les fiches de même nom (rouge, blanc, rosé), prend la couleur indiquée sur l'étiquette. */

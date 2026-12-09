@@ -38,4 +38,21 @@ class GardeEtCaveTest {
         assertEquals(listOf("declin", "apogee", "jeune", "vide"), triee.map { it.id })
         assertEquals(3, Cave.totalBouteilles(triee))
     }
+
+    @Test
+    fun `classer la cave par couleur millesime et appellation`() {
+        val chablis = BaseAppellations.toutes.first { it.nom == "Chablis" }
+        val cave = listOf(
+            BouteilleCave("p1", 0, null, "A", pauillac.id, 2010, 2),
+            BouteilleCave("p2", 0, null, "B", pauillac.id, 2018, 1),
+            BouteilleCave("c1", 0, null, "C", chablis.id, 2018, 3),
+            BouteilleCave("x", 0, null, "D", null, null, 1),
+        )
+        val parCouleur = Cave.grouper(cave, Cave.Classement.COULEUR, 2026)
+        assertEquals(listOf("Rouge · 3 bouteilles", "Blanc · 3 bouteilles", "Couleur inconnue · 1 bouteille"), parCouleur.map { it.first })
+        val parAnnee = Cave.grouper(cave, Cave.Classement.MILLESIME, 2026)
+        assertEquals(listOf("2018", "2010", "Sans millésime"), parAnnee.map { it.first.substringBefore(" ·") })
+        val blancs = Cave.grouper(cave, Cave.Classement.APPELLATION, 2026, Couleur.BLANC)
+        assertEquals(listOf("Chablis · 3 bouteilles"), blancs.map { it.first })
+    }
 }

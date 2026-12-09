@@ -18,6 +18,8 @@ import java.util.UUID
 sealed interface Ecran {
     data object Cave : Ecran
     data class Lecture(val photo: Bitmap) : Ecran
+    /** Après la 1re photo : on propose la contre-étiquette pour fiabiliser la lecture. */
+    data class DeuxiemePhoto(val photo: Bitmap, val jpeg: ByteArray, val lignes: List<String>) : Ecran
     /** Fiche d'une bouteille : nouvelle (après un scan) ou déjà en cave. */
     data class Fiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: ByteArray? = null) : Ecran
     data class Erreur(val message: String) : Ecran
@@ -47,12 +49,30 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         _ecran.value = Ecran.Fiche(nouvelleBouteille(), nouvelle = true)
     }
 
+    /** 1re photo (étiquette) : on la lit, puis on demande la contre-étiquette. */
     fun analyser(uri: Uri) {
         viewModelScope.launch {
             try {
                 val (photo, jpeg) = withContext(Dispatchers.IO) { Photos.preparer(getApplication(), uri) }
                 _ecran.value = Ecran.Lecture(photo)
                 val lignes = LecteurEtiquette.lire(photo)
+                _ecran.value = Ecran.DeuxiemePhoto(photo, jpeg, lignes)
+            } catch (e: Exception) {
+                erreurLecture(e)
+            }
+        }
+    }
+
+    /** 2e photo (contre-étiquette ou autre angle) ; uri nul = continuer avec une seule photo. */
+    fun completer(premiere: Ecran.DeuxiemePhoto, uri: Uri?) {
+        viewModelScope.launch {
+            try {
+                var lignes = premiere.lignes
+                if (uri != null) {
+                    _ecran.value = Ecran.Lecture(premiere.photo)
+                    val (photo2, _) = withContext(Dispatchers.IO) { Photos.preparer(getApplication(), uri) }
+                    lignes = lignes + LecteurEtiquette.lire(photo2)
+                }
                 val id = Reconnaissance.identifier(lignes, anneeCourante)
                 val brouillon = nouvelleBouteille().copy(
                     producteur = id.producteur,
@@ -60,11 +80,15 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                     millesime = id.millesime,
                     texteLu = id.texteLu,
                 )
-                _ecran.value = Ecran.Fiche(brouillon, nouvelle = true, jpeg = jpeg)
+                _ecran.value = Ecran.Fiche(brouillon, nouvelle = true, jpeg = premiere.jpeg)
             } catch (e: Exception) {
-                _ecran.value = Ecran.Erreur("Je n'ai pas réussi à lire la photo (${e.message ?: e.javaClass.simpleName}). Réessaie avec l'étiquette bien à plat et éclairée.")
+                erreurLecture(e)
             }
         }
+    }
+
+    private fun erreurLecture(e: Exception) {
+        _ecran.value = Ecran.Erreur("Je n'ai pas réussi à lire la photo (${e.message ?: e.javaClass.simpleName}). Réessaie avec l'étiquette bien à plat et éclairée.")
     }
 
     /** Ajoute une nouvelle bouteille ou enregistre les modifications d'une bouteille existante. */

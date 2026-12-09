@@ -35,5 +35,39 @@ object Cave {
                 .thenBy { it.titre },
         )
 
+    enum class Classement(val libelle: String) {
+        URGENCE("À boire d'abord"), APPELLATION("Appellation"), COULEUR("Couleur"), MILLESIME("Millésime"),
+    }
+
+    /** Groupes (titre, bouteilles) pour l'affichage ; dans chaque groupe, les plus urgentes d'abord. */
+    fun grouper(
+        cave: List<BouteilleCave>,
+        classement: Classement,
+        anneeCourante: Int,
+        couleur: Couleur? = null,
+    ): List<Pair<String, List<BouteilleCave>>> {
+        val filtree = cave.filter { couleur == null || it.appellation?.couleur == couleur }
+        fun <K : Comparable<K>> par(cle: (BouteilleCave) -> K?, titre: (K) -> String, sans: String, decroissant: Boolean = false) =
+            filtree.groupBy(cle).entries
+                .sortedWith(compareBy<Map.Entry<K?, List<BouteilleCave>>> { it.key == null }.let { c ->
+                    if (decroissant) c.thenByDescending { it.key } else c.thenBy { it.key }
+                })
+                .map { (k, l) -> (k?.let(titre) ?: sans) to trier(l, anneeCourante) }
+
+        val groupes = when (classement) {
+            Classement.URGENCE -> trier(filtree, anneeCourante)
+                .groupBy { it.conseil(anneeCourante)?.statut ?: StatutGarde.INCONNU }
+                .entries.sortedBy { ordre.indexOf(it.key) }
+                .map { (st, l) -> st.libelle to l }
+            Classement.APPELLATION -> par({ it.appellation?.nom }, { it }, "Appellation inconnue")
+            Classement.COULEUR -> par({ it.appellation?.couleur }, { it.libelle }, "Couleur inconnue")
+            Classement.MILLESIME -> par({ it.millesime }, { it.toString() }, "Sans millésime", decroissant = true)
+        }
+        return groupes.map { (titre, l) ->
+            val n = totalBouteilles(l)
+            "$titre · $n bouteille${if (n > 1) "s" else ""}" to l
+        }
+    }
+
     fun totalBouteilles(cave: List<BouteilleCave>): Int = cave.sumOf { it.quantite }
 }

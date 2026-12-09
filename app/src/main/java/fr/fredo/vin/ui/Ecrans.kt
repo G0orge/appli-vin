@@ -8,6 +8,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -34,6 +36,7 @@ import fr.fredo.vin.core.Appellation
 import fr.fredo.vin.core.BaseAppellations
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
+import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.StatutGarde
 import kotlinx.coroutines.Dispatchers
@@ -68,6 +71,7 @@ fun EcranPrincipal(vm: VinViewModel) {
             when (val e = ecran) {
                 Ecran.Cave -> EcranCave(vm, cave)
                 is Ecran.Lecture -> EcranLecture(e.photo)
+                is Ecran.DeuxiemePhoto -> EcranDeuxiemePhoto(vm, e)
                 is Ecran.Fiche -> EcranFiche(vm, e)
                 is Ecran.Erreur -> EcranErreur(e.message, vm::allerALaCave)
             }
@@ -87,7 +91,9 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
     val galerie = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(vm::analyser)
     }
-    val triee = remember(cave) { Cave.trier(cave, vm.anneeCourante) }
+    var classement by rememberSaveable { mutableStateOf(Cave.Classement.URGENCE) }
+    var couleur by rememberSaveable { mutableStateOf<Couleur?>(null) }
+    val groupes = remember(cave, classement, couleur) { Cave.grouper(cave, classement, vm.anneeCourante, couleur) }
     val total = Cave.totalBouteilles(cave)
 
     Column(Modifier.fillMaxSize()) {
@@ -105,15 +111,36 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
             }
             Text(
                 if (cave.isEmpty()) "Ta cave est vide. Scanne une première étiquette !"
-                else "$total bouteille${if (total > 1) "s" else ""} · ${cave.size} vin${if (cave.size > 1) "s" else ""} · à boire en premier en haut",
+                else "$total bouteille${if (total > 1) "s" else ""} · ${cave.size} vin${if (cave.size > 1) "s" else ""}",
                 style = MaterialTheme.typography.bodyMedium,
             )
+            if (cave.isNotEmpty()) {
+                Text("Classer par", style = MaterialTheme.typography.labelMedium)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Cave.Classement.entries.forEach { c ->
+                        FilterChip(selected = classement == c, onClick = { classement = c }, label = { Text(c.libelle) })
+                    }
+                }
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(selected = couleur == null, onClick = { couleur = null }, label = { Text("Toutes") })
+                    Couleur.entries.forEach { c ->
+                        FilterChip(selected = couleur == c, onClick = { couleur = if (couleur == c) null else c },
+                            label = { Text(c.libelle) })
+                    }
+                }
+            }
         }
         LazyColumn(
             contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(triee, key = { it.id }) { b -> LigneCave(vm, b) }
+            groupes.forEach { (titre, bouteilles) ->
+                item(key = "titre-$titre") {
+                    Text(titre, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                }
+                items(bouteilles, key = { it.id }) { b -> LigneCave(vm, b) }
+            }
         }
     }
 }
@@ -180,6 +207,42 @@ private fun EcranLecture(photo: Bitmap) {
         Image(photo.asImageBitmap(), null, Modifier.height(260.dp), contentScale = ContentScale.Fit)
         CircularProgressIndicator()
         Text("Lecture de l'étiquette…")
+    }
+}
+
+// ---------------------------------------------------------------- 2e photo
+
+@Composable
+private fun EcranDeuxiemePhoto(vm: VinViewModel, etape: Ecran.DeuxiemePhoto) {
+    val context = LocalContext.current
+    var uriPhoto by remember { mutableStateOf<Uri?>(null) }
+    val appareil = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) uriPhoto?.let { vm.completer(etape, it) }
+    }
+    val galerie = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { vm.completer(etape, it) }
+    }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Image(etape.photo.asImageBitmap(), null, Modifier.height(200.dp), contentScale = ContentScale.Fit)
+        Text("Photo 1 lue ✓", fontWeight = FontWeight.Bold)
+        Text(
+            "Pour une reconnaissance plus sûre, prends maintenant la contre-étiquette (au dos de la bouteille). " +
+                "Elle indique souvent l'appellation et le millésime en clair. Sinon, reprends l'étiquette de plus près.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Button(
+            onClick = { Photos.nouvelleUri(context).also { uriPhoto = it; appareil.launch(it) } },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Prendre la 2e photo") }
+        OutlinedButton(
+            onClick = { galerie.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Choisir la 2e photo") }
+        TextButton(onClick = { vm.completer(etape, null) }) { Text("Continuer avec une seule photo") }
     }
 }
 

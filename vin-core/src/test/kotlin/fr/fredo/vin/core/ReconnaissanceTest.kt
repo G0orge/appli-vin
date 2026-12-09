@@ -74,4 +74,28 @@ class ReconnaissanceTest {
         assertNull(id.appellation)
         assertNull(id.millesime)
     }
+
+    @Test
+    fun `tolere les fautes de lecture de l OCR`() {
+        assertEquals("Pauillac", Reconnaissance.identifier(listOf("CHATEAU PICHON", "PAUlLLAC", "2015"), annee).appellation?.nom)
+        assertEquals("Châteauneuf-du-Pape",
+            Reconnaissance.identifier(listOf("CHATEAUNEUF-DU-PAPF", "2019"), annee).appellation?.nom)
+        assertEquals("Gevrey-Chambertin", Reconnaissance.identifier(listOf("GEVREY CHAMBERTlN"), annee).appellation?.nom)
+    }
+
+    @Test
+    fun `pas de faux positif sur les mots courts`() {
+        // « MARGAUX » ne doit pas sortir d'un mot quelconque à deux lettres près.
+        assertNull(Reconnaissance.identifier(listOf("MARCHAND DE VINS", "Lyon"), annee).appellation)
+    }
+
+    @Test
+    fun `deux photos combinees`() {
+        val face = listOf("CHÂTEAU MONTUS", "Cuvée Prestige")
+        val dos = listOf("MADIRAN", "Appellation Madiran contrôlée", "Récolte 2015")
+        val id = Reconnaissance.identifier(face + dos, annee)
+        assertEquals("Madiran", id.appellation?.nom)
+        assertEquals(2015, id.millesime)
+        assertEquals("Château Montus", id.producteur)
+    }
 }
