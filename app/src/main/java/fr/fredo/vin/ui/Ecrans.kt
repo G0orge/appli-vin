@@ -120,19 +120,38 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                     TextButton(onClick = vm::effacerInfoMaj) { Text("OK") }
                 }
             }
-            Button(
-                onClick = { Photos.nouvelleUri(context).also { uriPhoto = it; appareil.launch(it) } },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Scanner une étiquette") }
+            var menuAjout by remember { mutableStateOf(false) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { galerie.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    modifier = Modifier.weight(1f),
-                ) { Text("Depuis une photo") }
-                OutlinedButton(onClick = vm::ficheManuelle, modifier = Modifier.weight(1f)) { Text("Saisir à la main") }
+                Button(onClick = { menuAjout = true }, modifier = Modifier.weight(1f).height(56.dp)) {
+                    Text("➕  Ajouter une bouteille")
+                }
+                FilledTonalButton(onClick = vm::ouvrirAccords, modifier = Modifier.weight(1f).height(56.dp)) {
+                    Text("🍽  Quel vin avec mon plat ?")
+                }
             }
-            FilledTonalButton(onClick = vm::ouvrirAccords, modifier = Modifier.fillMaxWidth()) {
-                Text("🍽  Quel vin avec mon plat ?")
+            if (menuAjout) {
+                AlertDialog(
+                    onDismissRequest = { menuAjout = false },
+                    title = { Text("Ajouter une bouteille") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { menuAjout = false; Photos.nouvelleUri(context).also { uriPhoto = it; appareil.launch(it) } },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("📷  Scanner une étiquette") }
+                            OutlinedButton(
+                                onClick = { menuAjout = false; galerie.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("🖼  Depuis une photo") }
+                            OutlinedButton(
+                                onClick = { menuAjout = false; vm.ficheManuelle() },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) { Text("✏️  Saisir à la main") }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = { TextButton(onClick = { menuAjout = false }) { Text("Annuler") } },
+                )
             }
             Text(
                 if (cave.isEmpty()) "Ta cave est vide. Scanne une première étiquette !"
