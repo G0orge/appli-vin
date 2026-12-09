@@ -16,6 +16,17 @@ android {
         versionName = "0.1"
     }
 
+    // Clé de signature fixe, enregistrée dans le dépôt : chaque nouvelle version peut s'installer
+    // par-dessus la précédente sans effacer la cave. (Appli perso : ce n'est pas une clé de publication.)
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("appli-vin.keystore")
+            storePassword = "appli-vin"
+            keyAlias = "appli-vin"
+            keyPassword = "appli-vin"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
