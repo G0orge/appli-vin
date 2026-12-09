@@ -29,6 +29,8 @@ sealed interface Ecran {
         val codeBarres: String? = null,
     ) : Ecran
     data class Erreur(val message: String) : Ecran
+    /** Recherche inversée : quel vin avec mon plat ? */
+    data object Accords : Ecran
 }
 
 class VinViewModel(app: Application) : AndroidViewModel(app) {
@@ -88,6 +90,18 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     fun allerALaCave() { oublierPhotos(); _ecran.value = Ecran.Cave }
 
     fun ouvrir(b: BouteilleCave) { oublierPhotos(); _ecran.value = Ecran.Fiche(b, nouvelle = false) }
+
+    fun ouvrirAccords() { _ecran.value = Ecran.Accords }
+
+    /** Retour de la fiche : vers la recherche par plat si on en vient, sinon vers la cave. */
+    private var depuisAccords = false
+
+    fun ouvrirDepuisAccords(b: BouteilleCave) { ouvrir(b); depuisAccords = true }
+
+    fun retour() {
+        if (_ecran.value is Ecran.Fiche && depuisAccords) { depuisAccords = false; oublierPhotos(); _ecran.value = Ecran.Accords }
+        else { depuisAccords = false; allerALaCave() }
+    }
 
     fun ficheManuelle() {
         oublierPhotos()
@@ -155,15 +169,21 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     private val _infoPhoto = MutableStateFlow<String?>(null)
     val infoPhoto: StateFlow<String?> = _infoPhoto
 
+    private val _rechercheEnCours = MutableStateFlow(false)
+    val rechercheEnCours: StateFlow<Boolean> = _rechercheEnCours
+
     fun chercherPhoto(codeBarres: String?, producteur: String, appellation: String?, automatique: Boolean = false) {
         _photoInternet.value = null
+        _infoPhoto.value = null
         viewModelScope.launch {
-            if (!automatique) _infoPhoto.value = "Recherche d'une photo…"
-            val trouvee = withContext(Dispatchers.IO) {
-                runCatching { PhotoInternet.chercher(codeBarres, producteur, appellation) }.getOrNull()
+            _rechercheEnCours.value = true
+            val r = withContext(Dispatchers.IO) { PhotoInternet.chercher(codeBarres, producteur, appellation) }
+            _rechercheEnCours.value = false
+            when (r) {
+                is RecherchePhoto.Trouvee -> _photoInternet.value = r.photo
+                // Après un scan, on reste discret si rien n'est trouvé ; sur demande, on explique pourquoi.
+                is RecherchePhoto.Rien -> if (!automatique) _infoPhoto.value = r.raison
             }
-            _photoInternet.value = trouvee
-            _infoPhoto.value = if (trouvee == null && !automatique) "Aucune photo trouvée pour ce vin sur Open Food Facts." else null
         }
     }
 

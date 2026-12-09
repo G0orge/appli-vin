@@ -38,6 +38,7 @@ import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Garde
+import fr.fredo.vin.core.RechercheParPlat
 import fr.fredo.vin.core.StatutGarde
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -48,7 +49,7 @@ fun EcranPrincipal(vm: VinViewModel) {
     val ecran by vm.ecran.collectAsStateWithLifecycle()
     val cave by vm.cave.collectAsStateWithLifecycle()
 
-    BackHandler(enabled = ecran !is Ecran.Cave) { vm.allerALaCave() }
+    BackHandler(enabled = ecran !is Ecran.Cave) { vm.retour() }
 
     Scaffold(
         topBar = {
@@ -57,12 +58,13 @@ fun EcranPrincipal(vm: VinViewModel) {
                     Text(
                         when (val e = ecran) {
                             is Ecran.Fiche -> if (e.nouvelle) "Nouvelle bouteille" else "Ma bouteille"
+                            Ecran.Accords -> "Quel vin avec mon plat ?"
                             else -> "Ma cave"
                         },
                     )
                 },
                 navigationIcon = {
-                    if (ecran !is Ecran.Cave) TextButton(onClick = vm::allerALaCave) { Text("‹ Cave") }
+                    if (ecran !is Ecran.Cave) TextButton(onClick = vm::retour) { Text("‹ Retour") }
                 },
                 actions = {
                     if (ecran is Ecran.Cave) TextButton(onClick = { vm.verifierMiseAJour(manuel = true) }) { Text("Mise à jour") }
@@ -77,6 +79,7 @@ fun EcranPrincipal(vm: VinViewModel) {
                 is Ecran.DeuxiemePhoto -> EcranDeuxiemePhoto(vm, e)
                 is Ecran.Fiche -> EcranFiche(vm, e)
                 is Ecran.Erreur -> EcranErreur(e.message, vm::allerALaCave)
+                Ecran.Accords -> EcranAccords(vm, cave)
             }
         }
     }
@@ -127,6 +130,9 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                     modifier = Modifier.weight(1f),
                 ) { Text("Depuis une photo") }
                 OutlinedButton(onClick = vm::ficheManuelle, modifier = Modifier.weight(1f)) { Text("Saisir à la main") }
+            }
+            FilledTonalButton(onClick = vm::ouvrirAccords, modifier = Modifier.fillMaxWidth()) {
+                Text("🍽  Quel vin avec mon plat ?")
             }
             Text(
                 if (cave.isEmpty()) "Ta cave est vide. Scanne une première étiquette !"
@@ -214,6 +220,76 @@ private fun Pastille(statut: StatutGarde, attendre: Int) {
     }
 }
 
+// ---------------------------------------------------------------- Recherche par plat
+
+@Composable
+private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
+    var plat by rememberSaveable { mutableStateOf("") }
+    val resultat = remember(plat, cave) {
+        if (plat.isBlank()) null else RechercheParPlat.chercher(plat, cave, vm.anneeCourante)
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        item {
+            OutlinedTextField(
+                plat, { plat = it }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text("Ton plat (ex. gigot d'agneau, huîtres, raclette…)") },
+            )
+        }
+        item {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                RechercheParPlat.suggestions.forEach { sug -> AssistChip(onClick = { plat = sug }, label = { Text(sug) }) }
+            }
+        }
+        if (resultat == null) return@LazyColumn
+        if (resultat.styles.isEmpty()) {
+            item { Text("Je ne connais pas ce plat. Essaie avec l'ingrédient principal : bœuf, poisson, fromage, chocolat…") }
+            return@LazyColumn
+        }
+        if (resultat.familles.isNotEmpty()) {
+            item { Text("Compris : ${resultat.familles.joinToString(", ") { it.nom }}", style = MaterialTheme.typography.bodySmall) }
+        }
+        item {
+            Text("Dans ta cave", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+        }
+        if (resultat.dansLaCave.isEmpty()) {
+            item { Text("Aucune bouteille de ta cave ne correspond. Voici quoi acheter :", style = MaterialTheme.typography.bodyMedium) }
+        } else {
+            items(resultat.dansLaCave, key = { "cave-" + it.id }) { b ->
+                val c = b.conseil(vm.anneeCourante)
+                Card(Modifier.fillMaxWidth().clickable { vm.ouvrirDepuisAccords(b) }) {
+                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Miniature(b.photo)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(b.titre, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall)
+                            c?.let { Pastille(it.statut, it.anneesAAttendre) }
+                        }
+                        Text("× ${b.quantite}", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        }
+        item {
+            Text("Les vins conseillés", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+        }
+        items(resultat.styles.take(4), key = { "style-" + it.style.nom }) { sc ->
+            Carte(sc.style.nom) {
+                Text(sc.pourquoi, style = MaterialTheme.typography.bodySmall)
+                Text("Par exemple : " + sc.appellations.joinToString(", ") { it.nom }, style = MaterialTheme.typography.bodyMedium)
+                Text("Service : ${sc.style.temperature} °C", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------- Lecture
 
 @Composable
@@ -298,19 +374,10 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 TextButton(onClick = vm::remettreMaPhoto) { Text("Remettre ma photo") }
             }
         }
-        photoInternet?.let { p ->
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Une photo de ce vin existe sur Internet", fontWeight = FontWeight.SemiBold)
-                    Text("${p.nomProduit} · ${p.source}", style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = vm::utiliserPhotoInternet) { Text("Utiliser cette photo") }
-                        TextButton(onClick = vm::ignorerPhotoInternet) { Text("Non merci") }
-                    }
-                }
-            }
+        if (photoInternet != null) {
+            Text("📷 Une photo de ce vin a été trouvée sur Internet : voir plus bas.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary)
         }
-        infoPhoto?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
         if (fiche.nouvelle && fiche.jpeg != null) {
             Text(
@@ -344,13 +411,37 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         appellation?.let { ap -> Conseils(ap, annee, vm.anneeCourante) }
 
         OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note perso (emplacement, prix…)") })
+        photoInternet?.let { p ->
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Photo trouvée sur Internet", fontWeight = FontWeight.SemiBold)
+                    Text("${p.nomProduit} · ${p.source}", style = MaterialTheme.typography.bodySmall)
+                    Text("Touche « Utiliser » pour la voir en haut de la fiche ; tu pourras remettre ta photo.",
+                        style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = vm::utiliserPhotoInternet) { Text("Utiliser cette photo") }
+                        TextButton(onClick = vm::ignorerPhotoInternet) { Text("Non merci") }
+                    }
+                }
+            }
+        }
+        val rechercheEnCours by vm.rechercheEnCours.collectAsStateWithLifecycle()
         if (photoInternet == null && photoChoisie == null) {
             OutlinedButton(
                 onClick = { vm.chercherPhoto(fiche.codeBarres, producteur, appellation?.nom) },
                 modifier = Modifier.fillMaxWidth(),
-                enabled = producteur.isNotBlank() || fiche.codeBarres != null,
-            ) { Text("Chercher une plus belle photo sur Internet") }
+                enabled = !rechercheEnCours,
+            ) {
+                if (rechercheEnCours) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Recherche sur Open Food Facts…")
+                } else {
+                    Text("Chercher une plus belle photo sur Internet")
+                }
+            }
         }
+        infoPhoto?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
 
         Button(
             onClick = {
