@@ -2,11 +2,15 @@ package fr.fredo.vin.ui
 
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -14,52 +18,67 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import fr.fredo.vin.Etat
+import fr.fredo.vin.Ecran
 import fr.fredo.vin.Photos
 import fr.fredo.vin.VinViewModel
-import fr.fredo.vin.core.AnalyseVin
+import fr.fredo.vin.core.Appellation
+import fr.fredo.vin.core.BaseAppellations
+import fr.fredo.vin.core.BouteilleCave
+import fr.fredo.vin.core.Cave
+import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.StatutGarde
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EcranPrincipal(vm: VinViewModel) {
-    val etat by vm.etat.collectAsStateWithLifecycle()
-    val cle by vm.cleApi.collectAsStateWithLifecycle()
-    var reglagesOuverts by remember { mutableStateOf(false) }
+    val ecran by vm.ecran.collectAsStateWithLifecycle()
+    val cave by vm.cave.collectAsStateWithLifecycle()
+
+    BackHandler(enabled = ecran !is Ecran.Cave) { vm.allerALaCave() }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Appli Vin") },
-                actions = { TextButton(onClick = { reglagesOuverts = true }) { Text("Réglages") } },
+                title = {
+                    Text(
+                        when (val e = ecran) {
+                            is Ecran.Fiche -> if (e.nouvelle) "Nouvelle bouteille" else "Ma bouteille"
+                            else -> "Ma cave"
+                        },
+                    )
+                },
+                navigationIcon = {
+                    if (ecran !is Ecran.Cave) TextButton(onClick = vm::allerALaCave) { Text("‹ Cave") }
+                },
             )
         },
     ) { marges ->
         Box(Modifier.padding(marges).fillMaxSize()) {
-            when (val e = etat) {
-                Etat.Accueil -> Accueil(vm, cleManquante = cle.isBlank()) { reglagesOuverts = true }
-                is Etat.EnCours -> EnCours(e.photo)
-                is Etat.Resultat -> Resultat(e.photo, e.analyse, vm::recommencer)
-                is Etat.Erreur -> Erreur(e.message, vm::recommencer)
+            when (val e = ecran) {
+                Ecran.Cave -> EcranCave(vm, cave)
+                is Ecran.Lecture -> EcranLecture(e.photo)
+                is Ecran.Fiche -> EcranFiche(vm, e)
+                is Ecran.Erreur -> EcranErreur(e.message, vm::allerALaCave)
             }
         }
     }
-
-    if (reglagesOuverts) {
-        DialogueCle(cle, onValider = { vm.enregistrerCle(it); reglagesOuverts = false }) { reglagesOuverts = false }
-    }
 }
 
+// ---------------------------------------------------------------- Cave
+
 @Composable
-private fun Accueil(vm: VinViewModel, cleManquante: Boolean, ouvrirReglages: () -> Unit) {
+private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
     val context = LocalContext.current
     var uriPhoto by remember { mutableStateOf<Uri?>(null) }
     val appareil = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
@@ -68,99 +87,250 @@ private fun Accueil(vm: VinViewModel, cleManquante: Boolean, ouvrirReglages: () 
     val galerie = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(vm::analyser)
     }
+    val triee = remember(cave) { Cave.trier(cave, vm.anneeCourante) }
+    val total = Cave.totalBouteilles(cave)
 
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("Photographie l'étiquette", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Bien à plat, nette et éclairée. Je te dis quel vin c'est, s'il est prêt à boire et avec quoi le servir.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (cleManquante) {
-            OutlinedButton(onClick = ouvrirReglages) { Text("Ajouter ma clé API") }
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = { Photos.nouvelleUri(context).also { uriPhoto = it; appareil.launch(it) } },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Scanner une étiquette") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { galerie.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    modifier = Modifier.weight(1f),
+                ) { Text("Depuis une photo") }
+                OutlinedButton(onClick = vm::ficheManuelle, modifier = Modifier.weight(1f)) { Text("Saisir à la main") }
+            }
+            Text(
+                if (cave.isEmpty()) "Ta cave est vide. Scanne une première étiquette !"
+                else "$total bouteille${if (total > 1) "s" else ""} · ${cave.size} vin${if (cave.size > 1) "s" else ""} · à boire en premier en haut",
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
-        Button(
-            onClick = { Photos.nouvelleUri(context).also { uriPhoto = it; appareil.launch(it) } },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Scanner une étiquette") }
-        OutlinedButton(
-            onClick = { galerie.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Choisir une photo") }
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(triee, key = { it.id }) { b -> LigneCave(vm, b) }
+        }
     }
 }
 
 @Composable
-private fun EnCours(photo: Bitmap) {
+private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
+    val conseil = b.conseil(vm.anneeCourante)
+    Card(Modifier.fillMaxWidth().clickable { vm.ouvrir(b) }.alpha(if (b.quantite == 0) 0.5f else 1f)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Miniature(b.photo)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(b.titre, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(
+                    listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                )
+                conseil?.let { Pastille(it.statut, it.anneesAAttendre) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { vm.changerQuantite(b.id, -1) }, enabled = b.quantite > 0) { Text("−") }
+                Text("${b.quantite}", style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = { vm.changerQuantite(b.id, +1) }) { Text("+") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Miniature(chemin: String?) {
+    val image by produceState<Bitmap?>(null, chemin) {
+        value = chemin?.let { withContext(Dispatchers.IO) { Photos.miniature(it) } }
+    }
+    Box(Modifier.size(56.dp, 72.dp), contentAlignment = Alignment.Center) {
+        image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            ?: Text("🍷")
+    }
+}
+
+@Composable
+private fun Pastille(statut: StatutGarde, attendre: Int) {
+    val (texte, couleur) = when (statut) {
+        StatutGarde.TROP_JEUNE -> "Attendre ${attendre} an${if (attendre > 1) "s" else ""}" to Color(0xFF5B7DB1)
+        StatutGarde.BUVABLE -> "Prêt à boire" to Color(0xFF4E8B4E)
+        StatutGarde.APOGEE -> "À son apogée" to Color(0xFF2E7D32)
+        StatutGarde.DECLIN -> "À boire vite" to Color(0xFFD08A1E)
+        StatutGarde.PASSE -> "Garde dépassée" to Color(0xFFB3261E)
+        StatutGarde.INCONNU -> "Millésime ?" to Color.Gray
+    }
+    Surface(color = couleur.copy(alpha = 0.15f), shape = MaterialTheme.shapes.small) {
+        Text(texte, color = couleur, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(6.dp, 2.dp))
+    }
+}
+
+// ---------------------------------------------------------------- Lecture
+
+@Composable
+private fun EcranLecture(photo: Bitmap) {
     Column(
         Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
-        Image(photo.asImageBitmap(), null, Modifier.height(240.dp), contentScale = ContentScale.Fit)
+        Image(photo.asImageBitmap(), null, Modifier.height(260.dp), contentScale = ContentScale.Fit)
         CircularProgressIndicator()
-        Text("Le sommelier lit l'étiquette…")
+        Text("Lecture de l'étiquette…")
     }
 }
 
+// ---------------------------------------------------------------- Fiche
+
 @Composable
-private fun Resultat(photo: Bitmap, a: AnalyseVin, recommencer: () -> Unit) {
-    val b = a.bouteille
+private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
+    var producteur by remember(fiche) { mutableStateOf(fiche.bouteille.producteur) }
+    var appellation by remember(fiche) { mutableStateOf(fiche.bouteille.appellation) }
+    var millesime by remember(fiche) { mutableStateOf(fiche.bouteille.millesime?.toString().orEmpty()) }
+    var quantite by remember(fiche) { mutableIntStateOf(fiche.bouteille.quantite) }
+    var note by remember(fiche) { mutableStateOf(fiche.bouteille.note) }
+    var texteVisible by remember { mutableStateOf(false) }
+    var confirmerSuppression by remember { mutableStateOf(false) }
+
+    val annee = millesime.toIntOrNull()?.takeIf { it in 1900..vm.anneeCourante }
+    val photo = remember(fiche) {
+        fiche.jpeg?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+            ?: fiche.bouteille.photo?.let { Photos.miniature(it, 900) }
+    }
+
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Image(photo.asImageBitmap(), null, Modifier.width(96.dp).height(128.dp), contentScale = ContentScale.Crop)
-            Column {
-                Text(listOf(b.producteur, b.cuvee).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "Vin non identifié" },
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(listOf(b.appellation, b.region, b.pays).filter { it.isNotBlank() }.joinToString(", "))
-                Text(listOfNotNull(b.couleur.ifBlank { null }, b.millesime.takeIf { it > 0 }?.toString()).joinToString(" · "))
-                if (b.cepages.isNotEmpty()) Text(b.cepages.joinToString(", "), style = MaterialTheme.typography.bodySmall)
-                if (b.confiance < 60) Text("Identification incertaine (${b.confiance} %)", color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall)
+        photo?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(200.dp), contentScale = ContentScale.Fit) }
+
+        if (fiche.nouvelle && fiche.jpeg != null) {
+            Text(
+                if (appellation == null) "Je n'ai pas reconnu l'appellation. Choisis-la ci-dessous."
+                else "Vérifie ce que j'ai lu et corrige si besoin.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+
+        OutlinedTextField(producteur, { producteur = it }, Modifier.fillMaxWidth(),
+            label = { Text("Domaine / château / cuvée") }, singleLine = true)
+        ChoixAppellation(appellation) { appellation = it }
+        OutlinedTextField(
+            millesime, { s -> millesime = s.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(),
+            label = { Text("Millésime") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Nombre de bouteilles", Modifier.weight(1f))
+            TextButton(onClick = { if (quantite > 0) quantite-- }) { Text("−") }
+            Text("$quantite", style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = { quantite++ }) { Text("+") }
+        }
+
+        appellation?.let { ap -> Conseils(ap, annee, vm.anneeCourante) }
+
+        OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note perso (emplacement, prix…)") })
+
+        Button(
+            onClick = {
+                vm.enregistrer(
+                    fiche,
+                    fiche.bouteille.copy(
+                        producteur = producteur.trim(), appellationId = appellation?.id,
+                        millesime = annee, quantite = quantite, note = note.trim(),
+                    ),
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (fiche.nouvelle) "Ajouter à ma cave" else "Enregistrer") }
+
+        if (!fiche.nouvelle) {
+            OutlinedButton(onClick = { confirmerSuppression = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Retirer de la cave")
             }
         }
 
-        CarteGarde(a)
+        if (fiche.bouteille.texteLu.isNotBlank()) {
+            TextButton(onClick = { texteVisible = !texteVisible }) {
+                Text(if (texteVisible) "Masquer le texte lu" else "Voir le texte lu sur l'étiquette")
+            }
+            if (texteVisible) Text(fiche.bouteille.texteLu, style = MaterialTheme.typography.bodySmall)
+        }
+    }
 
-        Carte("Avec quoi le servir") {
-            a.accords.forEach { Text("• ${it.plat}", fontWeight = FontWeight.SemiBold); Text(it.pourquoi, style = MaterialTheme.typography.bodySmall) }
-            if (a.aEviter.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Text("À éviter : ${a.aEviter.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
+    if (confirmerSuppression) {
+        AlertDialog(
+            onDismissRequest = { confirmerSuppression = false },
+            title = { Text("Retirer ce vin ?") },
+            text = { Text("La fiche et la photo seront supprimées. Pour noter une bouteille bue, utilise plutôt « − ».") },
+            confirmButton = { TextButton(onClick = { vm.supprimer(fiche.bouteille) }) { Text("Retirer") } },
+            dismissButton = { TextButton(onClick = { confirmerSuppression = false }) { Text("Annuler") } },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChoixAppellation(actuelle: Appellation?, onChoix: (Appellation) -> Unit) {
+    var saisie by remember(actuelle) { mutableStateOf(actuelle?.libelle.orEmpty()) }
+    var ouvert by remember { mutableStateOf(false) }
+    val suggestions = remember(saisie) {
+        if (saisie == actuelle?.libelle) BaseAppellations.rechercher(actuelle.nom) else BaseAppellations.rechercher(saisie)
+    }
+    ExposedDropdownMenuBox(expanded = ouvert, onExpandedChange = { ouvert = it }) {
+        OutlinedTextField(
+            value = saisie,
+            onValueChange = { saisie = it; ouvert = true },
+            label = { Text("Appellation") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryEditable),
+        )
+        ExposedDropdownMenu(expanded = ouvert && suggestions.isNotEmpty(), onDismissRequest = { ouvert = false }) {
+            suggestions.forEach { ap ->
+                DropdownMenuItem(
+                    text = { Text("${ap.libelle} · ${ap.region}") },
+                    onClick = { onChoix(ap); saisie = ap.libelle; ouvert = false },
+                )
             }
         }
-
-        Carte("Service") {
-            Text("Température : ${a.service.temperature} °C")
-            Text("Carafage : ${a.service.carafage}")
-        }
-
-        Button(onClick = recommencer, modifier = Modifier.fillMaxWidth()) { Text("Scanner une autre bouteille") }
     }
 }
 
 @Composable
-private fun CarteGarde(a: AnalyseVin) {
-    val g = a.garde
-    val titre = when (StatutGarde.depuis(g.statut)) {
-        StatutGarde.TROP_JEUNE -> if (g.anneesAAttendre > 0) "À garder encore ${g.anneesAAttendre} an${if (g.anneesAAttendre > 1) "s" else ""}" else "Encore jeune"
+private fun Conseils(ap: Appellation, millesime: Int?, anneeCourante: Int) {
+    val conseil = Garde.conseil(ap, millesime, anneeCourante)
+    val titre = when (conseil.statut) {
+        StatutGarde.TROP_JEUNE -> "À garder encore ${conseil.anneesAAttendre} an${if (conseil.anneesAAttendre > 1) "s" else ""}"
         StatutGarde.BUVABLE -> "Prêt à boire"
         StatutGarde.APOGEE -> "À son apogée : c'est le moment"
         StatutGarde.DECLIN -> "À boire sans tarder"
-        StatutGarde.PASSE -> "Probablement passé"
-        StatutGarde.INCONNU -> "Garde difficile à estimer"
+        StatutGarde.PASSE -> "Garde habituelle dépassée"
+        StatutGarde.INCONNU -> "Garde typique"
     }
     Carte(titre) {
-        if (g.boireAPartirDe > 0 || g.boireAvant > 0) {
-            Text("À boire entre ${g.boireAPartirDe.takeIf { it > 0 } ?: "?"} et ${g.boireAvant.takeIf { it > 0 } ?: "?"}")
+        if (conseil.boireAPartirDe != null && conseil.boireAvant != null) {
+            Text("À boire de ${conseil.boireAPartirDe} à ${conseil.boireAvant}, idéalement ${conseil.apogee?.first}–${conseil.apogee?.last}",
+                fontWeight = FontWeight.SemiBold)
         }
-        Text(g.explication, style = MaterialTheme.typography.bodyMedium)
+        Text(conseil.explication, style = MaterialTheme.typography.bodyMedium)
+        Text("${ap.region}, ${ap.pays} · ${ap.cepages.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
+    }
+    Carte("Avec quoi le servir") {
+        ap.style.accords.forEach {
+            Text("• ${it.plat}", fontWeight = FontWeight.SemiBold)
+            Text(it.pourquoi, style = MaterialTheme.typography.bodySmall)
+        }
+        if (ap.style.aEviter.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text("À éviter : ${ap.style.aEviter.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    Carte("Service") {
+        Text("Température : ${ap.style.temperature} °C")
+        Text(ap.style.carafage)
     }
 }
 
@@ -175,36 +345,13 @@ private fun Carte(titre: String, contenu: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Erreur(message: String, recommencer: () -> Unit) {
+private fun EcranErreur(message: String, retour: () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(message)
-        Button(onClick = recommencer) { Text("Recommencer") }
+        Button(onClick = retour) { Text("Retour à la cave") }
     }
-}
-
-@Composable
-private fun DialogueCle(actuelle: String, onValider: (String) -> Unit, onFermer: () -> Unit) {
-    var saisie by remember { mutableStateOf(actuelle) }
-    AlertDialog(
-        onDismissRequest = onFermer,
-        title = { Text("Clé API Anthropic") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Crée une clé sur console.anthropic.com (rubrique API Keys) et colle-la ici. Elle reste sur ton téléphone.",
-                    style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
-                    value = saisie, onValueChange = { saisie = it }, singleLine = true,
-                    label = { Text("sk-ant-…") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = { onValider(saisie) }) { Text("Enregistrer") } },
-        dismissButton = { TextButton(onClick = onFermer) { Text("Annuler") } },
-    )
 }

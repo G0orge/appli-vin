@@ -11,8 +11,8 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 object Photos {
-    /** Côté le plus long envoyé à l'IA : suffisant pour lire une étiquette, sans gaspiller. */
-    private const val COTE_MAX = 1568
+    /** Côté le plus long conservé : assez pour lire l'étiquette, sans remplir le téléphone. */
+    private const val COTE_MAX = 1600
 
     fun nouvelleUri(context: Context): Uri {
         val dossier = File(context.cacheDir, "photos").apply { mkdirs() }
@@ -49,5 +49,26 @@ object Photos {
             sortie.toByteArray()
         }
         return image to jpeg
+    }
+
+    private fun dossierEtiquettes(context: Context) = File(context.filesDir, "etiquettes").apply { mkdirs() }
+
+    fun enregistrer(context: Context, id: String, jpeg: ByteArray): String {
+        val fichier = File(dossierEtiquettes(context), "$id.jpg")
+        fichier.writeBytes(jpeg)
+        return fichier.absolutePath
+    }
+
+    fun supprimer(chemin: String?) {
+        chemin?.let { File(it).delete() }
+    }
+
+    /** Miniature pour la liste de la cave. */
+    fun miniature(chemin: String, cote: Int = 256): Bitmap? {
+        val bornes = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(chemin, bornes)
+        var echantillon = 1
+        while (maxOf(bornes.outWidth, bornes.outHeight) / (echantillon * 2) >= cote) echantillon *= 2
+        return BitmapFactory.decodeFile(chemin, BitmapFactory.Options().apply { inSampleSize = echantillon })
     }
 }

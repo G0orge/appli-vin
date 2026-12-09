@@ -63,4 +63,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+
+    // Lecture du texte de l'étiquette sur le téléphone, gratuite et hors ligne (modèle intégré à l'APK).
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 }

@@ -1,38 +1,24 @@
 # Appli Vin
 
-Application Android qui photographie l'étiquette d'une bouteille de vin et répond à trois questions :
+Application Android **gratuite et hors ligne** pour gérer sa cave à vin :
 
-1. **Quel vin est-ce ?** producteur, cuvée, appellation, millésime, couleur, cépages.
-2. **Est-il prêt à boire ?** trop jeune (et combien d'années attendre), prêt, à son apogée, sur le déclin.
-3. **Avec quoi le servir ?** accords mets-vins, plats à éviter, température et carafage.
+1. **Scanner l'étiquette** : le texte est lu sur le téléphone (ML Kit de Google, sans Internet, sans clé, sans abonnement).
+2. **Identifier la bouteille** : domaine, appellation, couleur et millésime, reconnus grâce à une base de près de 200 appellations intégrée à l'appli (France surtout, plus quelques classiques d'Italie, d'Espagne et d'ailleurs). Tout reste modifiable à la main.
+3. **Savoir quand l'ouvrir** : trop jeune (et combien d'années attendre), prêt, à son apogée, à boire vite.
+4. **Savoir avec quoi le servir** : accords mets-vins, plats à éviter, température et carafage.
+5. **Gérer sa cave** : chaque vin garde sa photo d'étiquette et son nombre de bouteilles (+ / −). Les vins à boire en premier sont en haut de la liste.
 
-L'analyse de la photo est faite par Claude (modèle `claude-opus-5-5`) avec une réponse JSON structurée.
+## Installer sur le téléphone
 
-## Organisation
+Dans l'onglet *Actions* du dépôt, ouvre la dernière compilation réussie et télécharge l'artefact `appli-vin-debug` (un .zip contenant l'APK). Décompresse-le sur le téléphone et ouvre le fichier .apk en autorisant l'installation.
 
-- `vin-core/` : logique pure Kotlin (modèle de données, appel à l'API Anthropic). Testable sans Android.
-- `app/` : application Android (Jetpack Compose) : prise de photo, réglages, écran de résultat.
+## Organisation du code
 
-## Essayer
+- `vin-core/` : logique pure Kotlin, testée sans Android : base d'appellations (`BaseAppellations.kt`), familles d'accords (`Styles.kt`), reconnaissance du texte (`Reconnaissance.kt`), calcul de garde (`Garde.kt`), tri de la cave (`Cave.kt`).
+- `app/` : application Android (Jetpack Compose) : appareil photo, lecture ML Kit, écrans cave et fiche, sauvegarde locale.
 
-**Sur le téléphone** : récupère l'APK dans l'onglet *Actions* de GitHub (dernière compilation, artefact `appli-vin-debug`), installe-le, puis dans *Réglages* colle une clé API créée sur [console.anthropic.com](https://console.anthropic.com).
+## Limites
 
-**Avec Android Studio** : ouvre le dossier, laisse Gradle se synchroniser, lance l'application.
-
-**Depuis un PC, sans Android** :
-
-```bash
-ANTHROPIC_API_KEY=sk-ant-... ./gradlew -PsansAndroid=true :vin-core:run --args=/chemin/photo.jpg
-```
-
-## Limites de cette première version
-
-- La clé API est stockée sur le téléphone : très bien pour un usage perso, mais pour distribuer l'appli il faudra un petit serveur intermédiaire qui garde la clé.
-- La fenêtre de garde est une estimation de sommelier (appellation, millésime, style du producteur), pas une base de données de cotes.
-- Chaque analyse coûte quelques centimes d'API.
-
-## Pistes pour la suite
-
-- Historique / cave : garder les bouteilles scannées et rappeler quand les ouvrir.
-- Mode « j'ai ce plat, quelle bouteille de ma cave ? ».
-- Lecture du code-barres en complément de l'étiquette.
+- Les conseils de garde et d'accords sont ceux de l'**appellation** : un grand cru et un vin simple de la même appellation ont la même fenêtre. Ce sont des repères, pas des cotes.
+- Une appellation absente de la base ne sera pas reconnue : choisis la plus proche à la main, ou ajoute-la dans `BaseAppellations.kt`.
+- La cave est stockée sur le téléphone uniquement (pas de sauvegarde en ligne pour l'instant).

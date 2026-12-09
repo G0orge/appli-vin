@@ -1,66 +1,104 @@
 package fr.fredo.vin
 
 import android.app.Application
-import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.anthropic.errors.AnthropicServiceException
-import com.anthropic.errors.UnauthorizedException
-import fr.fredo.vin.core.AnalyseImpossible
-import fr.fredo.vin.core.AnalyseVin
-import fr.fredo.vin.core.AnalyseurEtiquette
+import fr.fredo.vin.core.BouteilleCave
+import fr.fredo.vin.core.Reconnaissance
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Year
+import java.util.UUID
 
-sealed interface Etat {
-    data object Accueil : Etat
-    data class EnCours(val photo: Bitmap) : Etat
-    data class Resultat(val photo: Bitmap, val analyse: AnalyseVin) : Etat
-    data class Erreur(val message: String) : Etat
+sealed interface Ecran {
+    data object Cave : Ecran
+    data class Lecture(val photo: Bitmap) : Ecran
+    /** Fiche d'une bouteille : nouvelle (après un scan) ou déjà en cave. */
+    data class Fiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: ByteArray? = null) : Ecran
+    data class Erreur(val message: String) : Ecran
 }
 
 class VinViewModel(app: Application) : AndroidViewModel(app) {
-    private val prefs = app.getSharedPreferences("reglages", Context.MODE_PRIVATE)
+    private val depot = DepotCave(app)
+    val anneeCourante: Int = Year.now().value
 
-    private val _etat = MutableStateFlow<Etat>(Etat.Accueil)
-    val etat: StateFlow<Etat> = _etat
+    private val _cave = MutableStateFlow<List<BouteilleCave>>(emptyList())
+    val cave: StateFlow<List<BouteilleCave>> = _cave
 
-    private val _cleApi = MutableStateFlow(prefs.getString("cle_api", "").orEmpty())
-    val cleApi: StateFlow<String> = _cleApi
+    private val _ecran = MutableStateFlow<Ecran>(Ecran.Cave)
+    val ecran: StateFlow<Ecran> = _ecran
 
-    fun enregistrerCle(cle: String) {
-        prefs.edit().putString("cle_api", cle.trim()).apply()
-        _cleApi.value = cle.trim()
+    init {
+        viewModelScope.launch {
+            _cave.value = withContext(Dispatchers.IO) { runCatching { depot.charger() }.getOrDefault(emptyList()) }
+        }
     }
 
-    fun recommencer() { _etat.value = Etat.Accueil }
+    fun allerALaCave() { _ecran.value = Ecran.Cave }
+
+    fun ouvrir(b: BouteilleCave) { _ecran.value = Ecran.Fiche(b, nouvelle = false) }
+
+    fun ficheManuelle() {
+        _ecran.value = Ecran.Fiche(nouvelleBouteille(), nouvelle = true)
+    }
 
     fun analyser(uri: Uri) {
-        val cle = _cleApi.value
-        if (cle.isBlank()) {
-            _etat.value = Etat.Erreur("Ajoute d'abord ta clé API Anthropic dans les réglages.")
-            return
-        }
         viewModelScope.launch {
             try {
                 val (photo, jpeg) = withContext(Dispatchers.IO) { Photos.preparer(getApplication(), uri) }
-                _etat.value = Etat.EnCours(photo)
-                val analyse = withContext(Dispatchers.IO) { AnalyseurEtiquette(cle).analyser(jpeg) }
-                _etat.value = Etat.Resultat(photo, analyse)
-            } catch (e: UnauthorizedException) {
-                _etat.value = Etat.Erreur("Clé API refusée. Vérifie-la dans les réglages.")
-            } catch (e: AnalyseImpossible) {
-                _etat.value = Etat.Erreur(e.message ?: "Analyse impossible.")
-            } catch (e: AnthropicServiceException) {
-                _etat.value = Etat.Erreur("Le service d'analyse a répondu une erreur (${e.statusCode()}). Réessaie dans un instant.")
+                _ecran.value = Ecran.Lecture(photo)
+                val lignes = LecteurEtiquette.lire(photo)
+                val id = Reconnaissance.identifier(lignes, anneeCourante)
+                val brouillon = nouvelleBouteille().copy(
+                    producteur = id.producteur,
+                    appellationId = id.appellation?.id,
+                    millesime = id.millesime,
+                    texteLu = id.texteLu,
+                )
+                _ecran.value = Ecran.Fiche(brouillon, nouvelle = true, jpeg = jpeg)
             } catch (e: Exception) {
-                _etat.value = Etat.Erreur("Problème : ${e.message ?: e.javaClass.simpleName}. Vérifie ta connexion.")
+                _ecran.value = Ecran.Erreur("Je n'ai pas réussi à lire la photo (${e.message ?: e.javaClass.simpleName}). Réessaie avec l'étiquette bien à plat et éclairée.")
             }
         }
     }
+
+    /** Ajoute une nouvelle bouteille ou enregistre les modifications d'une bouteille existante. */
+    fun enregistrer(fiche: Ecran.Fiche, modifiee: BouteilleCave) {
+        viewModelScope.launch {
+            var b = modifiee
+            if (fiche.nouvelle && fiche.jpeg != null) {
+                b = b.copy(photo = withContext(Dispatchers.IO) { Photos.enregistrer(getApplication(), b.id, fiche.jpeg) })
+            }
+            val existe = _cave.value.any { it.id == b.id }
+            mettreAJour(if (existe) _cave.value.map { if (it.id == b.id) b else it } else _cave.value + b)
+            _ecran.value = Ecran.Cave
+        }
+    }
+
+    fun changerQuantite(id: String, delta: Int) {
+        mettreAJour(_cave.value.map { if (it.id == id) it.copy(quantite = maxOf(0, it.quantite + delta)) else it })
+    }
+
+    fun supprimer(b: BouteilleCave) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { Photos.supprimer(b.photo) }
+            mettreAJour(_cave.value.filterNot { it.id == b.id })
+            _ecran.value = Ecran.Cave
+        }
+    }
+
+    private fun mettreAJour(nouvelle: List<BouteilleCave>) {
+        _cave.value = nouvelle
+        viewModelScope.launch(Dispatchers.IO) { depot.sauver(nouvelle) }
+    }
+
+    private fun nouvelleBouteille() = BouteilleCave(
+        id = UUID.randomUUID().toString(), ajouteeLe = System.currentTimeMillis(), photo = null,
+        producteur = "", appellationId = null, millesime = null, quantite = 1,
+    )
 }

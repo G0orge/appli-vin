@@ -1,10 +1,5 @@
 plugins {
     kotlin("jvm")
-    application
-}
-
-application {
-    mainClass.set("fr.fredo.vin.core.CliKt")
 }
 
 java {
@@ -19,8 +14,6 @@ kotlin {
 }
 
 dependencies {
-    api("com.anthropic:anthropic-java:3.17.0")
-    api("com.fasterxml.jackson.module:jackson-module-kotlin:2.19.4")
     testImplementation(kotlin("test"))
 }
 
