@@ -576,6 +576,20 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             }
             if (texteVisible) Text(fiche.bouteille.texteLu, style = MaterialTheme.typography.bodySmall)
         }
+
+        // Tout en bas : ouvrir le vin sur le site de La Revue du Vin de France, dans le navigateur
+        // (où l'utilisateur est déjà connecté avec son abonnement). L'appli ne lit pas le site elle-même.
+        val contexte = LocalContext.current
+        val recherche = listOf(producteur, appellation?.nom.orEmpty(), millesime).filter { it.isNotBlank() }.joinToString(" ")
+        OutlinedButton(
+            onClick = {
+                val url = "https://www.google.com/search?q=" +
+                    java.net.URLEncoder.encode("site:larvf.com $recherche", "UTF-8")
+                contexte.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+            },
+            enabled = recherche.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("📖  Voir sur la RVF (La Revue du Vin de France)") }
     }
 
     if (confirmerSuppression) {
