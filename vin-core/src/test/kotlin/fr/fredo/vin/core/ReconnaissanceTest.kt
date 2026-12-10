@@ -128,4 +128,22 @@ class ReconnaissanceTest {
         assertEquals("Château Pichon Baron", id.producteur)
         assertTrue("Les Tourelles De Longueville" in id.autresNoms || "Les Tourelles de Longueville" in id.autresNoms, id.autresNoms.toString())
     }
+
+    @Test
+    fun `sans le mot blanc les cepages blancs donnent la couleur`() {
+        val id = Reconnaissance.identifier(listOf("Château Exemple", "BORDEAUX", "2022", "Sauvignon, Sémillon"), annee)
+        assertEquals(Couleur.BLANC, id.appellation?.couleur)
+        val rouge = Reconnaissance.identifier(listOf("Château Exemple", "BORDEAUX", "2020", "Merlot, Cabernet Sauvignon"), annee)
+        assertEquals(Couleur.ROUGE, rouge.appellation?.couleur)
+    }
+
+    @Test
+    fun `correction de couleur a la main`() {
+        val rouge = BaseAppellations.toutes.first { it.nom == "Bordeaux" && it.couleur == Couleur.ROUGE }
+        assertEquals(Couleur.BLANC, BaseAppellations.enCouleur(rouge, Couleur.BLANC)?.couleur)
+        val pauillac = BaseAppellations.toutes.first { it.nom == "Pauillac" }
+        assertEquals(null, BaseAppellations.enCouleur(pauillac, Couleur.BLANC))
+        val b = BouteilleCave("x", 0, null, "", pauillac.id, 2020, 1, couleurPerso = Couleur.BLANC)
+        assertEquals(Couleur.BLANC, b.couleur)
+    }
 }

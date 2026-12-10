@@ -94,11 +94,33 @@ object Reconnaissance {
             " ROSE " in norm -> Couleur.ROSE
             " BLANC " in norm || " BLANCS " in norm || " WHITE " in norm -> Couleur.BLANC
             " ROUGE " in norm || " RED " in norm -> Couleur.ROUGE
-            else -> null
+            else -> couleurParCepages(norm)
         }
         return memeNom.firstOrNull { it.couleur == couleurLue }
             ?: memeNom.firstOrNull { it.couleur == Couleur.ROUGE }
             ?: trouvee
+    }
+
+    private val cepagesBlancs = listOf(
+        "CHARDONNAY", "SEMILLON", "CHENIN", "RIESLING", "VIOGNIER", "MARSANNE", "ROUSSANNE", "ALIGOTE",
+        "GEWURZTRAMINER", "MELON DE BOURGOGNE", "PETIT MANSENG", "GROS MANSENG", "VERMENTINO", "ROLLE", "MUSCADELLE",
+        "SAUVIGNON BLANC", "PINOT GRIS", "SYLVANER", "JACQUERE", "SAVAGNIN", "CLAIRETTE", "PICPOUL",
+    )
+    private val cepagesRouges = listOf(
+        "CABERNET", "MERLOT", "PINOT NOIR", "SYRAH", "GRENACHE NOIR", "MOURVEDRE", "MALBEC", "TANNAT", "GAMAY", "CARIGNAN", "CINSAULT",
+    )
+
+    /** Sans le mot « blanc » ou « rouge » sur l'étiquette, les cépages cités donnent souvent la couleur. */
+    private fun couleurParCepages(norm: String): Couleur? {
+        val sansCabernet = norm.replace("CABERNET SAUVIGNON", "CABERNET")
+        val blancs = cepagesBlancs.count { " $it " in sansCabernet } +
+            (if (" SAUVIGNON " in sansCabernet) 1 else 0)
+        val rouges = cepagesRouges.count { " $it " in sansCabernet }
+        return when {
+            blancs > rouges -> Couleur.BLANC
+            rouges > blancs -> Couleur.ROUGE
+            else -> null
+        }
     }
 
     fun trouverMillesime(lignes: List<String>, anneeCourante: Int): Int? {

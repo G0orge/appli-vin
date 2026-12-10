@@ -19,8 +19,13 @@ data class BouteilleCave(
     val degre: String = "",
     val contenance: String = "75 cl",
     val notesDomaine: String = "",
+    /** Couleur corrigée à la main quand l'appellation n'existe pas dans la bonne couleur. */
+    val couleurPerso: Couleur? = null,
 ) {
     val appellation: Appellation? get() = appellationId?.let(BaseAppellations::parId)
+
+    /** Couleur affichée : celle corrigée à la main, sinon celle de l'appellation. */
+    val couleur: Couleur? get() = couleurPerso ?: appellation?.couleur
 
     fun conseil(anneeCourante: Int): ConseilGarde? = appellation?.let { Garde.conseil(it, millesime, anneeCourante) }
 
@@ -54,7 +59,7 @@ object Cave {
         anneeCourante: Int,
         couleur: Couleur? = null,
     ): List<Pair<String, List<BouteilleCave>>> {
-        val filtree = cave.filter { couleur == null || it.appellation?.couleur == couleur }
+        val filtree = cave.filter { couleur == null || it.couleur == couleur }
         fun <K : Comparable<K>> par(cle: (BouteilleCave) -> K?, titre: (K) -> String, sans: String, decroissant: Boolean = false) =
             filtree.groupBy(cle).entries
                 .sortedWith(compareBy<Map.Entry<K?, List<BouteilleCave>>> { it.key == null }.let { c ->
@@ -68,7 +73,7 @@ object Cave {
                 .entries.sortedBy { ordre.indexOf(it.key) }
                 .map { (st, l) -> st.libelle to l }
             Classement.APPELLATION -> par({ it.appellation?.nom }, { it }, "Appellation inconnue")
-            Classement.COULEUR -> par({ it.appellation?.couleur }, { it.libelle }, "Couleur inconnue")
+            Classement.COULEUR -> par({ it.couleur }, { it.libelle }, "Couleur inconnue")
             Classement.MILLESIME -> par({ it.millesime }, { it.toString() }, "Sans millésime", decroissant = true)
         }
         return groupes.map { (titre, l) ->

@@ -302,6 +302,10 @@ object BaseAppellations {
 
     private val parId = toutes.associateBy { it.id }
 
+    /** La même appellation dans une autre couleur (ex. Bordeaux rouge → Bordeaux blanc), si elle existe. */
+    fun enCouleur(ap: Appellation, couleur: Couleur): Appellation? =
+        if (ap.couleur == couleur) ap else toutes.firstOrNull { it.nom == ap.nom && it.couleur == couleur }
+
     fun parId(id: String): Appellation? = parId[id]
 
     /** Pour la saisie manuelle : recherche par début de mot, sans accents. */

@@ -153,6 +153,54 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ------------------------------------------------ Relancer l'identification depuis la fiche
+
+    private val _reidentification = MutableStateFlow<fr.fredo.vin.core.Identification?>(null)
+    /** Résultat d'une nouvelle identification, à reporter dans la fiche en cours d'édition. */
+    val reidentification: StateFlow<fr.fredo.vin.core.Identification?> = _reidentification
+    private val _reidentificationEnCours = MutableStateFlow(false)
+    val reidentificationEnCours: StateFlow<Boolean> = _reidentificationEnCours
+
+    /**
+     * Relance la reconnaissance : avec une nouvelle photo (qui remplacera l'ancienne à l'enregistrement),
+     * ou, sans photo, en relisant le texte déjà lu sur l'étiquette et la contre-étiquette.
+     */
+    fun reidentifier(fiche: Ecran.Fiche, uri: Uri?) {
+        viewModelScope.launch {
+            _reidentificationEnCours.value = true
+            _infoPhoto.value = null
+            try {
+                val lignes = if (uri != null) {
+                    val (photo, jpeg) = withContext(Dispatchers.IO) { Photos.preparer(getApplication(), uri) }
+                    _photoChoisie.value = jpeg
+                    LecteurEtiquette.lire(photo).lignes
+                } else {
+                    fiche.bouteille.texteLu.lines().filter { it.isNotBlank() }.ifEmpty {
+                        val octets = _photoChoisie.value ?: fiche.jpeg
+                        val image = withContext(Dispatchers.IO) {
+                            octets?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+                                ?: fiche.bouteille.photo?.let { android.graphics.BitmapFactory.decodeFile(it) }
+                        }
+                        image?.let { LecteurEtiquette.lire(it).lignes } ?: emptyList()
+                    }
+                }
+                if (lignes.isEmpty()) {
+                    _infoPhoto.value = "Aucun texte à relire : reprends une photo de l'étiquette."
+                } else {
+                    val id = Reconnaissance.identifier(lignes, anneeCourante)
+                    _reidentification.value = id
+                    if (id.appellation == null) _infoPhoto.value = "Appellation toujours pas reconnue : choisis-la dans la liste."
+                }
+            } catch (e: Exception) {
+                _infoPhoto.value = "Lecture impossible (${e.message ?: e.javaClass.simpleName})."
+            } finally {
+                _reidentificationEnCours.value = false
+            }
+        }
+    }
+
+    fun reidentificationAppliquee() { _reidentification.value = null }
+
     private fun erreurLecture(e: Exception) {
         _ecran.value = Ecran.Erreur("Je n'ai pas réussi à lire la photo (${e.message ?: e.javaClass.simpleName}). Réessaie avec l'étiquette bien à plat et éclairée.")
     }
@@ -219,6 +267,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun oublierPhotos() {
         _photoInternet.value = null; _photoChoisie.value = null; _infoPhoto.value = null
+        _reidentification.value = null
     }
 
     /** Ajoute une nouvelle bouteille ou enregistre les modifications d'une bouteille existante. */

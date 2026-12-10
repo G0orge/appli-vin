@@ -276,7 +276,7 @@ private fun ChiffreCle(valeur: String, libelle: String, modifier: Modifier = Mod
 @Composable
 private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
     val conseil = b.conseil(vm.anneeCourante)
-    val type = b.appellation?.couleur
+    val type = b.couleur
     Card(
         Modifier.fillMaxWidth().clickable { vm.ouvrir(b) }.alpha(if (b.quantite == 0) 0.5f else 1f),
         shape = MaterialTheme.shapes.large,
@@ -439,7 +439,7 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
             itemsIndexed(resultat.dansLaCave, key = { _, b -> "cave-" + b.id }) { i, b ->
                 val c = b.conseil(vm.anneeCourante)
                 Card(Modifier.fillMaxWidth().clickable { vm.ouvrirDepuisAccords(b) },
-                    colors = CardDefaults.cardColors(containerColor = fondCouleurVin(b.appellation?.couleur))) {
+                    colors = CardDefaults.cardColors(containerColor = fondCouleurVin(b.couleur))) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Miniature(b.photo)
                         Spacer(Modifier.width(12.dp))
@@ -534,6 +534,9 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     var degre by remember(fiche) { mutableStateOf(fiche.bouteille.degre) }
     var contenance by remember(fiche) { mutableStateOf(fiche.bouteille.contenance) }
     var notesDomaine by remember(fiche) { mutableStateOf(fiche.bouteille.notesDomaine) }
+    var couleurPerso by remember(fiche) { mutableStateOf(fiche.bouteille.couleurPerso) }
+    var texteLu by remember(fiche) { mutableStateOf(fiche.bouteille.texteLu) }
+    var autresNoms by remember(fiche) { mutableStateOf(fiche.autresNoms) }
     var texteVisible by remember { mutableStateOf(false) }
     var confirmerSuppression by remember { mutableStateOf(false) }
     // Fiche verrouillée par défaut ; une nouvelle bouteille s'ouvre directement en édition pour vérifier la lecture.
@@ -546,6 +549,28 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     val galerieFiche = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let(vm::remplacerPhoto)
     }
+    // Relancer l'identification : nouvelle photo, photo de la galerie, ou relecture du texte déjà lu.
+    var uriReidentif by remember { mutableStateOf<Uri?>(null) }
+    val appareilReidentif = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) uriReidentif?.let { vm.reidentifier(fiche, it) }
+    }
+    val galerieReidentif = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { vm.reidentifier(fiche, it) }
+    }
+    var menuReidentif by remember { mutableStateOf(false) }
+    val reidentification by vm.reidentification.collectAsStateWithLifecycle()
+    val reidentificationEnCours by vm.reidentificationEnCours.collectAsStateWithLifecycle()
+    LaunchedEffect(reidentification) {
+        reidentification?.let { id ->
+            if (id.producteur.isNotBlank()) producteur = id.producteur
+            id.appellation?.let { appellation = it; couleurPerso = null }
+            id.millesime?.let { millesime = it.toString() }
+            if (id.texteLu.isNotBlank()) texteLu = id.texteLu
+            autresNoms = id.autresNoms
+            vm.reidentificationAppliquee()
+        }
+    }
+    val couleurVin = couleurPerso ?: appellation?.couleur
 
     val annee = millesime.toIntOrNull()?.takeIf { it in 1900..vm.anneeCourante }
     val photoChoisie by vm.photoChoisie.collectAsStateWithLifecycle()
@@ -622,6 +647,33 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 }
             }
             infoPhoto?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            OutlinedButton(onClick = { menuReidentif = true }, enabled = !reidentificationEnCours, modifier = Modifier.fillMaxWidth()) {
+                Text(if (reidentificationEnCours) "Lecture en cours…" else "🔄  Relancer l'identification")
+            }
+            if (menuReidentif) {
+                AlertDialog(
+                    onDismissRequest = { menuReidentif = false },
+                    title = { Text("Relancer l'identification") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Le domaine, l'appellation, la couleur et le millésime seront relus. Tu pourras encore corriger avant d'enregistrer.",
+                                style = MaterialTheme.typography.bodySmall)
+                            Button(onClick = {
+                                menuReidentif = false
+                                Photos.nouvelleUri(contexteFiche).also { uriReidentif = it; appareilReidentif.launch(it) }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("📷  Nouvelle photo de l'étiquette") }
+                            OutlinedButton(onClick = {
+                                menuReidentif = false
+                                galerieReidentif.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            }, modifier = Modifier.fillMaxWidth()) { Text("🖼  Depuis une photo") }
+                            OutlinedButton(onClick = { menuReidentif = false; vm.reidentifier(fiche, null) },
+                                modifier = Modifier.fillMaxWidth()) { Text("↻  Relire l'étiquette déjà scannée") }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = { TextButton(onClick = { menuReidentif = false }) { Text("Annuler") } },
+                )
+            }
         }
 
         if (edition && fiche.nouvelle && fiche.jpeg != null) {
@@ -635,13 +687,34 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         if (edition) {
         OutlinedTextField(producteur, { producteur = it }, Modifier.fillMaxWidth(),
             label = { Text("Domaine / château / cuvée") }, singleLine = true)
-        if (fiche.autresNoms.isNotEmpty()) {
+        if (autresNoms.isNotEmpty()) {
             Text("Autres noms lus sur l'étiquette (touche pour choisir) :", style = MaterialTheme.typography.bodySmall)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                fiche.autresNoms.forEach { nom -> AssistChip(onClick = { producteur = nom }, label = { Text(nom) }) }
+                autresNoms.forEach { nom -> AssistChip(onClick = { producteur = nom }, label = { Text(nom) }) }
             }
         }
-        ChoixAppellation(appellation) { appellation = it }
+        ChoixAppellation(appellation) { appellation = it; couleurPerso = null }
+        Text("Couleur", fontWeight = FontWeight.Bold)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Couleur.entries.forEach { c ->
+                FilterChip(
+                    selected = couleurVin == c,
+                    onClick = {
+                        // Même appellation dans la bonne couleur si elle existe (garde et accords justes),
+                        // sinon on garde l'appellation et on corrige seulement la couleur.
+                        val variante = appellation?.let { BaseAppellations.enCouleur(it, c) }
+                        if (variante != null) { appellation = variante; couleurPerso = null }
+                        else couleurPerso = if (appellation?.couleur == c) null else c
+                    },
+                    label = { Text("${emojiVin(c)} ${c.libelle}") },
+                    shape = CircleShape,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = fondCouleurVin(c),
+                        selectedContainerColor = couleurForteVin(c), selectedLabelColor = Color.White,
+                    ),
+                )
+            }
+        }
         OutlinedTextField(
             millesime, { s -> millesime = s.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(),
             label = { Text("Millésime") }, singleLine = true,
@@ -665,7 +738,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         Carte("📋  Les détails", fond = fondAlterne(0), ouverteAuDepart = false) {
             SousTitre("Le vin")
             if (ap != null) {
-                Text("${ap.nom} ${ap.couleur.libelle.lowercase()} (${ap.region}). ${ap.style.nom}. ${ap.style.gout?.bouche.orEmpty()}")
+                Text("${ap.nom} ${(couleurVin ?: ap.couleur).libelle.lowercase()} (${ap.region}). ${ap.style.nom}. ${ap.style.gout?.bouche.orEmpty()}")
                 conseil?.let { Text(it.explication, style = MaterialTheme.typography.bodySmall) }
             } else {
                 Text("Choisis l'appellation pour obtenir la description.", style = MaterialTheme.typography.bodySmall)
@@ -683,7 +756,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             LigneTechnique("Pays", 1, ap?.pays ?: "—")
             LigneTechnique("Région", 2, ap?.region ?: "—")
             LigneTechnique("Type", 3, ap?.style?.nom ?: "—")
-            LigneTechnique("Couleur", 4, ap?.couleur?.libelle ?: "—")
+            LigneTechnique("Couleur", 4, couleurVin?.libelle ?: "—")
             LigneTechnique("Appellation", 5, ap?.nom ?: "—")
             LigneTechnique("Cépage", 6, cepagesPerso.ifBlank { ap?.composition ?: "—" })
             LigneTechnique("Température", 7, ap?.let { "À servir entre ${it.style.temperature.replace("-", " et ")} °C" } ?: "—")
@@ -710,7 +783,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             val gout = ap.style.gout
             Carte("👃  La dégustation", fond = fondAlterne(2), ouverteAuDepart = false) {
                 SousTitre("👁  Œil")
-                Text(robeAttendue(ap.couleur, evolue))
+                Text(robeAttendue(couleurVin ?: ap.couleur, evolue))
                 if (gout != null) {
                     SousTitre("👃  Nez")
                     Text(
@@ -762,7 +835,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                         millesime = annee, quantite = quantite, note = note.trim(),
                         cepagesPerso = cepagesPerso.trim(), vinification = vinification.trim(),
                         recompenses = recompenses.trim(), degre = degre.trim(), contenance = contenance.trim(),
-                        notesDomaine = notesDomaine.trim(),
+                        notesDomaine = notesDomaine.trim(), couleurPerso = couleurPerso, texteLu = texteLu,
                     ),
                 )
             },
@@ -782,11 +855,11 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             OutlinedButton(onClick = { edition = true }, modifier = Modifier.fillMaxWidth()) { Text("✏️ Modifier la fiche") }
         }
 
-        if (fiche.bouteille.texteLu.isNotBlank()) {
+        if (texteLu.isNotBlank()) {
             TextButton(onClick = { texteVisible = !texteVisible }) {
                 Text(if (texteVisible) "Masquer le texte lu" else "Voir le texte lu sur l'étiquette")
             }
-            if (texteVisible) Text(fiche.bouteille.texteLu, style = MaterialTheme.typography.bodySmall)
+            if (texteVisible) Text(texteLu, style = MaterialTheme.typography.bodySmall)
         }
 
     }
