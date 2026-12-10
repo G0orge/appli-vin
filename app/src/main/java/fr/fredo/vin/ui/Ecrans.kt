@@ -7,7 +7,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,7 +24,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -239,6 +247,52 @@ private fun Pastille(statut: StatutGarde, attendre: Int) {
     }
 }
 
+// ---------------------------------------------------------------- Zoom photo
+
+/** Photo en plein écran : pincer pour zoomer, glisser pour se déplacer, double-toucher pour zoomer/dézoomer. */
+@Composable
+private fun PhotoZoomable(image: Bitmap, fermer: () -> Unit) {
+    Dialog(onDismissRequest = fermer, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        var echelle by remember { mutableFloatStateOf(1f) }
+        var decalage by remember { mutableStateOf(Offset.Zero) }
+        BoxWithConstraints(
+            Modifier.fillMaxSize().background(Color.Black)
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, deplacement, zoom, _ ->
+                        echelle = (echelle * zoom).coerceIn(1f, 6f)
+                        decalage = if (echelle == 1f) Offset.Zero else decalage + deplacement
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(onDoubleTap = { point ->
+                        if (echelle > 1f) { echelle = 1f; decalage = Offset.Zero }
+                        else { echelle = 3f; decalage = (Offset(size.width / 2f, size.height / 2f) - point) * 2f }
+                    })
+                },
+        ) {
+            // On empêche la photo de sortir complètement de l'écran.
+            val maxX = constraints.maxWidth * (echelle - 1) / 2
+            val maxY = constraints.maxHeight * (echelle - 1) / 2
+            val d = Offset(decalage.x.coerceIn(-maxX, maxX), decalage.y.coerceIn(-maxY, maxY))
+            Image(
+                image.asImageBitmap(), "Photo de l'étiquette",
+                Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = echelle; scaleY = echelle; translationX = d.x; translationY = d.y
+                },
+                contentScale = ContentScale.Fit,
+            )
+            TextButton(onClick = fermer, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+                Text("✕ Fermer", color = Color.White)
+            }
+            if (echelle == 1f) {
+                Text("Pince pour zoomer · double-touche pour agrandir", color = Color.White.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp))
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------- Recherche par plat
 
 @Composable
@@ -386,7 +440,25 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        photo?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(220.dp), contentScale = ContentScale.Fit) }
+        var zoomOuvert by remember { mutableStateOf(false) }
+        photo?.let {
+            Box(Modifier.fillMaxWidth().clickable { zoomOuvert = true }) {
+                Image(it.asImageBitmap(), "Photo de l'étiquette", Modifier.fillMaxWidth().height(220.dp), contentScale = ContentScale.Fit)
+                Text("🔍 Toucher pour agrandir", style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                        .background(Color.Black.copy(alpha = 0.5f), MaterialTheme.shapes.small).padding(6.dp, 2.dp),
+                    color = Color.White)
+            }
+        }
+        if (zoomOuvert) {
+            // En plein écran, on recharge la photo en pleine résolution.
+            val grande = remember(fiche, photoChoisie) {
+                photoChoisie?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    ?: fiche.jpeg?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    ?: fiche.bouteille.photo?.let { android.graphics.BitmapFactory.decodeFile(it) }
+            }
+            grande?.let { PhotoZoomable(it) { zoomOuvert = false } }
+        }
         if (photoChoisie != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Photo : Open Food Facts (CC BY-SA)", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
