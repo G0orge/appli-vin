@@ -47,6 +47,7 @@ import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.RechercheParPlat
+import fr.fredo.vin.core.gout
 import fr.fredo.vin.core.StatutGarde
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -423,6 +424,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     var millesime by remember(fiche) { mutableStateOf(fiche.bouteille.millesime?.toString().orEmpty()) }
     var quantite by remember(fiche) { mutableIntStateOf(fiche.bouteille.quantite) }
     var note by remember(fiche) { mutableStateOf(fiche.bouteille.note) }
+    var cepagesPerso by remember(fiche) { mutableStateOf(fiche.bouteille.cepagesPerso) }
     var texteVisible by remember { mutableStateOf(false) }
     var confirmerSuppression by remember { mutableStateOf(false) }
 
@@ -499,7 +501,10 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             TextButton(onClick = { quantite++ }) { Text("+") }
         }
 
-        appellation?.let { ap -> Conseils(ap, annee, vm.anneeCourante) }
+        appellation?.let { ap ->
+            Conseils(ap, annee, vm.anneeCourante)
+            CepagesEtGout(ap, annee, vm.anneeCourante, cepagesPerso) { cepagesPerso = it }
+        }
 
         OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note perso (emplacement, prix…)") })
         photoInternet?.let { p ->
@@ -541,6 +546,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                     fiche.bouteille.copy(
                         producteur = producteur.trim(), appellationId = appellation?.id,
                         millesime = annee, quantite = quantite, note = note.trim(),
+                        cepagesPerso = cepagesPerso.trim(),
                     ),
                 )
             },
@@ -616,7 +622,7 @@ private fun Conseils(ap: Appellation, millesime: Int?, anneeCourante: Int) {
                 fontWeight = FontWeight.SemiBold)
         }
         Text(conseil.explication, style = MaterialTheme.typography.bodyMedium)
-        Text("${ap.region}, ${ap.pays} · ${ap.cepages.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
+        Text("${ap.region}, ${ap.pays}", style = MaterialTheme.typography.bodySmall)
     }
     Carte("Avec quoi le servir") {
         ap.style.accords.forEach {
@@ -631,6 +637,54 @@ private fun Conseils(ap: Appellation, millesime: Int?, anneeCourante: Int) {
     Carte("Service") {
         Text("Température : ${ap.style.temperature} °C")
         Text(ap.style.carafage)
+    }
+}
+
+@Composable
+private fun CepagesEtGout(ap: Appellation, millesime: Int?, anneeCourante: Int, cepagesPerso: String, onCepages: (String) -> Unit) {
+    var edition by remember { mutableStateOf(false) }
+    Carte("Cépages") {
+        if (cepagesPerso.isNotBlank()) {
+            Text(cepagesPerso, fontWeight = FontWeight.SemiBold)
+            Text("Composition typique de l'appellation : ${ap.composition}", style = MaterialTheme.typography.bodySmall)
+        } else {
+            Text(ap.composition, fontWeight = FontWeight.SemiBold)
+            Text("Composition typique de l'appellation ; chaque domaine fait son propre assemblage.",
+                style = MaterialTheme.typography.bodySmall)
+        }
+        if (edition) {
+            OutlinedTextField(cepagesPerso, onCepages, Modifier.fillMaxWidth(),
+                label = { Text("Cépages de ta bouteille (ex. Merlot 80 %, Cabernet franc 20 %)") })
+        } else {
+            TextButton(onClick = { edition = true }) {
+                Text(if (cepagesPerso.isBlank()) "Indiquer les cépages exacts de ma bouteille" else "Modifier")
+            }
+        }
+    }
+    val gout = ap.style.gout ?: return
+    val statut = Garde.conseil(ap, millesime, anneeCourante).statut
+    val evolue = statut == StatutGarde.APOGEE || statut == StatutGarde.DECLIN || statut == StatutGarde.PASSE
+    Carte("Goût attendu") {
+        Text(gout.bouche)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            (if (!evolue) "▶ " else "") + "Jeune : " + gout.jeune.joinToString(", "),
+            fontWeight = if (!evolue) FontWeight.SemiBold else FontWeight.Normal,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (gout.evolue.any { it != "—" }) {
+            Text(
+                (if (evolue) "▶ " else "") + "Avec l'âge : " + gout.evolue.joinToString(", "),
+                fontWeight = if (evolue) FontWeight.SemiBold else FontWeight.Normal,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        if (millesime != null) {
+            Text(
+                if (evolue) "À son âge, attends-toi plutôt aux arômes évolués." else "À son âge, il devrait encore montrer ses arômes de jeunesse.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }
 

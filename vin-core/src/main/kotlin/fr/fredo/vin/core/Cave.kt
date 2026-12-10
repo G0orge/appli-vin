@@ -11,6 +11,8 @@ data class BouteilleCave(
     val quantite: Int,
     val note: String = "",
     val texteLu: String = "",
+    /** Cépages de cette bouteille, si l'utilisateur les connaît (sinon on affiche la composition typique). */
+    val cepagesPerso: String = "",
 ) {
     val appellation: Appellation? get() = appellationId?.let(BaseAppellations::parId)
 

@@ -46,13 +46,16 @@ object BaseAppellations {
         style = style, alias = alias.toList(),
     )
 
-    private const val CS_MERLOT = "Cabernet sauvignon, Merlot, Cabernet franc"
-    private const val MERLOT_CF = "Merlot, Cabernet franc"
-    private const val SAUV_SEM = "Sauvignon blanc, Sémillon"
-    private const val SEM_SAUV = "Sémillon, Sauvignon blanc, Muscadelle"
+    // Compositions typiques (fourchettes habituelles ; chaque domaine fait son propre assemblage).
+    private const val CS_MERLOT = "Cabernet sauvignon 50-75 %, Merlot 20-45 %, Cabernet franc 0-15 %, Petit verdot 0-5 %"
+    private const val MERLOT_CS = "Merlot 50-70 %, Cabernet sauvignon 20-40 %, Cabernet franc 0-15 %"
+    private const val MERLOT_CF = "Merlot 60-85 %, Cabernet franc 15-40 %, Cabernet sauvignon 0-10 %"
+    private const val SAUV_SEM = "Sauvignon blanc 50-80 %, Sémillon 20-50 %"
+    private const val SEM_SAUV = "Sémillon 75-90 %, Sauvignon blanc 10-25 %, Muscadelle 0-5 %"
     private const val PN = "Pinot noir"
     private const val CH = "Chardonnay"
-    private const val GSM = "Grenache, Syrah, Mourvèdre"
+    private const val GSM = "Grenache 50-80 %, Syrah 10-30 %, Mourvèdre 5-20 %"
+    private const val CHAMPAGNE = "Pinot noir ~40 %, Chardonnay ~30 %, Meunier ~30 % (selon la maison)"
 
     val toutes: List<Appellation> = listOf(
         // ---------------- Bordeaux ----------------
@@ -62,7 +65,7 @@ object BaseAppellations {
         ap("Saint-Estèphe", "Bordeaux", ROUGE, CS_MERLOT, 8, 12, 22, 30, ROUGE_BORDEAUX_GARDE, "St-Estèphe", "St Estephe"),
         ap("Pessac-Léognan", "Bordeaux", ROUGE, CS_MERLOT, 6, 10, 20, 28, ROUGE_BORDEAUX_GARDE),
         ap("Pessac-Léognan", "Bordeaux", BLANC, SAUV_SEM, 2, 5, 12, 18, BLANC_BORDEAUX),
-        ap("Graves", "Bordeaux", ROUGE, CS_MERLOT, 3, 5, 10, 15, ROUGE_BORDEAUX_MERLOT),
+        ap("Graves", "Bordeaux", ROUGE, MERLOT_CS, 3, 5, 10, 15, ROUGE_BORDEAUX_MERLOT),
         ap("Graves", "Bordeaux", BLANC, SAUV_SEM, 1, 2, 6, 10, BLANC_BORDEAUX),
         ap("Haut-Médoc", "Bordeaux", ROUGE, CS_MERLOT, 4, 7, 15, 20, ROUGE_BORDEAUX_GARDE),
         ap("Médoc", "Bordeaux", ROUGE, CS_MERLOT, 3, 5, 10, 15, ROUGE_BORDEAUX_GARDE),
@@ -80,10 +83,10 @@ object BaseAppellations {
         ap("Blaye - Côtes de Bordeaux", "Bordeaux", ROUGE, MERLOT_CF, 2, 3, 7, 10, ROUGE_BORDEAUX_SIMPLE, "Blaye", "Côtes de Blaye"),
         ap("Castillon - Côtes de Bordeaux", "Bordeaux", ROUGE, MERLOT_CF, 2, 4, 8, 12, ROUGE_BORDEAUX_MERLOT, "Castillon"),
         ap("Côtes de Bordeaux", "Bordeaux", ROUGE, MERLOT_CF, 1, 3, 6, 10, ROUGE_BORDEAUX_SIMPLE),
-        ap("Bordeaux Supérieur", "Bordeaux", ROUGE, CS_MERLOT, 2, 3, 7, 10, ROUGE_BORDEAUX_SIMPLE),
-        ap("Bordeaux", "Bordeaux", ROUGE, CS_MERLOT, 1, 2, 5, 8, ROUGE_BORDEAUX_SIMPLE),
+        ap("Bordeaux Supérieur", "Bordeaux", ROUGE, MERLOT_CS, 2, 3, 7, 10, ROUGE_BORDEAUX_SIMPLE),
+        ap("Bordeaux", "Bordeaux", ROUGE, MERLOT_CS, 1, 2, 5, 8, ROUGE_BORDEAUX_SIMPLE),
         ap("Bordeaux", "Bordeaux", BLANC, SAUV_SEM, 0, 1, 3, 5, BLANC_BORDEAUX),
-        ap("Bordeaux", "Bordeaux", ROSE, "Merlot, Cabernet", 0, 0, 1, 2, ROSE_SEC),
+        ap("Bordeaux", "Bordeaux", ROSE, "Merlot 50-80 %, Cabernet franc et sauvignon 20-50 %", 0, 0, 1, 2, ROSE_SEC),
         ap("Entre-Deux-Mers", "Bordeaux", BLANC, SAUV_SEM, 0, 1, 3, 4, BLANC_MINERAL),
         ap("Sauternes", "Bordeaux", LIQUOREUX, SEM_SAUV, 5, 10, 30, 50, DOUX),
         ap("Barsac", "Bordeaux", LIQUOREUX, SEM_SAUV, 5, 10, 25, 40, DOUX),
@@ -152,22 +155,22 @@ object BaseAppellations {
 
         // ---------------- Rhône ----------------
         ap("Hermitage", "Vallée du Rhône", ROUGE, "Syrah", 8, 12, 25, 35, ROUGE_RHONE_NORD),
-        ap("Hermitage", "Vallée du Rhône", BLANC, "Marsanne, Roussanne", 4, 8, 20, 30, BLANC_RHONE),
-        ap("Côte-Rôtie", "Vallée du Rhône", ROUGE, "Syrah, Viognier", 6, 10, 20, 25, ROUGE_RHONE_NORD),
+        ap("Hermitage", "Vallée du Rhône", BLANC, "Marsanne 70-100 %, Roussanne 0-30 %", 4, 8, 20, 30, BLANC_RHONE),
+        ap("Côte-Rôtie", "Vallée du Rhône", ROUGE, "Syrah 80-100 %, Viognier 0-20 %", 6, 10, 20, 25, ROUGE_RHONE_NORD),
         ap("Cornas", "Vallée du Rhône", ROUGE, "Syrah", 6, 10, 20, 25, ROUGE_RHONE_NORD),
         ap("Crozes-Hermitage", "Vallée du Rhône", ROUGE, "Syrah", 2, 3, 7, 10, ROUGE_RHONE_NORD),
-        ap("Crozes-Hermitage", "Vallée du Rhône", BLANC, "Marsanne, Roussanne", 1, 2, 4, 6, BLANC_RHONE),
+        ap("Crozes-Hermitage", "Vallée du Rhône", BLANC, "Marsanne 70-100 %, Roussanne 0-30 %", 1, 2, 4, 6, BLANC_RHONE),
         ap("Saint-Joseph", "Vallée du Rhône", ROUGE, "Syrah", 2, 4, 9, 12, ROUGE_RHONE_NORD, "St-Joseph"),
-        ap("Saint-Joseph", "Vallée du Rhône", BLANC, "Marsanne, Roussanne", 1, 2, 5, 8, BLANC_RHONE, "St-Joseph"),
+        ap("Saint-Joseph", "Vallée du Rhône", BLANC, "Marsanne 70-100 %, Roussanne 0-30 %", 1, 2, 5, 8, BLANC_RHONE, "St-Joseph"),
         ap("Condrieu", "Vallée du Rhône", BLANC, "Viognier", 1, 1, 4, 6, BLANC_RHONE),
-        ap("Châteauneuf-du-Pape", "Vallée du Rhône", ROUGE, GSM, 5, 8, 18, 25, ROUGE_RHONE_SUD, "Chateauneuf du Pape"),
+        ap("Châteauneuf-du-Pape", "Vallée du Rhône", ROUGE, "Grenache 60-80 %, Syrah 10-20 %, Mourvèdre 5-15 %, Cinsault et autres (13 cépages autorisés)", 5, 8, 18, 25, ROUGE_RHONE_SUD, "Chateauneuf du Pape"),
         ap("Châteauneuf-du-Pape", "Vallée du Rhône", BLANC, "Grenache blanc, Roussanne, Clairette", 1, 2, 6, 12, BLANC_RHONE, "Chateauneuf du Pape"),
-        ap("Gigondas", "Vallée du Rhône", ROUGE, GSM, 4, 6, 14, 20, ROUGE_RHONE_SUD),
+        ap("Gigondas", "Vallée du Rhône", ROUGE, "Grenache 50-80 %, Syrah et Mourvèdre 15-50 %", 4, 6, 14, 20, ROUGE_RHONE_SUD),
         ap("Vacqueyras", "Vallée du Rhône", ROUGE, GSM, 3, 5, 10, 15, ROUGE_RHONE_SUD),
         ap("Rasteau", "Vallée du Rhône", ROUGE, GSM, 3, 5, 10, 14, ROUGE_RHONE_SUD),
         ap("Cairanne", "Vallée du Rhône", ROUGE, GSM, 3, 4, 9, 12, ROUGE_RHONE_SUD),
         ap("Lirac", "Vallée du Rhône", ROUGE, GSM, 2, 4, 9, 12, ROUGE_RHONE_SUD),
-        ap("Tavel", "Vallée du Rhône", ROSE, "Grenache, Cinsault", 0, 1, 3, 5, ROSE_GASTRO),
+        ap("Tavel", "Vallée du Rhône", ROSE, "Grenache 40-60 %, Cinsault 15-30 %, Syrah, Mourvèdre", 0, 1, 3, 5, ROSE_GASTRO),
         ap("Vinsobres", "Vallée du Rhône", ROUGE, GSM, 2, 4, 8, 12, ROUGE_RHONE_SUD),
         ap("Côtes du Rhône Villages", "Vallée du Rhône", ROUGE, GSM, 1, 3, 6, 10, ROUGE_RHONE_SUD, "Côtes-du-Rhône-Villages"),
         ap("Côtes du Rhône", "Vallée du Rhône", ROUGE, GSM, 0, 1, 4, 6, ROUGE_RHONE_SUD, "Côtes-du-Rhône"),
@@ -215,8 +218,8 @@ object BaseAppellations {
         ap("Crémant d'Alsace", "Alsace", EFFERVESCENT, "Pinot blanc, Riesling, Chardonnay", 0, 1, 3, 4, BULLES),
 
         // ---------------- Champagne & bulles ----------------
-        ap("Champagne millésimé", "Champagne", EFFERVESCENT, "Chardonnay, Pinot noir, Meunier", 5, 8, 15, 25, BULLES, "Champagne Millésime", "Vintage Champagne"),
-        ap("Champagne", "Champagne", EFFERVESCENT, "Chardonnay, Pinot noir, Meunier", 0, 1, 4, 8, BULLES),
+        ap("Champagne millésimé", "Champagne", EFFERVESCENT, CHAMPAGNE, 5, 8, 15, 25, BULLES, "Champagne Millésime", "Vintage Champagne"),
+        ap("Champagne", "Champagne", EFFERVESCENT, CHAMPAGNE, 0, 1, 4, 8, BULLES),
         ap("Clairette de Die", "Vallée du Rhône", EFFERVESCENT, "Muscat, Clairette", 0, 0, 1, 2, BULLES),
         ap("Blanquette de Limoux", "Languedoc", EFFERVESCENT, "Mauzac", 0, 0, 2, 3, BULLES, "Crémant de Limoux"),
         ap("Crémant du Jura", "Jura", EFFERVESCENT, "Chardonnay", 0, 1, 3, 4, BULLES),
@@ -230,8 +233,8 @@ object BaseAppellations {
         ap("Mondeuse", "Savoie", ROUGE, "Mondeuse", 2, 3, 7, 10, ROUGE_RHONE_NORD),
 
         // ---------------- Sud-Ouest ----------------
-        ap("Madiran", "Sud-Ouest", ROUGE, "Tannat, Cabernet", 5, 8, 15, 20, ROUGE_SUD_OUEST),
-        ap("Cahors", "Sud-Ouest", ROUGE, "Malbec (Côt), Merlot", 4, 6, 15, 20, ROUGE_SUD_OUEST),
+        ap("Madiran", "Sud-Ouest", ROUGE, "Tannat 60-80 %, Cabernet franc et sauvignon 20-40 %", 5, 8, 15, 20, ROUGE_SUD_OUEST),
+        ap("Cahors", "Sud-Ouest", ROUGE, "Malbec (Côt) 70-100 %, Merlot et Tannat 0-30 %", 4, 6, 15, 20, ROUGE_SUD_OUEST),
         ap("Irouléguy", "Sud-Ouest", ROUGE, "Tannat, Cabernet franc", 3, 5, 10, 15, ROUGE_SUD_OUEST),
         ap("Bergerac", "Sud-Ouest", ROUGE, CS_MERLOT, 1, 2, 5, 8, ROUGE_BORDEAUX_SIMPLE),
         ap("Pécharmant", "Sud-Ouest", ROUGE, CS_MERLOT, 3, 5, 10, 15, ROUGE_BORDEAUX_MERLOT),
@@ -264,9 +267,9 @@ object BaseAppellations {
         ap("Pays d'Oc", "Languedoc", ROUGE, "Cépages variés", 0, 0, 2, 4, ROUGE_NOUVEAU_MONDE, "IGP Pays d'Oc", "Vin de Pays d'Oc"),
 
         // ---------------- Provence & Corse ----------------
-        ap("Bandol", "Provence", ROUGE, "Mourvèdre, Grenache", 5, 8, 18, 25, ROUGE_RHONE_SUD),
+        ap("Bandol", "Provence", ROUGE, "Mourvèdre 50-95 %, Grenache 0-30 %, Cinsault 0-20 %", 5, 8, 18, 25, ROUGE_RHONE_SUD),
         ap("Bandol", "Provence", ROSE, "Mourvèdre, Grenache, Cinsault", 0, 1, 3, 5, ROSE_GASTRO),
-        ap("Côtes de Provence", "Provence", ROSE, "Grenache, Cinsault, Syrah", 0, 0, 1, 2, ROSE_SEC),
+        ap("Côtes de Provence", "Provence", ROSE, "Grenache 40-60 %, Cinsault 20-40 %, Syrah 0-20 %, Rolle 0-10 %", 0, 0, 1, 2, ROSE_SEC),
         ap("Côtes de Provence", "Provence", ROUGE, "Grenache, Syrah, Mourvèdre", 1, 2, 5, 8, ROUGE_RHONE_SUD),
         ap("Coteaux d'Aix-en-Provence", "Provence", ROSE, "Grenache, Cinsault", 0, 0, 1, 2, ROSE_SEC),
         ap("Cassis", "Provence", BLANC, "Marsanne, Clairette", 0, 1, 3, 5, BLANC_SUD),
@@ -284,7 +287,7 @@ object BaseAppellations {
         ap("Amarone della Valpolicella", "Vénétie", ROUGE, "Corvina", 5, 8, 18, 25, ROUGE_ITALIE_GARDE, "Amarone", pays = "Italie"),
         ap("Valpolicella", "Vénétie", ROUGE, "Corvina", 0, 1, 3, 5, ROUGE_PINOT_LEGER, pays = "Italie"),
         ap("Prosecco", "Vénétie", EFFERVESCENT, "Glera", 0, 0, 1, 2, BULLES, pays = "Italie"),
-        ap("Rioja Gran Reserva", "Rioja", ROUGE, "Tempranillo", 5, 8, 20, 30, ROUGE_ESPAGNE, pays = "Espagne"),
+        ap("Rioja Gran Reserva", "Rioja", ROUGE, "Tempranillo 70-90 %, Garnacha 10-20 %, Graciano et Mazuelo 0-10 %", 5, 8, 20, 30, ROUGE_ESPAGNE, pays = "Espagne"),
         ap("Rioja Reserva", "Rioja", ROUGE, "Tempranillo", 3, 5, 12, 18, ROUGE_ESPAGNE, pays = "Espagne"),
         ap("Rioja", "Rioja", ROUGE, "Tempranillo", 1, 2, 6, 10, ROUGE_ESPAGNE, "Rioja Crianza", pays = "Espagne"),
         ap("Ribera del Duero", "Castille", ROUGE, "Tempranillo", 3, 5, 12, 18, ROUGE_ESPAGNE, pays = "Espagne"),

@@ -45,4 +45,11 @@ class RechercheParPlatTest {
         val r = RechercheParPlat.chercher("zzzz", emptyList(), 2026)
         assertTrue(r.styles.isEmpty() && r.familles.isEmpty())
     }
+
+    @Test
+    fun `chaque style a un gout et la composition s affiche`() {
+        Styles.tous.forEach { assertTrue(it.gout != null, it.nom) }
+        assertEquals("Pinot noir (100 %)", ap("Volnay").composition)
+        assertTrue(ap("Pauillac").composition.startsWith("Cabernet sauvignon 50-75 %"))
+    }
 }

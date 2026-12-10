@@ -36,6 +36,10 @@ data class Appellation(
     val alias: List<String> = emptyList(),
 ) {
     val libelle: String get() = "$nom (${couleur.libelle.lowercase()})"
+
+    /** « Pinot noir (100 %) » pour un seul cépage, sinon la composition typique de l'assemblage. */
+    val composition: String
+        get() = if (cepages.size == 1 && '%' !in cepages[0]) "${cepages[0]} (100 %)" else cepages.joinToString(", ")
 }
 
 enum class StatutGarde(val libelle: String) {
