@@ -1,30 +1,73 @@
 package fr.fredo.vin.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import fr.fredo.vin.core.Couleur
 
-private val Bordeaux = Color(0xFF7B1E3A)
-private val Or = Color(0xFFC9A44C)
+val Bordeaux = Color(0xFF7B1E3A)
+val BordeauxFonce = Color(0xFF4E0F25)
+val Prune = Color(0xFF8E2D56)
+val Or = Color(0xFFD4A84B)
+val Creme = Color(0xFFFFF8F1)
 
+/** Dégradé « robe de vin » utilisé pour la barre du haut et l'en-tête de la cave. */
+val DegradeVin = Brush.linearGradient(listOf(Bordeaux, Prune))
+
+/**
+ * Thème toujours clair (crème, bordeaux, or), même si le téléphone est en mode sombre :
+ * plus de fond noir.
+ */
 @Composable
 fun ThemeVin(contenu: @Composable () -> Unit) {
-    val couleurs = if (isSystemInDarkTheme()) {
-        darkColorScheme(
-            primary = Color(0xFFE48AA3), secondary = Or,
-            primaryContainer = Color(0xFF5A1A2E), secondaryContainer = Color(0xFF3D3424),
-        )
-    } else {
-        lightColorScheme(
-            primary = Bordeaux, secondary = Or,
-            primaryContainer = Color(0xFFF6E1E6), // rosé clair
-            secondaryContainer = Color(0xFFF5ECD7), // crème dorée
-        )
-    }
-    MaterialTheme(colorScheme = couleurs, content = contenu)
+    val couleurs = lightColorScheme(
+        primary = Bordeaux,
+        onPrimary = Color.White,
+        primaryContainer = Color(0xFFF9E1E8),
+        onPrimaryContainer = BordeauxFonce,
+        secondary = Color(0xFFA77A1F),
+        onSecondary = Color.White,
+        secondaryContainer = Color(0xFFFBEFD3),
+        onSecondaryContainer = Color(0xFF4A3508),
+        tertiary = Color(0xFF3E7C6B),
+        background = Creme,
+        onBackground = Color(0xFF2B1A1F),
+        surface = Creme,
+        onSurface = Color(0xFF2B1A1F),
+        surfaceVariant = Color(0xFFF4E6E0),
+        onSurfaceVariant = Color(0xFF6B5359),
+        surfaceContainerLowest = Color.White,
+        surfaceContainerLow = Color(0xFFFFFBF7),
+        surfaceContainer = Color(0xFFFDF1EA),
+        surfaceContainerHigh = Color(0xFFFAEAE3),
+        surfaceContainerHighest = Color(0xFFF6E3DC),
+        outline = Color(0xFFB59AA1),
+        outlineVariant = Color(0xFFE6D3D0),
+    )
+    val base = Typography()
+    val typo = base.copy(
+        headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+        headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold),
+        titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold),
+        titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        titleSmall = base.titleSmall.copy(fontWeight = FontWeight.Bold),
+        labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+    )
+    val formes = Shapes(
+        extraSmall = RoundedCornerShape(8.dp),
+        small = RoundedCornerShape(12.dp),
+        medium = RoundedCornerShape(18.dp),
+        large = RoundedCornerShape(24.dp),
+        extraLarge = RoundedCornerShape(32.dp),
+    )
+    MaterialTheme(colorScheme = couleurs, typography = typo, shapes = formes, content = contenu)
 }
 
 /** Fond alterné : une ligne sur deux en crème dorée, pour faciliter la lecture. */
@@ -32,16 +75,28 @@ fun ThemeVin(contenu: @Composable () -> Unit) {
 fun fondAlterne(index: Int): Color =
     if (index % 2 == 0) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.secondaryContainer
 
-/** Fond d'une ligne de la cave selon le type de vin (rouge, blanc, rosé, bulles, liquoreux). */
-@Composable
-fun fondCouleurVin(couleur: fr.fredo.vin.core.Couleur?): Color {
-    val sombre = isSystemInDarkTheme()
-    return when (couleur) {
-        fr.fredo.vin.core.Couleur.ROUGE -> if (sombre) Color(0xFF4A1A26) else Color(0xFFEBC9D0) // bordeaux clair
-        fr.fredo.vin.core.Couleur.BLANC -> if (sombre) Color(0xFF4A4320) else Color(0xFFFBF1C2) // jaune paille
-        fr.fredo.vin.core.Couleur.ROSE -> if (sombre) Color(0xFF4D2A35) else Color(0xFFFDE3EC) // rose pâle
-        fr.fredo.vin.core.Couleur.EFFERVESCENT -> if (sombre) Color(0xFF263C45) else Color(0xFFDCEBF1) // bleu « bulles »
-        fr.fredo.vin.core.Couleur.LIQUOREUX -> if (sombre) Color(0xFF4D3418) else Color(0xFFF6D9AE) // ambre
-        null -> MaterialTheme.colorScheme.surfaceVariant
-    }
+/** Fond pastel d'une carte selon le type de vin (rouge, blanc, rosé, bulles, liquoreux). */
+fun fondCouleurVin(couleur: Couleur?): Color = when (couleur) {
+    Couleur.ROUGE -> Color(0xFFF7DCE2) // bordeaux très clair
+    Couleur.BLANC -> Color(0xFFFCF4D2) // jaune paille
+    Couleur.ROSE -> Color(0xFFFFE8F0) // rose pâle
+    Couleur.EFFERVESCENT -> Color(0xFFE2F0F5) // bleu « bulles »
+    Couleur.LIQUOREUX -> Color(0xFFFBE5C4) // ambre
+    null -> Color(0xFFF4ECE8)
+}
+
+/** Couleur vive du type de vin : bandeau des cartes, pastilles. */
+fun couleurForteVin(couleur: Couleur?): Color = when (couleur) {
+    Couleur.ROUGE -> Color(0xFF9B1B3F)
+    Couleur.BLANC -> Color(0xFFE0B72E)
+    Couleur.ROSE -> Color(0xFFF0789E)
+    Couleur.EFFERVESCENT -> Color(0xFF4AA3C4)
+    Couleur.LIQUOREUX -> Color(0xFFE08A1E)
+    null -> Color(0xFFB59AA1)
+}
+
+fun emojiVin(couleur: Couleur?): String = when (couleur) {
+    Couleur.EFFERVESCENT -> "🥂"
+    Couleur.LIQUOREUX -> "🍯"
+    else -> "🍷"
 }
