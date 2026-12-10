@@ -206,17 +206,24 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
             Miniature(b.photo)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(b.titre, fontWeight = FontWeight.Bold, maxLines = 1)
+                // Titre complet, sur plusieurs lignes si besoin (plus de texte coupé).
+                Text(b.titre, fontWeight = FontWeight.Bold)
                 Text(
                     listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall,
                 )
                 conseil?.let { Pastille(it.statut, it.anneesAAttendre) }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { vm.changerQuantite(b.id, -1) }, enabled = b.quantite > 0) { Text("−") }
-                Text("${b.quantite}", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = { vm.changerQuantite(b.id, +1) }) { Text("+") }
+            // Compteur en colonne étroite (+ / nombre / −) pour laisser la place au nom du vin.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                TextButton(onClick = { vm.changerQuantite(b.id, +1) }, Modifier.size(40.dp), contentPadding = PaddingValues(0.dp)) {
+                    Text("+", style = MaterialTheme.typography.titleLarge)
+                }
+                Text("${b.quantite}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                TextButton(onClick = { vm.changerQuantite(b.id, -1) }, Modifier.size(40.dp), enabled = b.quantite > 0,
+                    contentPadding = PaddingValues(0.dp)) {
+                    Text("−", style = MaterialTheme.typography.titleLarge)
+                }
             }
         }
     }
@@ -340,7 +347,7 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
                         Miniature(b.photo)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(b.titre, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(b.titre, fontWeight = FontWeight.Bold)
                             Text(listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall)
                             c?.let { Pastille(it.statut, it.anneesAAttendre) }
