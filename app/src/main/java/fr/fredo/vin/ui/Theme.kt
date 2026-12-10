@@ -31,3 +31,17 @@ fun ThemeVin(contenu: @Composable () -> Unit) {
 @Composable
 fun fondAlterne(index: Int): Color =
     if (index % 2 == 0) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.secondaryContainer
+
+/** Fond d'une ligne de la cave selon le type de vin (rouge, blanc, rosé, bulles, liquoreux). */
+@Composable
+fun fondCouleurVin(couleur: fr.fredo.vin.core.Couleur?): Color {
+    val sombre = isSystemInDarkTheme()
+    return when (couleur) {
+        fr.fredo.vin.core.Couleur.ROUGE -> if (sombre) Color(0xFF4A1A26) else Color(0xFFEBC9D0) // bordeaux clair
+        fr.fredo.vin.core.Couleur.BLANC -> if (sombre) Color(0xFF4A4320) else Color(0xFFFBF1C2) // jaune paille
+        fr.fredo.vin.core.Couleur.ROSE -> if (sombre) Color(0xFF4D2A35) else Color(0xFFFDE3EC) // rose pâle
+        fr.fredo.vin.core.Couleur.EFFERVESCENT -> if (sombre) Color(0xFF263C45) else Color(0xFFDCEBF1) // bleu « bulles »
+        fr.fredo.vin.core.Couleur.LIQUOREUX -> if (sombre) Color(0xFF4D3418) else Color(0xFFF6D9AE) // ambre
+        null -> MaterialTheme.colorScheme.surfaceVariant
+    }
+}

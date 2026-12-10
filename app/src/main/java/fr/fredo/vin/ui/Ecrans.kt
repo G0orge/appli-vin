@@ -180,7 +180,8 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                     FilterChip(selected = couleur == null, onClick = { couleur = null }, label = { Text("Toutes") })
                     Couleur.entries.forEach { c ->
                         FilterChip(selected = couleur == c, onClick = { couleur = if (couleur == c) null else c },
-                            label = { Text(c.libelle) })
+                            label = { Text(c.libelle) },
+                            colors = FilterChipDefaults.filterChipColors(containerColor = fondCouleurVin(c)))
                     }
                 }
             }
@@ -208,7 +209,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
     val conseil = b.conseil(vm.anneeCourante)
     Card(
         Modifier.fillMaxWidth().clickable { vm.ouvrir(b) }.alpha(if (b.quantite == 0) 0.5f else 1f),
-        colors = CardDefaults.cardColors(containerColor = fondAlterne(index)),
+        colors = CardDefaults.cardColors(containerColor = fondCouleurVin(b.appellation?.couleur)),
     ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Miniature(b.photo)
@@ -355,7 +356,7 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
             itemsIndexed(resultat.dansLaCave, key = { _, b -> "cave-" + b.id }) { i, b ->
                 val c = b.conseil(vm.anneeCourante)
                 Card(Modifier.fillMaxWidth().clickable { vm.ouvrirDepuisAccords(b) },
-                    colors = CardDefaults.cardColors(containerColor = fondAlterne(i))) {
+                    colors = CardDefaults.cardColors(containerColor = fondCouleurVin(b.appellation?.couleur))) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Miniature(b.photo)
                         Spacer(Modifier.width(12.dp))
