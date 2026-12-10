@@ -212,6 +212,10 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
                     listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                 )
+                // Cépages visibles directement dans la liste.
+                (b.cepagesPerso.ifBlank { b.appellation?.composition })?.let {
+                    Text("🍇 $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 conseil?.let { Pastille(it.statut, it.anneesAAttendre) }
             }
             // Compteur en colonne étroite (+ / nombre / −) pour laisser la place au nom du vin.
@@ -656,15 +660,15 @@ private fun CepagesEtGout(ap: Appellation, millesime: Int?, anneeCourante: Int, 
             Text("Composition typique de l'appellation : ${ap.composition}", style = MaterialTheme.typography.bodySmall)
         } else {
             Text(ap.composition, fontWeight = FontWeight.SemiBold)
-            Text("Composition typique de l'appellation ; chaque domaine fait son propre assemblage.",
-                style = MaterialTheme.typography.bodySmall)
+            Text("Composition typique de l'appellation.", style = MaterialTheme.typography.bodySmall)
         }
         if (edition) {
             OutlinedTextField(cepagesPerso, onCepages, Modifier.fillMaxWidth(),
                 label = { Text("Cépages de ta bouteille (ex. Merlot 80 %, Cabernet franc 20 %)") })
         } else {
-            TextButton(onClick = { edition = true }) {
-                Text(if (cepagesPerso.isBlank()) "Indiquer les cépages exacts de ma bouteille" else "Modifier")
+            // Simple option de correction : la composition est déjà affichée au-dessus.
+            TextButton(onClick = { edition = true }, contentPadding = PaddingValues(0.dp)) {
+                Text("✏️ Corriger pour ma bouteille", style = MaterialTheme.typography.labelMedium)
             }
         }
     }
