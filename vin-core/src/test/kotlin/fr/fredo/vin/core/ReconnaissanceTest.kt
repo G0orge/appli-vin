@@ -155,4 +155,11 @@ class ReconnaissanceTest {
         val chardo = Reconnaissance.identifier(listOf("Domaine Exemple", "MERCUREY", "Chardonnay", "2021"), annee)
         assertEquals(Couleur.BLANC, chardo.appellation?.couleur)
     }
+
+    @Test
+    fun `les baux de provence sont reconnus`() {
+        val id = Reconnaissance.identifier(listOf("Domaine Exemple", "LES BAUX DE PROVENCE", "Appellation Baux de Provence Contrôlée", "2019"), annee)
+        assertEquals("Les Baux-de-Provence", id.appellation?.nom)
+        assertEquals(Couleur.ROUGE, id.appellation?.couleur)
+    }
 }
