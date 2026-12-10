@@ -48,6 +48,7 @@ import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.RechercheParPlat
 import fr.fredo.vin.core.gout
+import fr.fredo.vin.core.robeAttendue
 import fr.fredo.vin.core.StatutGarde
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -436,6 +437,11 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     var quantite by remember(fiche) { mutableIntStateOf(fiche.bouteille.quantite) }
     var note by remember(fiche) { mutableStateOf(fiche.bouteille.note) }
     var cepagesPerso by remember(fiche) { mutableStateOf(fiche.bouteille.cepagesPerso) }
+    var vinification by remember(fiche) { mutableStateOf(fiche.bouteille.vinification) }
+    var recompenses by remember(fiche) { mutableStateOf(fiche.bouteille.recompenses) }
+    var degre by remember(fiche) { mutableStateOf(fiche.bouteille.degre) }
+    var contenance by remember(fiche) { mutableStateOf(fiche.bouteille.contenance) }
+    var notesDomaine by remember(fiche) { mutableStateOf(fiche.bouteille.notesDomaine) }
     var texteVisible by remember { mutableStateOf(false) }
     var confirmerSuppression by remember { mutableStateOf(false) }
 
@@ -512,12 +518,100 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             TextButton(onClick = { quantite++ }) { Text("+") }
         }
 
-        appellation?.let { ap ->
-            Conseils(ap, annee, vm.anneeCourante)
-            CepagesEtGout(ap, annee, vm.anneeCourante, cepagesPerso) { cepagesPerso = it }
+        appellation?.let { ap -> ResumeGarde(ap, annee, vm.anneeCourante) }
+
+        // ---- Rubriques repliables, sur le modèle des fiches de vin des guides.
+        val ap = appellation
+        val conseil = ap?.let { Garde.conseil(it, annee, vm.anneeCourante) }
+        val evolue = conseil?.statut in setOf(StatutGarde.APOGEE, StatutGarde.DECLIN, StatutGarde.PASSE)
+
+        Carte("Les détails", ouverteAuDepart = false) {
+            SousTitre("Le vin")
+            if (ap != null) {
+                Text("${ap.nom} ${ap.couleur.libelle.lowercase()} (${ap.region}). ${ap.style.nom}. ${ap.style.gout?.bouche.orEmpty()}")
+                conseil?.let { Text(it.explication, style = MaterialTheme.typography.bodySmall) }
+            } else {
+                Text("Choisis l'appellation pour obtenir la description.", style = MaterialTheme.typography.bodySmall)
+            }
+            SousTitre("La vinification")
+            ChampLibre(vinification, { vinification = it }, "Ex. vendanges manuelles, élevage 12 mois en fût…")
+            SousTitre("Récompenses")
+            ChampLibre(recompenses, { recompenses = it }, "Ex. 94/100 RVF, 1 étoile Guide RVF…")
+            SousTitre("Note perso")
+            ChampLibre(note, { note = it }, "Emplacement en cave, prix, occasion…")
         }
 
-        OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), label = { Text("Note perso (emplacement, prix…)") })
+        Carte("La fiche technique", ouverteAuDepart = true) {
+            LigneTechnique("Millésime", annee?.toString() ?: "—")
+            LigneTechnique("Pays", ap?.pays ?: "—")
+            LigneTechnique("Région", ap?.region ?: "—")
+            LigneTechnique("Type", ap?.style?.nom ?: "—")
+            LigneTechnique("Couleur", ap?.couleur?.libelle ?: "—")
+            LigneTechnique("Appellation", ap?.nom ?: "—")
+            LigneTechnique("Cépage", cepagesPerso.ifBlank { ap?.composition ?: "—" })
+            LigneTechnique("Température", ap?.let { "À servir entre ${it.style.temperature.replace("-", " et ")} °C" } ?: "—")
+            LigneTechnique("Carafage", ap?.style?.carafage ?: "—")
+            LigneTechnique("Garde", conseil?.let { c ->
+                if (c.boireAPartirDe != null && c.boireAvant != null) "De ${c.boireAPartirDe} à ${c.boireAvant} (idéal ${c.apogee?.first}–${c.apogee?.last})"
+                else "${ap?.debut}–${ap?.fin} ans après le millésime"
+            } ?: "—")
+            Spacer(Modifier.height(4.dp))
+            Text("À compléter :", style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(degre, { degre = it }, Modifier.weight(1f), singleLine = true, label = { Text("Degré (ex. 13,5 %)") })
+                OutlinedTextField(contenance, { contenance = it }, Modifier.weight(1f), singleLine = true, label = { Text("Contenance") })
+            }
+            OutlinedTextField(cepagesPerso, { cepagesPerso = it }, Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text("Cépages exacts de ma bouteille (facultatif)") })
+        }
+
+        if (ap != null) {
+            val gout = ap.style.gout
+            Carte("La dégustation", ouverteAuDepart = false) {
+                SousTitre("👁  Œil")
+                Text(robeAttendue(ap.couleur, evolue))
+                if (gout != null) {
+                    SousTitre("👃  Nez")
+                    Text(
+                        if (evolue && gout.evolue.any { it != "—" }) "Avec l'âge : ${gout.evolue.joinToString(", ")}. Encore un peu de ${gout.jeune.take(2).joinToString(" et ")}."
+                        else "Jeune : ${gout.jeune.joinToString(", ")}." +
+                            (if (gout.evolue.any { it != "—" }) " Avec l'âge viendront : ${gout.evolue.joinToString(", ")}." else ""),
+                    )
+                    SousTitre("👄  Bouche")
+                    Text(gout.bouche)
+                }
+                Text("Description typique de l'appellation, pas propre à ce domaine.", style = MaterialTheme.typography.bodySmall)
+            }
+
+            Carte("Les accords mets et vins", ouverteAuDepart = false) {
+                ap.style.accords.forEach {
+                    Text("• ${it.plat}", fontWeight = FontWeight.SemiBold)
+                    Text(it.pourquoi, style = MaterialTheme.typography.bodySmall)
+                }
+                if (ap.style.aEviter.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("À éviter : ${ap.style.aEviter.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+
+        Carte("Le domaine", ouverteAuDepart = false) {
+            Text(producteur.ifBlank { "Domaine non renseigné" }, fontWeight = FontWeight.SemiBold)
+            ChampLibre(notesDomaine, { notesDomaine = it }, "Ce que tu sais du domaine : terroir, vigneron, étoiles…")
+            // Ouvre le vin sur le site de La Revue du Vin de France, dans le navigateur
+            // (où l'utilisateur est déjà connecté avec son abonnement). L'appli ne lit pas le site elle-même.
+            val contexte = LocalContext.current
+            val recherche = listOf(producteur, ap?.nom.orEmpty(), millesime).filter { it.isNotBlank() }.joinToString(" ")
+            OutlinedButton(
+                onClick = {
+                    val url = "https://www.google.com/search?q=" +
+                        java.net.URLEncoder.encode("site:larvf.com $recherche", "UTF-8")
+                    contexte.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                },
+                enabled = recherche.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("📖  Voir sur la RVF (La Revue du Vin de France)") }
+        }
         photoInternet?.let { p ->
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -557,7 +651,9 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                     fiche.bouteille.copy(
                         producteur = producteur.trim(), appellationId = appellation?.id,
                         millesime = annee, quantite = quantite, note = note.trim(),
-                        cepagesPerso = cepagesPerso.trim(),
+                        cepagesPerso = cepagesPerso.trim(), vinification = vinification.trim(),
+                        recompenses = recompenses.trim(), degre = degre.trim(), contenance = contenance.trim(),
+                        notesDomaine = notesDomaine.trim(),
                     ),
                 )
             },
@@ -577,19 +673,6 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             if (texteVisible) Text(fiche.bouteille.texteLu, style = MaterialTheme.typography.bodySmall)
         }
 
-        // Tout en bas : ouvrir le vin sur le site de La Revue du Vin de France, dans le navigateur
-        // (où l'utilisateur est déjà connecté avec son abonnement). L'appli ne lit pas le site elle-même.
-        val contexte = LocalContext.current
-        val recherche = listOf(producteur, appellation?.nom.orEmpty(), millesime).filter { it.isNotBlank() }.joinToString(" ")
-        OutlinedButton(
-            onClick = {
-                val url = "https://www.google.com/search?q=" +
-                    java.net.URLEncoder.encode("site:larvf.com $recherche", "UTF-8")
-                contexte.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-            },
-            enabled = recherche.isNotBlank(),
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("📖  Voir sur la RVF (La Revue du Vin de France)") }
     }
 
     if (confirmerSuppression) {
@@ -630,8 +713,9 @@ private fun ChoixAppellation(actuelle: Appellation?, onChoix: (Appellation) -> U
     }
 }
 
+/** Réponse à la question principale, toujours visible : faut-il l'ouvrir ou attendre ? */
 @Composable
-private fun Conseils(ap: Appellation, millesime: Int?, anneeCourante: Int) {
+private fun ResumeGarde(ap: Appellation, millesime: Int?, anneeCourante: Int) {
     val conseil = Garde.conseil(ap, millesime, anneeCourante)
     val titre = when (conseil.statut) {
         StatutGarde.TROP_JEUNE -> "À garder encore ${conseil.anneesAAttendre} an${if (conseil.anneesAAttendre > 1) "s" else ""}"
@@ -639,78 +723,35 @@ private fun Conseils(ap: Appellation, millesime: Int?, anneeCourante: Int) {
         StatutGarde.APOGEE -> "À son apogée : c'est le moment"
         StatutGarde.DECLIN -> "À boire sans tarder"
         StatutGarde.PASSE -> "Garde habituelle dépassée"
-        StatutGarde.INCONNU -> "Garde typique"
+        StatutGarde.INCONNU -> "Ajoute le millésime pour savoir quand l'ouvrir"
     }
-    Carte(titre, ouverteAuDepart = true) {
-        if (conseil.boireAPartirDe != null && conseil.boireAvant != null) {
-            Text("À boire de ${conseil.boireAPartirDe} à ${conseil.boireAvant}, idéalement ${conseil.apogee?.first}–${conseil.apogee?.last}",
-                fontWeight = FontWeight.SemiBold)
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(titre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            if (conseil.boireAPartirDe != null && conseil.boireAvant != null) {
+                Text("À boire de ${conseil.boireAPartirDe} à ${conseil.boireAvant}, idéalement ${conseil.apogee?.first}–${conseil.apogee?.last}")
+            }
         }
-        Text(conseil.explication, style = MaterialTheme.typography.bodyMedium)
-        Text("${ap.region}, ${ap.pays}", style = MaterialTheme.typography.bodySmall)
-    }
-    Carte("Avec quoi le servir", ouverteAuDepart = false) {
-        ap.style.accords.forEach {
-            Text("• ${it.plat}", fontWeight = FontWeight.SemiBold)
-            Text(it.pourquoi, style = MaterialTheme.typography.bodySmall)
-        }
-        if (ap.style.aEviter.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
-            Text("À éviter : ${ap.style.aEviter.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
-        }
-    }
-    Carte("Service", ouverteAuDepart = false) {
-        Text("Température : ${ap.style.temperature} °C")
-        Text(ap.style.carafage)
     }
 }
 
 @Composable
-private fun CepagesEtGout(ap: Appellation, millesime: Int?, anneeCourante: Int, cepagesPerso: String, onCepages: (String) -> Unit) {
-    var edition by remember { mutableStateOf(false) }
-    Carte("Cépages", ouverteAuDepart = false) {
-        if (cepagesPerso.isNotBlank()) {
-            Text(cepagesPerso, fontWeight = FontWeight.SemiBold)
-            Text("Composition typique de l'appellation : ${ap.composition}", style = MaterialTheme.typography.bodySmall)
-        } else {
-            Text(ap.composition, fontWeight = FontWeight.SemiBold)
-            Text("Composition typique de l'appellation.", style = MaterialTheme.typography.bodySmall)
-        }
-        if (edition) {
-            OutlinedTextField(cepagesPerso, onCepages, Modifier.fillMaxWidth(),
-                label = { Text("Cépages de ta bouteille (ex. Merlot 80 %, Cabernet franc 20 %)") })
-        } else {
-            // Simple option de correction : la composition est déjà affichée au-dessus.
-            TextButton(onClick = { edition = true }, contentPadding = PaddingValues(0.dp)) {
-                Text("✏️ Corriger pour ma bouteille", style = MaterialTheme.typography.labelMedium)
-            }
-        }
+private fun SousTitre(texte: String) {
+    Text(texte, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+}
+
+@Composable
+private fun LigneTechnique(libelle: String, valeur: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Text("• $libelle", Modifier.width(120.dp), fontWeight = FontWeight.SemiBold)
+        Text(valeur, Modifier.weight(1f))
     }
-    val gout = ap.style.gout ?: return
-    val statut = Garde.conseil(ap, millesime, anneeCourante).statut
-    val evolue = statut == StatutGarde.APOGEE || statut == StatutGarde.DECLIN || statut == StatutGarde.PASSE
-    Carte("Goût attendu", ouverteAuDepart = false) {
-        Text(gout.bouche)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            (if (!evolue) "▶ " else "") + "Jeune : " + gout.jeune.joinToString(", "),
-            fontWeight = if (!evolue) FontWeight.SemiBold else FontWeight.Normal,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (gout.evolue.any { it != "—" }) {
-            Text(
-                (if (evolue) "▶ " else "") + "Avec l'âge : " + gout.evolue.joinToString(", "),
-                fontWeight = if (evolue) FontWeight.SemiBold else FontWeight.Normal,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        if (millesime != null) {
-            Text(
-                if (evolue) "À son âge, attends-toi plutôt aux arômes évolués." else "À son âge, il devrait encore montrer ses arômes de jeunesse.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-    }
+}
+
+/** Champ de texte libre, compact, pour compléter la fiche à la main. */
+@Composable
+private fun ChampLibre(valeur: String, onChange: (String) -> Unit, exemple: String) {
+    OutlinedTextField(valeur, onChange, Modifier.fillMaxWidth(), placeholder = { Text(exemple, style = MaterialTheme.typography.bodySmall) })
 }
 
 @Composable

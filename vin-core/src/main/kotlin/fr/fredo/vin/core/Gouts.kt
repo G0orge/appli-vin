@@ -75,3 +75,12 @@ object Gouts {
 }
 
 val Style.gout: Gout? get() = Gouts.pour(this)
+
+/** Robe attendue (l'œil), selon la couleur et l'âge du vin. */
+fun robeAttendue(couleur: Couleur, evolue: Boolean): String = when (couleur) {
+    Couleur.ROUGE -> if (evolue) "Rouge grenat, reflets tuilés à orangés sur le bord du verre." else "Rouge rubis à pourpre, brillant, reflets violacés."
+    Couleur.BLANC -> if (evolue) "Jaune doré à vieil or, brillant." else "Jaune pâle, reflets verts, limpide."
+    Couleur.ROSE -> "Rose pâle à saumoné, brillant."
+    Couleur.EFFERVESCENT -> if (evolue) "Jaune doré, bulles fines et persistantes." else "Jaune pâle, reflets verts, bulles fines."
+    Couleur.LIQUOREUX -> if (evolue) "Or ambré à cuivré." else "Jaune or, brillant."
+}

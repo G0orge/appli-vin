@@ -26,6 +26,11 @@ class DepotCave(context: Context) {
                 note = o.optString("note"),
                 texteLu = o.optString("texteLu"),
                 cepagesPerso = o.optString("cepagesPerso"),
+                vinification = o.optString("vinification"),
+                recompenses = o.optString("recompenses"),
+                degre = o.optString("degre"),
+                contenance = o.optString("contenance", "75 cl"),
+                notesDomaine = o.optString("notesDomaine"),
             )
         }
     }
@@ -44,6 +49,11 @@ class DepotCave(context: Context) {
                 put("note", b.note)
                 put("texteLu", b.texteLu)
                 put("cepagesPerso", b.cepagesPerso)
+                put("vinification", b.vinification)
+                put("recompenses", b.recompenses)
+                put("degre", b.degre)
+                put("contenance", b.contenance)
+                put("notesDomaine", b.notesDomaine)
             })
         }
         val temp = File(fichier.parentFile, "cave.json.tmp")

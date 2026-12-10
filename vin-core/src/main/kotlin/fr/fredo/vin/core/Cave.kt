@@ -13,6 +13,12 @@ data class BouteilleCave(
     val texteLu: String = "",
     /** Cépages de cette bouteille, si l'utilisateur les connaît (sinon on affiche la composition typique). */
     val cepagesPerso: String = "",
+    // Informations saisies à la main (souvent sur la contre-étiquette ou dans un guide).
+    val vinification: String = "",
+    val recompenses: String = "",
+    val degre: String = "",
+    val contenance: String = "75 cl",
+    val notesDomaine: String = "",
 ) {
     val appellation: Appellation? get() = appellationId?.let(BaseAppellations::parId)
 
