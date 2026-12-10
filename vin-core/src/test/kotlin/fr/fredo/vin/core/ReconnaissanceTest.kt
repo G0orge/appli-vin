@@ -146,4 +146,13 @@ class ReconnaissanceTest {
         val b = BouteilleCave("x", 0, null, "", pauillac.id, 2020, 1, couleurPerso = Couleur.BLANC)
         assertEquals(Couleur.BLANC, b.couleur)
     }
+
+    @Test
+    fun `mercurey blanc est reconnu`() {
+        val id = Reconnaissance.identifier(listOf("Domaine Exemple", "MERCUREY", "Appellation Mercurey Contrôlée", "Blanc", "2021"), annee)
+        assertEquals("Mercurey", id.appellation?.nom)
+        assertEquals(Couleur.BLANC, id.appellation?.couleur)
+        val chardo = Reconnaissance.identifier(listOf("Domaine Exemple", "MERCUREY", "Chardonnay", "2021"), annee)
+        assertEquals(Couleur.BLANC, chardo.appellation?.couleur)
+    }
 }
