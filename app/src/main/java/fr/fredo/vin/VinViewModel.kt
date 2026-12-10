@@ -201,6 +201,22 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     fun remettreMaPhoto() { _photoChoisie.value = null }
 
+    /** En mode édition : remplace la photo par une nouvelle (appareil ou galerie). Enregistrée seulement avec « Enregistrer ». */
+    fun remplacerPhoto(uri: Uri) {
+        viewModelScope.launch {
+            _infoPhoto.value = null
+            _photoChoisie.value = withContext(Dispatchers.IO) {
+                runCatching { Photos.preparer(getApplication(), uri).second }.getOrNull()
+            }
+            if (_photoChoisie.value == null) _infoPhoto.value = "Impossible de lire cette photo."
+        }
+    }
+
+    /** Quitte l'édition sans rien enregistrer. */
+    fun annulerEdition(fiche: Ecran.Fiche) {
+        if (fiche.nouvelle) allerALaCave() else { oublierPhotos(); _ecran.value = Ecran.Fiche(fiche.bouteille, nouvelle = false) }
+    }
+
     private fun oublierPhotos() {
         _photoInternet.value = null; _photoChoisie.value = null; _infoPhoto.value = null
     }
@@ -217,7 +233,8 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
             oublierPhotos()
             val existe = _cave.value.any { it.id == b.id }
             mettreAJour(if (existe) _cave.value.map { if (it.id == b.id) b else it } else _cave.value + b)
-            _ecran.value = Ecran.Cave
+            // Bouteille modifiée : on revient à sa fiche, verrouillée. Nouvelle bouteille : retour à la cave.
+            _ecran.value = if (existe) Ecran.Fiche(b, nouvelle = false) else Ecran.Cave
         }
     }
 

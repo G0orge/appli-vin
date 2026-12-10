@@ -452,6 +452,16 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     var notesDomaine by remember(fiche) { mutableStateOf(fiche.bouteille.notesDomaine) }
     var texteVisible by remember { mutableStateOf(false) }
     var confirmerSuppression by remember { mutableStateOf(false) }
+    // Fiche verrouillée par défaut ; une nouvelle bouteille s'ouvre directement en édition pour vérifier la lecture.
+    var edition by remember(fiche) { mutableStateOf(fiche.nouvelle) }
+    val contexteFiche = LocalContext.current
+    var uriNouvellePhoto by remember { mutableStateOf<Uri?>(null) }
+    val appareilFiche = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        if (ok) uriNouvellePhoto?.let(vm::remplacerPhoto)
+    }
+    val galerieFiche = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let(vm::remplacerPhoto)
+    }
 
     val annee = millesime.toIntOrNull()?.takeIf { it in 1900..vm.anneeCourante }
     val photoChoisie by vm.photoChoisie.collectAsStateWithLifecycle()
@@ -486,18 +496,51 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             }
             grande?.let { PhotoZoomable(it) { zoomOuvert = false } }
         }
-        if (photoChoisie != null) {
+        if (!edition) {
+            // ---- Fiche verrouillée : lecture seule, crayon pour passer en édition.
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Photo : Open Food Facts (CC BY-SA)", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = vm::remettreMaPhoto) { Text("Remettre ma photo") }
+                Column(Modifier.weight(1f)) {
+                    Text(producteur.ifBlank { appellation?.nom ?: "Vin sans nom" }, style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold)
+                    Text(listOfNotNull(appellation?.libelle, annee?.toString()).joinToString(" · "))
+                    Text("$quantite bouteille${if (quantite > 1) "s" else ""} en cave", style = MaterialTheme.typography.bodySmall)
+                }
+                FilledTonalButton(onClick = { edition = true }) { Text("✏️ Modifier") }
             }
-        }
-        if (photoInternet != null) {
-            Text("📷 Une photo de ce vin a été trouvée sur Internet : voir plus bas.", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary)
+        } else {
+            // ---- Mode édition
+            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
+                Text("✏️ Mode édition : rien n'est enregistré tant que tu n'as pas touché « Enregistrer ».",
+                    Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall)
+            }
+            Text("Photo", fontWeight = FontWeight.Bold)
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AssistChip(onClick = { Photos.nouvelleUri(contexteFiche).also { uriNouvellePhoto = it; appareilFiche.launch(it) } },
+                    label = { Text("📷 Reprendre") })
+                AssistChip(onClick = { galerieFiche.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    label = { Text("🖼 Galerie") })
+                AssistChip(onClick = { vm.chercherPhoto(fiche.codeBarres, producteur, appellation?.nom) },
+                    label = { Text("🌐 Internet") })
+                if (photoChoisie != null) AssistChip(onClick = vm::remettreMaPhoto, label = { Text("↩ Photo d'origine") })
+            }
+            val rechercheEnCours by vm.rechercheEnCours.collectAsStateWithLifecycle()
+            if (rechercheEnCours) Text("Recherche sur Open Food Facts…", style = MaterialTheme.typography.bodySmall)
+            photoInternet?.let { p ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Photo trouvée sur Internet", fontWeight = FontWeight.SemiBold)
+                        Text("${p.nomProduit} · ${p.source}", style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = vm::utiliserPhotoInternet) { Text("Utiliser cette photo") }
+                            TextButton(onClick = vm::ignorerPhotoInternet) { Text("Non merci") }
+                        }
+                    }
+                }
+            }
+            infoPhoto?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         }
 
-        if (fiche.nouvelle && fiche.jpeg != null) {
+        if (edition && fiche.nouvelle && fiche.jpeg != null) {
             Text(
                 if (appellation == null) "Je n'ai pas reconnu l'appellation. Choisis-la ci-dessous."
                 else "Vérifie ce que j'ai lu et corrige si besoin.",
@@ -505,6 +548,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             )
         }
 
+        if (edition) {
         OutlinedTextField(producteur, { producteur = it }, Modifier.fillMaxWidth(),
             label = { Text("Domaine / château / cuvée") }, singleLine = true)
         if (fiche.autresNoms.isNotEmpty()) {
@@ -525,6 +569,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             Text("$quantite", style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = { quantite++ }) { Text("+") }
         }
+        }
 
         appellation?.let { ap -> ResumeGarde(ap, annee, vm.anneeCourante) }
 
@@ -542,11 +587,11 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 Text("Choisis l'appellation pour obtenir la description.", style = MaterialTheme.typography.bodySmall)
             }
             SousTitre("La vinification")
-            ChampLibre(vinification, { vinification = it }, "Ex. vendanges manuelles, élevage 12 mois en fût…")
+            ChampOuTexte(edition, vinification, { vinification = it }, "Ex. vendanges manuelles, élevage 12 mois en fût…")
             SousTitre("Récompenses")
-            ChampLibre(recompenses, { recompenses = it }, "Ex. 94/100 RVF, 1 étoile Guide RVF…")
+            ChampOuTexte(edition, recompenses, { recompenses = it }, "Ex. 94/100 RVF, 1 étoile Guide RVF…")
             SousTitre("Note perso")
-            ChampLibre(note, { note = it }, "Emplacement en cave, prix, occasion…")
+            ChampOuTexte(edition, note, { note = it }, "Emplacement en cave, prix, occasion…")
         }
 
         Carte("La fiche technique", fond = fondAlterne(1), ouverteAuDepart = true) {
@@ -563,14 +608,18 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 if (c.boireAPartirDe != null && c.boireAvant != null) "De ${c.boireAPartirDe} à ${c.boireAvant} (idéal ${c.apogee?.first}–${c.apogee?.last})"
                 else "${ap?.debut}–${ap?.fin} ans après le millésime"
             } ?: "—")
-            Spacer(Modifier.height(4.dp))
-            Text("À compléter :", style = MaterialTheme.typography.labelMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(degre, { degre = it }, Modifier.weight(1f), singleLine = true, label = { Text("Degré (ex. 13,5 %)") })
-                OutlinedTextField(contenance, { contenance = it }, Modifier.weight(1f), singleLine = true, label = { Text("Contenance") })
+            LigneTechnique("Degré alcoolique", 10, degre.ifBlank { "—" })
+            LigneTechnique("Contenance", 11, contenance.ifBlank { "—" })
+            if (edition) {
+                Spacer(Modifier.height(4.dp))
+                Text("À compléter :", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(degre, { degre = it }, Modifier.weight(1f), singleLine = true, label = { Text("Degré (ex. 13,5 %)") })
+                    OutlinedTextField(contenance, { contenance = it }, Modifier.weight(1f), singleLine = true, label = { Text("Contenance") })
+                }
+                OutlinedTextField(cepagesPerso, { cepagesPerso = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Cépages exacts de ma bouteille (facultatif)") })
             }
-            OutlinedTextField(cepagesPerso, { cepagesPerso = it }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Cépages exacts de ma bouteille (facultatif)") })
         }
 
         if (ap != null) {
@@ -605,7 +654,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
 
         Carte("Le domaine", fond = fondAlterne(4), ouverteAuDepart = false) {
             Text(producteur.ifBlank { "Domaine non renseigné" }, fontWeight = FontWeight.SemiBold)
-            ChampLibre(notesDomaine, { notesDomaine = it }, "Ce que tu sais du domaine : terroir, vigneron, étoiles…")
+            ChampOuTexte(edition, notesDomaine, { notesDomaine = it }, "Ce que tu sais du domaine : terroir, vigneron, étoiles…")
             // Ouvre le vin sur le site de La Revue du Vin de France, dans le navigateur
             // (où l'utilisateur est déjà connecté avec son abonnement). L'appli ne lit pas le site elle-même.
             val contexte = LocalContext.current
@@ -620,39 +669,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("📖  Voir sur la RVF (La Revue du Vin de France)") }
         }
-        photoInternet?.let { p ->
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Photo trouvée sur Internet", fontWeight = FontWeight.SemiBold)
-                    Text("${p.nomProduit} · ${p.source}", style = MaterialTheme.typography.bodySmall)
-                    Text("Touche « Utiliser » pour la voir en haut de la fiche ; tu pourras remettre ta photo.",
-                        style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = vm::utiliserPhotoInternet) { Text("Utiliser cette photo") }
-                        TextButton(onClick = vm::ignorerPhotoInternet) { Text("Non merci") }
-                    }
-                }
-            }
-        }
-        val rechercheEnCours by vm.rechercheEnCours.collectAsStateWithLifecycle()
-        if (photoInternet == null && photoChoisie == null) {
-            OutlinedButton(
-                onClick = { vm.chercherPhoto(fiche.codeBarres, producteur, appellation?.nom) },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !rechercheEnCours,
-            ) {
-                if (rechercheEnCours) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Recherche sur Open Food Facts…")
-                } else {
-                    Text("Chercher une plus belle photo sur Internet")
-                }
-            }
-        }
-        infoPhoto?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-
-        Button(
+        if (edition) Button(
             onClick = {
                 vm.enregistrer(
                     fiche,
@@ -666,12 +683,19 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 )
             },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (fiche.nouvelle) "Ajouter à ma cave" else "Enregistrer") }
+        ) { Text(if (fiche.nouvelle) "Ajouter à ma cave" else "💾 Enregistrer") }
 
-        if (!fiche.nouvelle) {
-            OutlinedButton(onClick = { confirmerSuppression = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Retirer de la cave")
+        if (edition) {
+            OutlinedButton(onClick = { vm.annulerEdition(fiche) }, modifier = Modifier.fillMaxWidth()) {
+                Text("Annuler les modifications")
             }
+            if (!fiche.nouvelle) {
+                TextButton(onClick = { confirmerSuppression = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Retirer de la cave", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        } else {
+            OutlinedButton(onClick = { edition = true }, modifier = Modifier.fillMaxWidth()) { Text("✏️ Modifier la fiche") }
         }
 
         if (fiche.bouteille.texteLu.isNotBlank()) {
@@ -760,10 +784,16 @@ private fun LigneTechnique(libelle: String, index: Int, valeur: String) {
     }
 }
 
-/** Champ de texte libre, compact, pour compléter la fiche à la main. */
+/** En édition : champ de texte libre. Fiche verrouillée : simple texte. */
 @Composable
-private fun ChampLibre(valeur: String, onChange: (String) -> Unit, exemple: String) {
-    OutlinedTextField(valeur, onChange, Modifier.fillMaxWidth(), placeholder = { Text(exemple, style = MaterialTheme.typography.bodySmall) })
+private fun ChampOuTexte(edition: Boolean, valeur: String, onChange: (String) -> Unit, exemple: String) {
+    if (edition) {
+        OutlinedTextField(valeur, onChange, Modifier.fillMaxWidth(), placeholder = { Text(exemple, style = MaterialTheme.typography.bodySmall) })
+    } else if (valeur.isNotBlank()) {
+        Text(valeur)
+    } else {
+        Text("Non renseigné", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
