@@ -641,7 +641,7 @@ private fun Conseils(ap: Appellation, millesime: Int?, anneeCourante: Int) {
         StatutGarde.PASSE -> "Garde habituelle dépassée"
         StatutGarde.INCONNU -> "Garde typique"
     }
-    Carte(titre) {
+    Carte(titre, ouverteAuDepart = true) {
         if (conseil.boireAPartirDe != null && conseil.boireAvant != null) {
             Text("À boire de ${conseil.boireAPartirDe} à ${conseil.boireAvant}, idéalement ${conseil.apogee?.first}–${conseil.apogee?.last}",
                 fontWeight = FontWeight.SemiBold)
@@ -649,7 +649,7 @@ private fun Conseils(ap: Appellation, millesime: Int?, anneeCourante: Int) {
         Text(conseil.explication, style = MaterialTheme.typography.bodyMedium)
         Text("${ap.region}, ${ap.pays}", style = MaterialTheme.typography.bodySmall)
     }
-    Carte("Avec quoi le servir") {
+    Carte("Avec quoi le servir", ouverteAuDepart = false) {
         ap.style.accords.forEach {
             Text("• ${it.plat}", fontWeight = FontWeight.SemiBold)
             Text(it.pourquoi, style = MaterialTheme.typography.bodySmall)
@@ -659,7 +659,7 @@ private fun Conseils(ap: Appellation, millesime: Int?, anneeCourante: Int) {
             Text("À éviter : ${ap.style.aEviter.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
         }
     }
-    Carte("Service") {
+    Carte("Service", ouverteAuDepart = false) {
         Text("Température : ${ap.style.temperature} °C")
         Text(ap.style.carafage)
     }
@@ -668,7 +668,7 @@ private fun Conseils(ap: Appellation, millesime: Int?, anneeCourante: Int) {
 @Composable
 private fun CepagesEtGout(ap: Appellation, millesime: Int?, anneeCourante: Int, cepagesPerso: String, onCepages: (String) -> Unit) {
     var edition by remember { mutableStateOf(false) }
-    Carte("Cépages") {
+    Carte("Cépages", ouverteAuDepart = false) {
         if (cepagesPerso.isNotBlank()) {
             Text(cepagesPerso, fontWeight = FontWeight.SemiBold)
             Text("Composition typique de l'appellation : ${ap.composition}", style = MaterialTheme.typography.bodySmall)
@@ -689,7 +689,7 @@ private fun CepagesEtGout(ap: Appellation, millesime: Int?, anneeCourante: Int, 
     val gout = ap.style.gout ?: return
     val statut = Garde.conseil(ap, millesime, anneeCourante).statut
     val evolue = statut == StatutGarde.APOGEE || statut == StatutGarde.DECLIN || statut == StatutGarde.PASSE
-    Carte("Goût attendu") {
+    Carte("Goût attendu", ouverteAuDepart = false) {
         Text(gout.bouche)
         Spacer(Modifier.height(4.dp))
         Text(
@@ -714,11 +714,25 @@ private fun CepagesEtGout(ap: Appellation, millesime: Int?, anneeCourante: Int, 
 }
 
 @Composable
-private fun Carte(titre: String, contenu: @Composable ColumnScope.() -> Unit) {
+private fun Carte(
+    titre: String,
+    /** null : carte toujours ouverte ; sinon carte repliable avec +/−, ouverte ou non au départ. */
+    ouverteAuDepart: Boolean? = null,
+    contenu: @Composable ColumnScope.() -> Unit,
+) {
+    var ouverte by rememberSaveable(titre) { mutableStateOf(ouverteAuDepart ?: true) }
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(titre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            contenu()
+            if (ouverteAuDepart == null) {
+                Text(titre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            } else {
+                Row(Modifier.fillMaxWidth().clickable { ouverte = !ouverte }, verticalAlignment = Alignment.CenterVertically) {
+                    Text(titre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(if (ouverte) "−" else "+", style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+            if (ouverte) contenu()
         }
     }
 }
