@@ -15,6 +15,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -188,21 +189,27 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
             contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            var rang = 0
             groupes.forEach { (titre, bouteilles) ->
                 item(key = "titre-$titre") {
                     Text(titre, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
                 }
-                items(bouteilles, key = { it.id }) { b -> LigneCave(vm, b) }
+                val debut = rang
+                rang += bouteilles.size
+                itemsIndexed(bouteilles, key = { _, b -> b.id }) { i, b -> LigneCave(vm, b, debut + i) }
             }
         }
     }
 }
 
 @Composable
-private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
+private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
     val conseil = b.conseil(vm.anneeCourante)
-    Card(Modifier.fillMaxWidth().clickable { vm.ouvrir(b) }.alpha(if (b.quantite == 0) 0.5f else 1f)) {
+    Card(
+        Modifier.fillMaxWidth().clickable { vm.ouvrir(b) }.alpha(if (b.quantite == 0) 0.5f else 1f),
+        colors = CardDefaults.cardColors(containerColor = fondAlterne(index)),
+    ) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Miniature(b.photo)
             Spacer(Modifier.width(12.dp))
@@ -345,9 +352,10 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
         if (resultat.dansLaCave.isEmpty()) {
             item { Text("Aucune bouteille de ta cave ne correspond. Voici quoi acheter :", style = MaterialTheme.typography.bodyMedium) }
         } else {
-            items(resultat.dansLaCave, key = { "cave-" + it.id }) { b ->
+            itemsIndexed(resultat.dansLaCave, key = { _, b -> "cave-" + b.id }) { i, b ->
                 val c = b.conseil(vm.anneeCourante)
-                Card(Modifier.fillMaxWidth().clickable { vm.ouvrirDepuisAccords(b) }) {
+                Card(Modifier.fillMaxWidth().clickable { vm.ouvrirDepuisAccords(b) },
+                    colors = CardDefaults.cardColors(containerColor = fondAlterne(i))) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Miniature(b.photo)
                         Spacer(Modifier.width(12.dp))
@@ -525,7 +533,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         val conseil = ap?.let { Garde.conseil(it, annee, vm.anneeCourante) }
         val evolue = conseil?.statut in setOf(StatutGarde.APOGEE, StatutGarde.DECLIN, StatutGarde.PASSE)
 
-        Carte("Les détails", ouverteAuDepart = false) {
+        Carte("Les détails", fond = fondAlterne(0), ouverteAuDepart = false) {
             SousTitre("Le vin")
             if (ap != null) {
                 Text("${ap.nom} ${ap.couleur.libelle.lowercase()} (${ap.region}). ${ap.style.nom}. ${ap.style.gout?.bouche.orEmpty()}")
@@ -541,17 +549,17 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             ChampLibre(note, { note = it }, "Emplacement en cave, prix, occasion…")
         }
 
-        Carte("La fiche technique", ouverteAuDepart = true) {
-            LigneTechnique("Millésime", annee?.toString() ?: "—")
-            LigneTechnique("Pays", ap?.pays ?: "—")
-            LigneTechnique("Région", ap?.region ?: "—")
-            LigneTechnique("Type", ap?.style?.nom ?: "—")
-            LigneTechnique("Couleur", ap?.couleur?.libelle ?: "—")
-            LigneTechnique("Appellation", ap?.nom ?: "—")
-            LigneTechnique("Cépage", cepagesPerso.ifBlank { ap?.composition ?: "—" })
-            LigneTechnique("Température", ap?.let { "À servir entre ${it.style.temperature.replace("-", " et ")} °C" } ?: "—")
-            LigneTechnique("Carafage", ap?.style?.carafage ?: "—")
-            LigneTechnique("Garde", conseil?.let { c ->
+        Carte("La fiche technique", fond = fondAlterne(1), ouverteAuDepart = true) {
+            LigneTechnique("Millésime", 0, annee?.toString() ?: "—")
+            LigneTechnique("Pays", 1, ap?.pays ?: "—")
+            LigneTechnique("Région", 2, ap?.region ?: "—")
+            LigneTechnique("Type", 3, ap?.style?.nom ?: "—")
+            LigneTechnique("Couleur", 4, ap?.couleur?.libelle ?: "—")
+            LigneTechnique("Appellation", 5, ap?.nom ?: "—")
+            LigneTechnique("Cépage", 6, cepagesPerso.ifBlank { ap?.composition ?: "—" })
+            LigneTechnique("Température", 7, ap?.let { "À servir entre ${it.style.temperature.replace("-", " et ")} °C" } ?: "—")
+            LigneTechnique("Carafage", 8, ap?.style?.carafage ?: "—")
+            LigneTechnique("Garde", 9, conseil?.let { c ->
                 if (c.boireAPartirDe != null && c.boireAvant != null) "De ${c.boireAPartirDe} à ${c.boireAvant} (idéal ${c.apogee?.first}–${c.apogee?.last})"
                 else "${ap?.debut}–${ap?.fin} ans après le millésime"
             } ?: "—")
@@ -567,7 +575,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
 
         if (ap != null) {
             val gout = ap.style.gout
-            Carte("La dégustation", ouverteAuDepart = false) {
+            Carte("La dégustation", fond = fondAlterne(2), ouverteAuDepart = false) {
                 SousTitre("👁  Œil")
                 Text(robeAttendue(ap.couleur, evolue))
                 if (gout != null) {
@@ -583,7 +591,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 Text("Description typique de l'appellation, pas propre à ce domaine.", style = MaterialTheme.typography.bodySmall)
             }
 
-            Carte("Les accords mets et vins", ouverteAuDepart = false) {
+            Carte("Les accords mets et vins", fond = fondAlterne(3), ouverteAuDepart = false) {
                 ap.style.accords.forEach {
                     Text("• ${it.plat}", fontWeight = FontWeight.SemiBold)
                     Text(it.pourquoi, style = MaterialTheme.typography.bodySmall)
@@ -595,7 +603,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             }
         }
 
-        Carte("Le domaine", ouverteAuDepart = false) {
+        Carte("Le domaine", fond = fondAlterne(4), ouverteAuDepart = false) {
             Text(producteur.ifBlank { "Domaine non renseigné" }, fontWeight = FontWeight.SemiBold)
             ChampLibre(notesDomaine, { notesDomaine = it }, "Ce que tu sais du domaine : terroir, vigneron, étoiles…")
             // Ouvre le vin sur le site de La Revue du Vin de France, dans le navigateur
@@ -741,8 +749,12 @@ private fun SousTitre(texte: String) {
 }
 
 @Composable
-private fun LigneTechnique(libelle: String, valeur: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+private fun LigneTechnique(libelle: String, index: Int, valeur: String) {
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (index % 2 == 1) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, MaterialTheme.shapes.small)
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+    ) {
         Text("• $libelle", Modifier.width(120.dp), fontWeight = FontWeight.SemiBold)
         Text(valeur, Modifier.weight(1f))
     }
@@ -759,10 +771,11 @@ private fun Carte(
     titre: String,
     /** null : carte toujours ouverte ; sinon carte repliable avec +/−, ouverte ou non au départ. */
     ouverteAuDepart: Boolean? = null,
+    fond: Color? = null,
     contenu: @Composable ColumnScope.() -> Unit,
 ) {
     var ouverte by rememberSaveable(titre) { mutableStateOf(ouverteAuDepart ?: true) }
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), colors = fond?.let { CardDefaults.cardColors(containerColor = it) } ?: CardDefaults.cardColors()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (ouverteAuDepart == null) {
                 Text(titre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
