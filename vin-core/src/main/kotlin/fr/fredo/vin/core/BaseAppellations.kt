@@ -297,6 +297,8 @@ object BaseAppellations {
         ap("Mosel Riesling", "Moselle", BLANC, "Riesling", 2, 4, 15, 25, BLANC_ALSACE_SEC, "Mosel", pays = "Allemagne"),
         ap("Tokaji Aszú", "Tokaj", LIQUOREUX, "Furmint", 5, 10, 30, 50, DOUX, "Tokaji", "Tokay", pays = "Hongrie"),
         ap("Napa Valley Cabernet Sauvignon", "Californie", ROUGE, "Cabernet sauvignon", 4, 7, 15, 20, ROUGE_NOUVEAU_MONDE, "Napa Valley", pays = "États-Unis"),
+        ap("Rías Baixas", "Galice", BLANC, "Albariño", 0, 1, 4, 7, BLANC_MINERAL, "Rias Baixas", "Albariño", "Albarino", pays = "Espagne"),
+        ap("Rueda", "Castille-et-León", BLANC, "Verdejo", 0, 0, 2, 4, BLANC_MINERAL, "Verdejo", pays = "Espagne"),
         ap("Malbec de Mendoza", "Mendoza", ROUGE, "Malbec", 1, 3, 7, 10, ROUGE_NOUVEAU_MONDE, "Mendoza", pays = "Argentine"),
 
         // ---- Les mêmes appellations dans leur autre couleur (Mercurey blanc, Chinon rosé…).

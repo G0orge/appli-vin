@@ -162,4 +162,11 @@ class ReconnaissanceTest {
         assertEquals("Les Baux-de-Provence", id.appellation?.nom)
         assertEquals(Couleur.ROUGE, id.appellation?.couleur)
     }
+
+    @Test
+    fun `rias baixas est reconnu`() {
+        val id = Reconnaissance.identifier(listOf("Cíes", "Rodrigo Méndez", "RÍAS BAIXAS", "Denominación de Origen", "2022"), annee)
+        assertEquals("Rías Baixas", id.appellation?.nom)
+        assertEquals(Couleur.BLANC, id.appellation?.couleur)
+    }
 }
