@@ -3,6 +3,8 @@ package fr.fredo.vin
 import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.fredo.vin.core.BouteilleCave
@@ -41,6 +43,9 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _cave = MutableStateFlow<List<BouteilleCave>>(emptyList())
     val cave: StateFlow<List<BouteilleCave>> = _cave
+
+    /** Action du bouton 💾 de la barre du haut (fiche en mode édition), null s'il n'y a rien à enregistrer. */
+    var actionEnregistrer by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
 
     private val _ecran = MutableStateFlow<Ecran>(Ecran.Cave)
     val ecran: StateFlow<Ecran> = _ecran

@@ -91,6 +91,15 @@ fun EcranPrincipal(vm: VinViewModel) {
                     if (ecran is Ecran.Cave) TextButton(onClick = { vm.verifierMiseAJour(manuel = true) }) {
                         Text("⟳ Mise à jour", color = Color.White.copy(alpha = 0.9f))
                     }
+                    val enregistrer = vm.actionEnregistrer
+                    if (ecran is Ecran.Fiche && enregistrer != null) {
+                        Button(
+                            onClick = enregistrer,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Bordeaux),
+                            contentPadding = PaddingValues(horizontal = 14.dp),
+                            modifier = Modifier.padding(end = 8.dp),
+                        ) { Text("💾 Enregistrer", fontWeight = FontWeight.Bold) }
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Bordeaux,
@@ -987,14 +996,14 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 },
             )
         }
-        if (edition) Button(
-            onClick = {
-                val b = aEnregistrer()
-                val d = if (fiche.nouvelle) Cave.doublon(vm.cave.value, b) else null
-                if (d != null) doublon = d else vm.enregistrer(fiche, b)
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (fiche.nouvelle) "Ajouter à ma cave" else "💾 Enregistrer") }
+        // Le bouton 💾 est dans la barre du haut, à droite (à l'opposé de « Retour »).
+        val enregistrerFiche: () -> Unit = {
+            val b = aEnregistrer()
+            val d = if (fiche.nouvelle) Cave.doublon(vm.cave.value, b) else null
+            if (d != null) doublon = d else vm.enregistrer(fiche, b)
+        }
+        SideEffect { vm.actionEnregistrer = if (edition) enregistrerFiche else null }
+        DisposableEffect(Unit) { onDispose { vm.actionEnregistrer = null } }
 
         if (edition) {
             OutlinedButton(onClick = { vm.annulerEdition(fiche) }, modifier = Modifier.fillMaxWidth()) {
