@@ -919,18 +919,42 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("📖  Voir sur la RVF (La Revue du Vin de France)") }
         }
-        if (edition) Button(
-            onClick = {
-                vm.enregistrer(
-                    fiche,
-                    fiche.bouteille.copy(
+        var doublon by remember { mutableStateOf<BouteilleCave?>(null) }
+        val aEnregistrer = {
+            fiche.bouteille.copy(
                         producteur = producteur.trim(), appellationId = appellation?.id,
                         millesime = annee, quantite = quantite, note = note.trim(),
                         cepagesPerso = cepagesPerso.trim(), vinification = vinification.trim(),
                         recompenses = recompenses.trim(), degre = degre.trim(), contenance = contenance.trim(),
                         notesDomaine = notesDomaine.trim(), couleurPerso = couleurPerso, texteLu = texteLu,
-                    ),
-                )
+)
+        }
+        doublon?.let { d ->
+            AlertDialog(
+                onDismissRequest = { doublon = null },
+                title = { Text("Déjà dans ta cave") },
+                text = {
+                    Text("« ${d.titre} » ${listOfNotNull(d.appellation?.libelle, d.millesime?.toString()).joinToString(" · ")} " +
+                        "est déjà en cave (${d.quantite} bouteille${if (d.quantite > 1) "s" else ""}). Tu l'as peut-être déjà scannée.")
+                },
+                confirmButton = {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Button(onClick = { doublon = null; vm.ajouterADoublon(d, quantite) }) {
+                            Text("➕ Ajouter ${maxOf(1, quantite)} à la quantité")
+                        }
+                        TextButton(onClick = { doublon = null; vm.enregistrer(fiche, aEnregistrer()) }) {
+                            Text("C'est un autre vin : créer une fiche")
+                        }
+                        TextButton(onClick = { doublon = null; vm.allerALaCave() }) { Text("Annuler l'ajout") }
+                    }
+                },
+            )
+        }
+        if (edition) Button(
+            onClick = {
+                val b = aEnregistrer()
+                val d = if (fiche.nouvelle) Cave.doublon(vm.cave.value, b) else null
+                if (d != null) doublon = d else vm.enregistrer(fiche, b)
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text(if (fiche.nouvelle) "Ajouter à ma cave" else "💾 Enregistrer") }

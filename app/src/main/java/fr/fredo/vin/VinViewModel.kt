@@ -300,6 +300,13 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Bouteille scannée en double : on ajoute sa quantité à celle déjà en cave, sans créer de nouvelle fiche. */
+    fun ajouterADoublon(existante: BouteilleCave, quantite: Int) {
+        changerQuantite(existante.id, maxOf(1, quantite))
+        oublierPhotos()
+        _ecran.value = Ecran.Fiche(_cave.value.first { it.id == existante.id }, nouvelle = false)
+    }
+
     fun changerQuantite(id: String, delta: Int) {
         mettreAJour(_cave.value.map { if (it.id == id) it.copy(quantite = maxOf(0, it.quantite + delta)) else it })
     }

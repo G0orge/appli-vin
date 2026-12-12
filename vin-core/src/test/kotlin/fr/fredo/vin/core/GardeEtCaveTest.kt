@@ -55,4 +55,20 @@ class GardeEtCaveTest {
         val blancs = Cave.grouper(cave, Cave.Classement.APPELLATION, 2026, Couleur.BLANC)
         assertEquals(listOf("Chablis · 3 bouteilles"), blancs.map { it.first })
     }
+
+    @Test
+    fun `une bouteille scannee deux fois est reperee`() {
+        val pauillac = BaseAppellations.toutes.first { it.nom == "Pauillac" }
+        val margaux = BaseAppellations.toutes.first { it.nom == "Margaux" }
+        val existante = BouteilleCave("a", 0, null, "Château Lynch-Bages", pauillac.id, 2016, 3)
+        val cave = listOf(existante)
+        fun nouvelle(p: String, ap: String = pauillac.id, m: Int? = 2016) = BouteilleCave("b", 1, null, p, ap, m, 1)
+        kotlin.test.assertEquals(existante, Cave.doublon(cave, nouvelle("Chateau Lynch Bages")))
+        kotlin.test.assertEquals(existante, Cave.doublon(cave, nouvelle("Château Lynch-Bagès")))
+        kotlin.test.assertEquals(existante, Cave.doublon(cave, nouvelle("Lynch-Bages")))
+        kotlin.test.assertEquals(existante, Cave.doublon(cave, nouvelle("")))
+        kotlin.test.assertEquals(null, Cave.doublon(cave, nouvelle("Château Lynch-Bages", m = 2018)))
+        kotlin.test.assertEquals(null, Cave.doublon(cave, nouvelle("Château Pichon Baron")))
+        kotlin.test.assertEquals(null, Cave.doublon(cave, nouvelle("Château Lynch-Bages", ap = margaux.id)))
+    }
 }

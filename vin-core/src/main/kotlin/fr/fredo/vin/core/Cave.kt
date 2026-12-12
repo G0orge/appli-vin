@@ -84,4 +84,24 @@ object Cave {
     }
 
     fun totalBouteilles(cave: List<BouteilleCave>): Int = cave.sumOf { it.quantite }
+
+    /**
+     * Bouteille déjà présente dans la cave qui ressemble à [nouvelle] : même appellation, même millésime
+     * et nom de domaine identique ou presque (fautes de lecture tolérées), ou nom illisible.
+     */
+    fun doublon(cave: List<BouteilleCave>, nouvelle: BouteilleCave): BouteilleCave? {
+        if (nouvelle.appellationId == null && nouvelle.producteur.isBlank()) return null
+        val n = Texte.normaliser(nouvelle.producteur)
+        return cave.filter { it.id != nouvelle.id }
+            .filter { it.millesime == nouvelle.millesime }
+            .filter { nouvelle.appellationId == null || it.appellation?.nom == nouvelle.appellation?.nom }
+            .firstOrNull { b ->
+                val e = Texte.normaliser(b.producteur)
+                when {
+                    n.isBlank() || e.isBlank() -> nouvelle.appellationId != null
+                    n == e || n in e || e in n -> true
+                    else -> Texte.distance(n, e, 3) <= maxOf(1, minOf(n.length, e.length) / 6)
+                }
+            }
+    }
 }
