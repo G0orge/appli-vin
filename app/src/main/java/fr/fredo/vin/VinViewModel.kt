@@ -21,7 +21,13 @@ sealed interface Ecran {
     data object Cave : Ecran
     data class Lecture(val photo: Bitmap) : Ecran
     /** Après la 1re photo : on propose la contre-étiquette pour fiabiliser la lecture. */
-    data class DeuxiemePhoto(val photo: Bitmap, val jpeg: ByteArray, val lecture: TexteEtiquette) : Ecran
+    data class DeuxiemePhoto(
+        val photo: Bitmap, val jpeg: ByteArray, val lecture: TexteEtiquette,
+        /** Numéro de la prochaine photo : 2 = autre côté de l'étiquette, 3 = contre-étiquette. */
+        val numero: Int = 2,
+        /** Lignes lues sur chaque photo, pour recoller un nom coupé en deux sur une bouteille ronde. */
+        val parPhoto: List<List<String>> = emptyList(),
+    ) : Ecran
     /** Fiche d'une bouteille : nouvelle (après un scan) ou déjà en cave. */
     data class Fiche(
         val bouteille: BouteilleCave,
@@ -132,7 +138,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                 val (photo, jpeg) = withContext(Dispatchers.IO) { Photos.preparer(getApplication(), uri) }
                 _ecran.value = Ecran.Lecture(photo)
                 val lecture = LecteurEtiquette.lire(photo)
-                _ecran.value = Ecran.DeuxiemePhoto(photo, jpeg, lecture)
+                _ecran.value = Ecran.DeuxiemePhoto(photo, jpeg, lecture, numero = 2, parPhoto = listOf(lecture.lignes))
             } catch (e: Exception) {
                 erreurLecture(e)
             }
@@ -143,26 +149,36 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     fun completer(premiere: Ecran.DeuxiemePhoto, uri: Uri?) {
         viewModelScope.launch {
             try {
-                var lignes = premiere.lecture.lignes
-                var codes = premiere.lecture.codesBarres
+                var etape = premiere
                 if (uri != null) {
                     _ecran.value = Ecran.Lecture(premiere.photo)
                     val (photo2, _) = withContext(Dispatchers.IO) { Photos.preparer(getApplication(), uri) }
                     val l2 = LecteurEtiquette.lire(photo2)
-                    lignes = lignes + l2.lignes
-                    codes = codes + l2.codesBarres
+                    etape = premiere.copy(
+                        lecture = TexteEtiquette(premiere.lecture.lignes + l2.lignes, premiere.lecture.codesBarres + l2.codesBarres),
+                        numero = premiere.numero + 1,
+                        parPhoto = premiere.parPhoto + listOf(l2.lignes),
+                    )
+                    // Après l'autre côté de l'étiquette, on propose encore la contre-étiquette.
+                    if (premiere.numero == 2) { _ecran.value = etape; return@launch }
                 }
+                // Nom coupé en deux sur une bouteille ronde : on recolle les deux côtés, en tête de lecture.
+                val recolles = if (etape.parPhoto.size >= 2) Reconnaissance.recollerPhotos(etape.parPhoto[0], etape.parPhoto[1]) else emptyList()
+                var lignes = recolles + etape.lecture.lignes
+                val codes = etape.lecture.codesBarres
                 // Code-barres connu d'Open Food Facts (gratuit, sans clé) : son nom passe en tête de la lecture.
                 codes.firstOrNull()?.let { code ->
                     val connus = withContext(Dispatchers.IO) { PhotoInternet.nomParCodeBarres(code) }
                     if (connus.isNotEmpty()) lignes = connus + lignes
                 }
-                val id = Reconnaissance.identifier(lignes, anneeCourante)
+                val id = Reconnaissance.identifier(lignes, anneeCourante, nomsConnus())
                 val brouillon = nouvelleBouteille().copy(
                     producteur = id.producteur,
                     appellationId = id.appellation?.id,
                     millesime = id.millesime,
                     texteLu = id.texteLu,
+                    degre = id.degre.orEmpty(),
+                    contenance = id.contenance ?: "75 cl",
                 )
                 val fiche = Ecran.Fiche(brouillon, nouvelle = true, jpeg = premiere.jpeg,
                     autresNoms = id.autresNoms, codeBarres = codes.firstOrNull())
@@ -208,7 +224,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                 if (lignes.isEmpty()) {
                     _infoPhoto.value = "Aucun texte à relire : reprends une photo de l'étiquette."
                 } else {
-                    val id = Reconnaissance.identifier(lignes, anneeCourante)
+                    val id = Reconnaissance.identifier(lignes, anneeCourante, nomsConnus())
                     _reidentification.value = id
                     if (id.appellation == null) _infoPhoto.value = "Appellation toujours pas reconnue : choisis-la dans la liste."
                 }
@@ -221,6 +237,9 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun reidentificationAppliquee() { _reidentification.value = null }
+
+    /** Domaines connus + noms déjà saisis dans la cave : servent à corriger les fautes de lecture. */
+    private fun nomsConnus(): List<String> = fr.fredo.vin.core.Producteurs.connus + _cave.value.map { it.producteur }
 
     private fun erreurLecture(e: Exception) {
         _ecran.value = Ecran.Erreur("Je n'ai pas réussi à lire la photo (${e.message ?: e.javaClass.simpleName}). Réessaie avec l'étiquette bien à plat et éclairée.")

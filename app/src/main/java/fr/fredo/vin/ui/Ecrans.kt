@@ -612,21 +612,24 @@ private fun EcranDeuxiemePhoto(vm: VinViewModel, etape: Ecran.DeuxiemePhoto) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Image(etape.photo.asImageBitmap(), null, Modifier.height(200.dp), contentScale = ContentScale.Fit)
-        Text("Photo 1 lue ✓", fontWeight = FontWeight.Bold)
+        val autreCote = etape.numero == 2
+        Text(if (autreCote) "Photo 1 lue ✓" else "Photos 1 et 2 lues ✓", fontWeight = FontWeight.Bold)
         Text(
-            "Pour une reconnaissance plus sûre, prends maintenant la contre-étiquette (au dos de la bouteille). " +
-                "Elle indique souvent l'appellation et le millésime en clair. Sinon, reprends l'étiquette de plus près.",
+            if (autreCote) "Sur une bouteille ronde, le nom est souvent coupé. Tourne un peu la bouteille et photographie " +
+                "l'autre côté de l'étiquette : je recolle les deux morceaux pour retrouver le nom complet."
+            else "Dernière photo, facultative : la contre-étiquette (au dos). Elle donne souvent le domaine, " +
+                "l'appellation, le degré et le millésime en clair.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Button(
             onClick = { Photos.nouvelleUri(context).also { uriPhoto = it; appareil.launch(it) } },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Prendre la 2e photo") }
+        ) { Text(if (autreCote) "📷  Photo 2 : l'autre côté de l'étiquette" else "📷  Photo 3 : la contre-étiquette") }
         OutlinedButton(
             onClick = { galerie.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Choisir la 2e photo") }
-        TextButton(onClick = { vm.completer(etape, null) }) { Text("Continuer avec une seule photo") }
+        ) { Text("Choisir la photo dans la galerie") }
+        TextButton(onClick = { vm.completer(etape, null) }) { Text(if (autreCote) "Continuer avec une seule photo" else "Terminer sans contre-étiquette") }
     }
 }
 

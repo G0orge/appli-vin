@@ -169,4 +169,53 @@ class ReconnaissanceTest {
         assertEquals("Rías Baixas", id.appellation?.nom)
         assertEquals(Couleur.BLANC, id.appellation?.couleur)
     }
+
+    @Test
+    fun `un nom celebre mal lu est corrige`() {
+        val id = Reconnaissance.identifier(listOf("CHATEAU LYNCH BAGFS", "PAUILLAC", "2016"), annee)
+        assertEquals("Château Lynch-Bages", id.producteur)
+        val accent = Reconnaissance.identifier(listOf("Chäteau Pichon Barcn", "Pauillac", "2015"), annee)
+        assertEquals("Château Pichon Baron", accent.producteur)
+    }
+
+    @Test
+    fun `une ligne appellation ne devient pas un chateau`() {
+        val id = Reconnaissance.identifier(listOf("Domaine Exemple", "MARGAUX", "Appellation Margaux Contrôlée", "2018"), annee)
+        assertEquals("Domaine Exemple", id.producteur)
+    }
+
+    @Test
+    fun `les noms de ma cave servent de dictionnaire`() {
+        val id = Reconnaissance.identifier(listOf("DOMAINE DES GRANDS CHEMNS", "Crozes-Hermitage", "2020"), annee,
+            Producteurs.connus + "Domaine des Grands Chemins")
+        assertEquals("Domaine des Grands Chemins", id.producteur)
+    }
+
+    @Test
+    fun `le mot chateau seul est recolle a la ligne du dessous`() {
+        val lignes = listOf(
+            LigneLue("CHÂTEAU", 100, 100, 300, 140),
+            LigneLue("BELLEVUE GRAVETTE", 60, 150, 360, 200),
+            LigneLue("BORDEAUX", 120, 300, 280, 320),
+            LigneLue("2019", 160, 340, 240, 360),
+        )
+        val id = Reconnaissance.identifier(Reconnaissance.recollerLignes(lignes), annee)
+        assertEquals("CHÂTEAU BELLEVUE GRAVETTE", id.producteur.uppercase())
+        assertTrue(id.autresNoms.none { it.equals("Château", ignoreCase = true) })
+    }
+
+    @Test
+    fun `deux photos d'une etiquette ronde reconstituent le nom`() {
+        val r = Reconnaissance.recollerPhotos(listOf("CHATEAU LA TOUR DE M", "PAUILLAC"), listOf("TOUR DE MONS", "MARGAUX"))
+        assertTrue(r.any { it.equals("Chateau La Tour De Mons", ignoreCase = true) }, r.toString())
+    }
+
+    @Test
+    fun `degre et contenant lus sur l'etiquette`() {
+        val l = listOf("Alc. 13,5% vol.", "750 ml", "Contient des sulfites")
+        assertEquals("13,5 %", Reconnaissance.trouverDegre(l))
+        assertEquals("75 cl", Reconnaissance.trouverContenance(l))
+        assertEquals("150 cl", Reconnaissance.trouverContenance(listOf("MAGNUM 1,5 L")))
+        assertEquals("14 %", Reconnaissance.trouverDegre(listOf("14% vol")))
+    }
 }

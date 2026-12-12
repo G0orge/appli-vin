@@ -38,12 +38,17 @@ object LecteurEtiquette {
         return TexteEtiquette(lignes, codes)
     }
 
-    /** Les plus gros textes (nom du château, appellation) d'abord : ils sont en général plus importants. */
+    /**
+     * Les plus gros textes (nom du château, appellation) d'abord : ils sont en général plus importants.
+     * « CHÂTEAU » seul sur sa ligne est recollé au nom écrit juste en dessous.
+     */
     private suspend fun lignesDe(image: InputImage): List<String> =
-        lecteur.process(image).await().textBlocks
-            .flatMap { bloc -> bloc.lines }
-            .sortedByDescending { it.boundingBox?.height() ?: 0 }
-            .map { it.text }
+        fr.fredo.vin.core.Reconnaissance.recollerLignes(
+            lecteur.process(image).await().textBlocks.flatMap { bloc -> bloc.lines }.map { l ->
+                val b = l.boundingBox
+                fr.fredo.vin.core.LigneLue(l.text, b?.left ?: 0, b?.top ?: 0, b?.right ?: 0, b?.bottom ?: 0)
+            },
+        )
 
     private fun contraste(source: Bitmap): Bitmap {
         val sortie = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)

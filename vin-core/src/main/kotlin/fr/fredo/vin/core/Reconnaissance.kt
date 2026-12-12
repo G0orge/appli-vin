@@ -8,7 +8,16 @@ data class Identification(
     val texteLu: String,
     /** Autres noms plausibles lus sur l'étiquette, pour corriger le domaine en un clic. */
     val autresNoms: List<String> = emptyList(),
+    /** Degré lu sur l'étiquette (« 13,5 % »), s'il y en a un. */
+    val degre: String? = null,
+    /** Contenant lu sur l'étiquette (« 75 cl », « 150 cl »…), s'il y en a un. */
+    val contenance: String? = null,
 )
+
+/** Une ligne lue par l'appareil photo, avec sa position dans l'image (pour recoller les morceaux d'un nom). */
+data class LigneLue(val texte: String, val gauche: Int, val haut: Int, val droite: Int, val bas: Int) {
+    val hauteur get() = (bas - haut).coerceAtLeast(1)
+}
 
 object Reconnaissance {
 
@@ -20,8 +29,7 @@ object Reconnaissance {
     )
 
     private val motsProducteur = Regex(
-        "\\b(CHATEAU|CH\\.|DOMAINE|DOM\\.|CLOS|MAISON|MAS|CAVE|CAVES|COMTE|VIGNOBLES|TENUTA|BODEGAS?|QUINTA|WEINGUT|ESTATE)\\b",
-        RegexOption.IGNORE_CASE,
+        "(?iu)(?<![\\p{L}])(CH[AÂ]TEAU|CH\\.|DOMAINE|DOM\\.|CLOS|MAISON|MAS|CAVE|CAVES|COMTE|VIGNOBLES|TENUTA|BODEGAS?|QUINTA|WEINGUT|ESTATE|FAMILLE)(?![\\p{L}])",
     )
     private val annee = Regex("\\b(19[4-9]\\d|20\\d\\d)\\b")
     private val avantAnneeAIgnorer = Regex("(DEPUIS|SINCE|FONDE|FONDEE|CREE|CREEE|ESTABLISHED|EST|ANNO)\\s*$")
@@ -33,7 +41,7 @@ object Reconnaissance {
         (listOf(ap.nom) + ap.alias).map { Nom(Texte.normaliser(it), ap) }
     }
 
-    fun identifier(lignes: List<String>, anneeCourante: Int): Identification {
+    fun identifier(lignes: List<String>, anneeCourante: Int, connus: List<String> = Producteurs.connus): Identification {
         val texte = lignes.joinToString("\n")
         val norm = " " + Texte.normaliser(lignes.joinToString(" ")) + " "
         val millesime = trouverMillesime(lignes, anneeCourante)
@@ -41,8 +49,9 @@ object Reconnaissance {
         if (appellation?.nom == "Champagne" && millesime != null) {
             appellation = BaseAppellations.toutes.first { it.nom == "Champagne millésimé" }
         }
-        val noms = candidatsProducteur(lignes, appellation)
-        return Identification(noms.firstOrNull().orEmpty(), appellation, millesime, texte, noms.drop(1).take(5))
+        val noms = corrigerAvecConnus(lignes, candidatsProducteur(lignes, appellation), connus)
+        return Identification(noms.firstOrNull().orEmpty(), appellation, millesime, texte, noms.drop(1).take(5),
+            degre = trouverDegre(lignes), contenance = trouverContenance(lignes))
     }
 
     fun trouverAppellation(texteNormalise: String): Appellation? {
@@ -157,7 +166,7 @@ object Reconnaissance {
         fun ajouter(brut: String) {
             val t = brut.trim().trim(',', '.', '-', ' ')
             val n = Texte.normaliser(t)
-            if (n.length < 4 || n in resultat) return
+            if (n.length < 4 || n in resultat || seulMotCle.matches(n)) return
             if (resultat.keys.any { it.contains(n) || n.contains(it) }) return
             resultat[n] = enTitre(t)
         }
@@ -205,4 +214,114 @@ object Reconnaissance {
         if (s == s.uppercase()) {
             s.lowercase().replace(Regex("(^|[\\s'-])(\\p{L})")) { it.groupValues[1] + it.groupValues[2].uppercase() }
         } else s
+
+    // ------------------------------------------------ Noms connus (dictionnaire + cave)
+
+    private val motsCle = setOf(
+        "CHATEAU", "CH", "DOMAINE", "DOM", "CLOS", "MAISON", "MAS", "CAVE", "CAVES", "VIGNOBLES", "BODEGAS", "BODEGA",
+        "TENUTA", "QUINTA", "WEINGUT", "ESTATE", "FAMILLE", "GRAND", "VIN", "DE", "DU", "DES", "LA", "LE", "LES", "D", "L",
+    )
+    private val nomsAppellations: Set<String> by lazy { noms.map { it.normalise }.toSet() }
+
+    private fun coeur(n: String) = n.split(' ').filter { it.isNotBlank() && it !in motsCle }.joinToString(" ")
+
+    private class Connu(val nom: String, val n: String, val coeur: String, val ambigu: Boolean)
+
+    /** Cherche un nom connu dans le texte lu, malgré les fautes de lecture (une lettre sur six environ). */
+    private fun reconnaitre(texte: String, connus: List<Connu>): Connu? {
+        val n = Texte.normaliser(texte)
+        val c = coeur(n)
+        if (c.replace(" ", "").length < 4) return null
+        val aMotCle = motsProducteur.containsMatchIn(texte) || " CHATEAU " in " $n "
+        return connus.mapNotNull { k ->
+            if (k.coeur.replace(" ", "").length < 4) return@mapNotNull null
+            // « Château Margaux » ne doit pas sortir d'une ligne « MARGAUX » qui est l'appellation.
+            if (k.ambigu && !aMotCle) return@mapNotNull null
+            val tolerance = maxOf(1, k.coeur.length / 6)
+            val d = Texte.distance(c, k.coeur, tolerance)
+            when {
+                d <= tolerance -> k to d
+                k.coeur.length >= 7 && " $c ".contains(" ${k.coeur} ") -> k to tolerance + 1
+                else -> null
+            }
+        }.minByOrNull { it.second }?.first
+    }
+
+    /** Remplace les noms mal lus par leur orthographe connue, et met en tête les noms connus trouvés sur l'étiquette. */
+    fun corrigerAvecConnus(lignes: List<String>, candidats: List<String>, connus: List<String>): List<String> {
+        val liste = connus.filter { it.isNotBlank() }.distinct().map {
+            val n = Texte.normaliser(it)
+            val c = coeur(n)
+            Connu(it, n, c, c in nomsAppellations)
+        }
+        val trouves = LinkedHashSet<String>()
+        (lignes + candidats).forEach { l -> reconnaitre(l, liste)?.let { trouves += it.nom } }
+        val resultat = LinkedHashSet<String>(trouves)
+        candidats.forEach { c ->
+            val nc = coeur(Texte.normaliser(c))
+            if (trouves.none { t -> val ct = coeur(Texte.normaliser(t)); ct.contains(nc) || nc.contains(ct) }) resultat += c
+        }
+        return resultat.toList()
+    }
+
+    // ------------------------------------------------ Morceaux de nom à recoller
+
+    private val seulMotCle = Regex("^(CHATEAU|DOMAINE|CLOS|MAS|MAISON|CAVE|VIGNOBLES|BODEGAS?|QUINTA|TENUTA)( (DE|DU|DES|LA|LE|LES|D|L))*$")
+
+    /**
+     * Sur beaucoup d'étiquettes, « CHÂTEAU » est écrit sur une ligne et le nom juste en dessous :
+     * on les recolle (« Château » + « Lynch-Bages »). Renvoie les lignes recollées en premier, puis toutes les lignes.
+     */
+    fun recollerLignes(lignes: List<LigneLue>): List<String> {
+        val recollees = lignes.filter { seulMotCle.matches(Texte.normaliser(it.texte)) }.mapNotNull { mc ->
+            lignes.filter { it !== mc && it.haut >= mc.haut + mc.hauteur / 2 && it.haut - mc.bas < mc.hauteur * 3 }
+                .filter { minOf(it.droite, mc.droite) - maxOf(it.gauche, mc.gauche) > 0 } // l'une au-dessus de l'autre
+                .minByOrNull { it.haut }
+                ?.let { "${mc.texte.trim()} ${it.texte.trim()}" }
+        }
+        return recollees + lignes.sortedByDescending { it.hauteur }.map { it.texte }
+    }
+
+    /**
+     * Deux photos d'une étiquette ronde, prises de chaque côté : le début du nom est sur l'une, la fin sur l'autre.
+     * Quand la fin d'une ligne de la 1re photo est le début d'une ligne de la 2e, on reconstitue la ligne entière.
+     */
+    fun recollerPhotos(gauche: List<String>, droite: List<String>): List<String> {
+        val resultat = mutableListOf<String>()
+        for (a in gauche) {
+            val na = Texte.normaliser(a)
+            if (na.length < 5) continue
+            for (b in droite) {
+                val nb = Texte.normaliser(b)
+                if (nb.length < 5 || na.contains(nb) || nb.contains(na)) continue
+                val k = (minOf(na.length, nb.length) - 1 downTo 4).firstOrNull { na.endsWith(nb.substring(0, it)) } ?: continue
+                resultat += enTitre(na + nb.substring(k))
+            }
+        }
+        return resultat.distinct()
+    }
+
+    // ------------------------------------------------ Degré et contenant
+
+    private val regexDegre = Regex("(\\d{1,2})\\s*(?:[,.]\\s*(\\d))?\\s*%\\s*(?:VOL|ALC|$)", RegexOption.IGNORE_CASE)
+
+    fun trouverDegre(lignes: List<String>): String? = lignes.firstNotNullOfOrNull { l ->
+        regexDegre.find(l.replace("°", "%"))?.let { m ->
+            val entier = m.groupValues[1].toInt()
+            if (entier !in 8..22) null
+            else if (m.groupValues[2].isNotEmpty()) "$entier,${m.groupValues[2]} %" else "$entier %"
+        }
+    }
+
+    private val regexVolume = Regex("(\\d{1,4}(?:[,.]\\d{1,2})?)\\s*(CL|ML|L|LITRES?)(?![\\p{L}])", RegexOption.IGNORE_CASE)
+
+    fun trouverContenance(lignes: List<String>): String? = lignes.firstNotNullOfOrNull { l ->
+        regexVolume.findAll(l).firstNotNullOfOrNull { m ->
+            val v = m.groupValues[1].replace(",", ".").toDoubleOrNull() ?: return@firstNotNullOfOrNull null
+            val cl = when (m.groupValues[2].uppercase()) { "CL" -> v; "ML" -> v / 10; else -> v * 100 }
+            when (Math.round(cl * 10).toInt()) {
+                375 -> "37,5 cl"; 500 -> "50 cl"; 750 -> "75 cl"; 1500 -> "150 cl"; 3000 -> "300 cl"; else -> null
+            }
+        }
+    }
 }
