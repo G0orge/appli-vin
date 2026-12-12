@@ -47,6 +47,9 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     /** Action du bouton 💾 de la barre du haut (fiche en mode édition), null s'il n'y a rien à enregistrer. */
     var actionEnregistrer by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
 
+    /** Action du bouton ✏️ Modifier de la barre du haut (fiche verrouillée). */
+    var actionModifier by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+
     private val _ecran = MutableStateFlow<Ecran>(Ecran.Cave)
     val ecran: StateFlow<Ecran> = _ecran
 

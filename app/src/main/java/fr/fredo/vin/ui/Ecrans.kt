@@ -91,6 +91,15 @@ fun EcranPrincipal(vm: VinViewModel) {
                     if (ecran is Ecran.Cave) TextButton(onClick = { vm.verifierMiseAJour(manuel = true) }) {
                         Text("⟳ Mise à jour", color = Color.White.copy(alpha = 0.9f))
                     }
+                    val modifier = vm.actionModifier
+                    if (ecran is Ecran.Fiche && modifier != null) {
+                        Button(
+                            onClick = modifier,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Bordeaux),
+                            contentPadding = PaddingValues(horizontal = 14.dp),
+                            modifier = Modifier.padding(end = 8.dp),
+                        ) { Text("✏️ Modifier", fontWeight = FontWeight.Bold) }
+                    }
                     val enregistrer = vm.actionEnregistrer
                     if (ecran is Ecran.Fiche && enregistrer != null) {
                         Button(
@@ -716,7 +725,6 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                     Text(listOfNotNull(appellation?.libelle, annee?.toString()).joinToString(" · "))
                     Text("$quantite bouteille${if (quantite > 1) "s" else ""} en cave", style = MaterialTheme.typography.bodySmall)
                 }
-                FilledTonalButton(onClick = { edition = true }) { Text("✏️ Modifier") }
             }
         } else {
             // ---- Mode édition
@@ -1002,8 +1010,11 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             val d = if (fiche.nouvelle) Cave.doublon(vm.cave.value, b) else null
             if (d != null) doublon = d else vm.enregistrer(fiche, b)
         }
-        SideEffect { vm.actionEnregistrer = if (edition) enregistrerFiche else null }
-        DisposableEffect(Unit) { onDispose { vm.actionEnregistrer = null } }
+        SideEffect {
+            vm.actionEnregistrer = if (edition) enregistrerFiche else null
+            vm.actionModifier = if (!edition) ({ edition = true }) else null
+        }
+        DisposableEffect(Unit) { onDispose { vm.actionEnregistrer = null; vm.actionModifier = null } }
 
         if (edition) {
             OutlinedButton(onClick = { vm.annulerEdition(fiche) }, modifier = Modifier.fillMaxWidth()) {
