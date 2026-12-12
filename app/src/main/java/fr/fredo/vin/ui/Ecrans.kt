@@ -338,16 +338,26 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
                     // Titre complet, sur plusieurs lignes si besoin (plus de texte coupé).
                     Text(b.titre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        listOfNotNull(b.appellation?.libelle, b.millesime?.toString(),
-                            b.contenance.takeIf { it.isNotBlank() }?.let { if (it == "75 cl") it else "${Garde.nomContenance(it)} $it" })
-                            .joinToString(" · "),
+                        listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     // Cépages visibles directement dans la liste.
                     (b.cepagesPerso.ifBlank { b.appellation?.composition })?.let {
                         Text("🍇 $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    conseil?.let { Box(Modifier.padding(top = 4.dp)) { Pastille(it.statut, it.anneesAAttendre) } }
+                    // Garde à gauche, contenant bien visible en bas à droite.
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        conseil?.let { Pastille(it.statut, it.anneesAAttendre) }
+                        Spacer(Modifier.weight(1f))
+                        b.contenance.takeIf { it.isNotBlank() }?.let { c ->
+                            Surface(color = Color.White, shape = CircleShape,
+                                border = androidx.compose.foundation.BorderStroke(1.5.dp, Bordeaux)) {
+                                Text(if (c == "75 cl") c else "${Garde.nomContenance(c)} · $c", color = Bordeaux,
+                                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
+                            }
+                        }
+                    }
                 }
                 // Compteur en colonne étroite (+ / nombre / −) pour laisser la place au nom du vin.
                 Column(
