@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -409,25 +411,42 @@ private fun PhotoZoomable(image: Bitmap, fermer: () -> Unit) {
 
 // ---------------------------------------------------------------- Recherche par plat
 
-/** Tuile illustrée (gros emoji sur un dégradé) d'une catégorie de plats. */
+/** Tuile de catégorie, style carte de restaurant : fond sombre et profond, titre à empattements, filet doré
+ *  et, en sous-titre, deux appellations conseillées pour ce plat. */
 @Composable
 private fun TuileCategorie(cat: RechercheParPlat.CategoriePlat, index: Int, modifier: Modifier, onClick: () -> Unit) {
     val degrades = listOf(
-        listOf(Color(0xFF9B1B3F), Color(0xFFD9577A)), listOf(Color(0xFFB7791F), Color(0xFFE8B84A)),
-        listOf(Color(0xFF2F6F8F), Color(0xFF5FB0C9)), listOf(Color(0xFF5B3A8E), Color(0xFF9A7AD1)),
-        listOf(Color(0xFF3E7C4B), Color(0xFF7DBB6A)), listOf(Color(0xFFB4532A), Color(0xFFE88B5A)),
+        listOf(Color(0xFF4E0F25), Color(0xFF7B1E3A)), // bordeaux
+        listOf(Color(0xFF2B2627), Color(0xFF4A4244)), // anthracite
+        listOf(Color(0xFF2F3A22), Color(0xFF55633C)), // olive
+        listOf(Color(0xFF1B2A3D), Color(0xFF34506F)), // bleu nuit
+        listOf(Color(0xFF5A3D12), Color(0xFF8F6A2A)), // ocre
+        listOf(Color(0xFF35182F), Color(0xFF5E3356)), // prune
     )
+    val conseil = remember(cat) {
+        RechercheParPlat.chercher(cat.terme, emptyList(), 2026).styles
+            .flatMap { it.appellations }.map { it.nom }.distinct().take(2).joinToString(" · ")
+    }
     Box(
-        modifier.height(120.dp).clip(MaterialTheme.shapes.large)
+        modifier.height(124.dp).clip(MaterialTheme.shapes.medium)
             .background(Brush.linearGradient(degrades[index % degrades.size]))
             .clickable(onClick = onClick),
     ) {
-        Text(cat.emoji, style = MaterialTheme.typography.displayMedium,
-            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))
+        // Grande initiale en filigrane
         Text(
-            cat.libelle, color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
+            cat.libelle.first().toString(), color = Color.White.copy(alpha = 0.10f),
+            fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 96.sp,
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 10.dp),
         )
+        Column(Modifier.align(Alignment.BottomStart).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.width(28.dp).height(2.dp).background(Or))
+            Text(cat.libelle, color = Color.White, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium)
+            if (conseil.isNotBlank()) {
+                Text(conseil, color = Or, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
@@ -447,9 +466,9 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
                 Modifier.fillMaxWidth().background(DegradeVin, MaterialTheme.shapes.large).padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Le bon vin", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.titleMedium)
-                Text("pour chaque plat 🍽", color = Color.White, style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold)
+                Text("Le bon vin", color = Or, style = MaterialTheme.typography.titleMedium, fontFamily = FontFamily.Serif)
+                Text("pour chaque plat", color = Color.White, style = MaterialTheme.typography.headlineSmall,
+                    fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
                 TextField(
                     plat, { plat = it }, Modifier.fillMaxWidth(), singleLine = true,
                     placeholder = { Text("🔍  Rechercher un plat (gigot, huîtres, raclette…)") },
