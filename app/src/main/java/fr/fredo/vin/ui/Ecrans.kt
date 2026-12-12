@@ -129,7 +129,12 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
     }
     var classement by rememberSaveable { mutableStateOf(Cave.Classement.URGENCE) }
     var couleur by rememberSaveable { mutableStateOf<Couleur?>(null) }
-    val groupes = remember(cave, classement, couleur) { Cave.grouper(cave, classement, vm.anneeCourante, couleur) }
+    // Onglets : les vins en cave d'un côté, les vins bus (quantité 0) de l'autre.
+    var ongletBus by rememberSaveable { mutableStateOf(false) }
+    val enCave = remember(cave) { cave.filter { it.quantite > 0 } }
+    val bus = remember(cave) { cave.filter { it.quantite == 0 } }
+    val affiches = if (ongletBus) bus else enCave
+    val groupes = remember(affiches, classement, couleur) { Cave.grouper(affiches, classement, vm.anneeCourante, couleur) }
     val total = Cave.totalBouteilles(cave)
     val maj by vm.maj.collectAsStateWithLifecycle()
     val infoMaj by vm.infoMaj.collectAsStateWithLifecycle()
@@ -222,7 +227,21 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
             if (cave.isNotEmpty()) {
-                Text("Classer par · ${cave.size} vin${if (cave.size > 1) "s" else ""}", style = MaterialTheme.typography.labelLarge,
+                TabRow(
+                    selectedTabIndex = if (ongletBus) 1 else 0,
+                    containerColor = Color.Transparent, contentColor = Bordeaux,
+                ) {
+                    Tab(selected = !ongletBus, onClick = { ongletBus = false },
+                        text = { Text("En cave (${enCave.size})", fontWeight = FontWeight.Bold) })
+                    Tab(selected = ongletBus, onClick = { ongletBus = true },
+                        text = { Text("Bus / épuisés (${bus.size})", fontWeight = FontWeight.Bold) })
+                }
+                if (ongletBus && bus.isEmpty()) {
+                    Text("Aucune bouteille bue pour l'instant. Quand une quantité passe à 0, le vin arrive ici : " +
+                        "tu gardes sa fiche et tes notes, et tu peux le racheter avec +.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text("Classer par · ${affiches.size} vin${if (affiches.size > 1) "s" else ""}", style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Cave.Classement.entries.forEach { c ->
@@ -302,7 +321,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
                     Text(b.titre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
                         listOfNotNull(b.appellation?.libelle, b.millesime?.toString(),
-                            b.contenance.takeIf { it.isNotBlank() && it != "75 cl" }?.let { Garde.nomContenance(it) })
+                            b.contenance.takeIf { it.isNotBlank() }?.let { if (it == "75 cl") it else "${Garde.nomContenance(it)} $it" })
                             .joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -918,6 +937,24 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 enabled = recherche.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("📖  Voir sur la RVF (La Revue du Vin de France)") }
+        }
+        // Contenant et service, en bas de chaque fiche.
+        Garde.service(contenance)?.let { (verres, personnes) ->
+            Row(
+                Modifier.fillMaxWidth().background(Color.White, MaterialTheme.shapes.large).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(44.dp).background(Bordeaux, CircleShape), contentAlignment = Alignment.Center) {
+                    Text(contenance.substringBefore(" ").substringBefore(","), color = Color.White, fontWeight = FontWeight.ExtraBold)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("${Garde.nomContenance(contenance)} · $contenance", style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold)
+                    Text("Environ $verres verres, de quoi servir $personnes personne${if (personnes > 1) "s" else ""} à table",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
         var doublon by remember { mutableStateOf<BouteilleCave?>(null) }
         val aEnregistrer = {

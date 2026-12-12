@@ -13,6 +13,14 @@ object Garde {
         else -> "Bouteille"
     }
 
+    /** Pour le service : nombre de verres (12,5 cl) et de convives à table (environ 4 par bouteille de 75 cl). */
+    fun service(c: String): Pair<Int, Int>? {
+        val cl = c.replace(",", ".").filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: return null
+        val verres = maxOf(1, Math.round(cl / 12.5).toInt())
+        val personnes = maxOf(1, Math.round(cl / 75.0 * 4).toInt())
+        return verres to personnes
+    }
+
     /** Une demi-bouteille évolue plus vite, un magnum plus lentement (moins d'air par litre de vin). */
     fun facteurContenance(c: String): Double {
         val cl = c.replace(",", ".").filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: return 1.0
