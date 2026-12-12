@@ -77,7 +77,7 @@ private fun DessinCourbe(debutApogee: Float, finApogee: Float, position: Float?,
             remplissage.lineTo(x * l, y(x))
         }
         remplissage.lineTo(l, h); remplissage.close()
-        drawPath(remplissage, Brush.verticalGradient(listOf(Bordeaux.copy(alpha = 0.18f), Color.Transparent)))
+        drawPath(remplissage, Brush.verticalGradient(listOf(Encre.copy(alpha = 0.18f), Color.Transparent)))
         drawPath(chemin, Courbe, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
         position?.let { p ->
             val px = p.coerceIn(0f, 1f) * l
@@ -97,7 +97,7 @@ private fun LegendePhases(active: Phase?) {
             Text(
                 p.libelle, style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (p == active) FontWeight.ExtraBold else FontWeight.Normal,
-                color = if (p == active) Bordeaux else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (p == active) Encre else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -130,7 +130,7 @@ fun CourbeApogee(conseil: ConseilGarde, millesime: Int, anneeCourante: Int) {
                 },
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
             )
-            DessinCourbe(pos(apogee.first), pos(apogee.last), pos(anneeCourante), phase?.couleur ?: Bordeaux,
+            DessinCourbe(pos(apogee.first), pos(apogee.last), pos(anneeCourante), phase?.couleur ?: Encre,
                 Modifier.fillMaxWidth().height(110.dp))
             LegendePhases(phase)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -188,7 +188,7 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
                 }
                 Box(Modifier.fillMaxWidth().background(Color.White, MaterialTheme.shapes.medium).padding(12.dp)) {
                     Column {
-                        DessinCourbe(0.45f, 0.65f, if (total > 0) positionPhase else null, Bordeaux,
+                        DessinCourbe(0.45f, 0.65f, if (total > 0) positionPhase else null, Encre,
                             Modifier.fillMaxWidth().height(90.dp))
                         LegendePhases(Phase.APOGEE)
                     }
@@ -228,7 +228,7 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         Text(c.boireAvant?.let { "avant $it" } ?: "", style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold, color = Bordeaux)
+                            fontWeight = FontWeight.Bold, color = Encre)
                     }
                 }
             }
@@ -247,7 +247,7 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
                 Text("Régions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(6.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    parRegion.forEach { (r, n) -> Barre(r, n, total, Bordeaux) }
+                    parRegion.forEach { (r, n) -> Barre(r, n, total, Encre) }
                 }
             }
         } else {

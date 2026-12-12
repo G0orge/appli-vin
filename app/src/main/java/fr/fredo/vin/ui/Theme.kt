@@ -16,10 +16,14 @@ val Bordeaux = Color(0xFF7B1E3A)
 val BordeauxFonce = Color(0xFF4E0F25)
 val Prune = Color(0xFF8E2D56)
 val Or = Color(0xFFD4A84B)
-val Creme = Color(0xFFFFF8F1)
+val Creme = Color(0xFFF7F4F1)
+/** Encre presque noire : barre du haut, boutons principaux, puces sélectionnées (look moderne). */
+val Encre = Color(0xFF1F1A1C)
+/** Touche de vin moderne, utilisée avec parcimonie. */
+val Framboise = Color(0xFFA4264B)
 
-/** Dégradé « robe de vin » utilisé pour la barre du haut et l'en-tête de la cave. */
-val DegradeVin = Brush.linearGradient(listOf(Bordeaux, Prune))
+/** Dégradé sombre (encre vers aubergine) des cartes vedettes. */
+val DegradeVin = Brush.linearGradient(listOf(Encre, Color(0xFF4A2335)))
 
 /**
  * Thème toujours clair (crème, bordeaux, or), même si le téléphone est en mode sombre :
@@ -28,10 +32,10 @@ val DegradeVin = Brush.linearGradient(listOf(Bordeaux, Prune))
 @Composable
 fun ThemeVin(contenu: @Composable () -> Unit) {
     val couleurs = lightColorScheme(
-        primary = Bordeaux,
+        primary = Encre,
         onPrimary = Color.White,
-        primaryContainer = Color(0xFFF9E1E8),
-        onPrimaryContainer = BordeauxFonce,
+        primaryContainer = Color(0xFFF4E8EC),
+        onPrimaryContainer = Encre,
         secondary = Color(0xFFA77A1F),
         onSecondary = Color.White,
         secondaryContainer = Color(0xFFFBEFD3),

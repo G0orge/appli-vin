@@ -78,24 +78,24 @@ fun EcranPrincipal(vm: VinViewModel) {
                         when (val e = ecran) {
                             is Ecran.Fiche -> if (e.nouvelle) "Nouvelle bouteille" else "Ma bouteille"
                             Ecran.Accords -> "Mets & vins"
-                            Ecran.Stats -> "📊 Statistiques"
-                            else -> "🍷 Ma cave"
+                            Ecran.Stats -> "Statistiques"
+                            else -> "Ma cave"
                         },
                         fontWeight = FontWeight.ExtraBold,
                     )
                 },
                 navigationIcon = {
-                    if (ecran !is Ecran.Cave) TextButton(onClick = vm::retour) { Text("‹ Retour", color = Color.White) }
+                    if (ecran !is Ecran.Cave) TextButton(onClick = vm::retour) { Text("‹ Retour", color = Encre, fontWeight = FontWeight.SemiBold) }
                 },
                 actions = {
                     if (ecran is Ecran.Cave) TextButton(onClick = { vm.verifierMiseAJour(manuel = true) }) {
-                        Text("⟳ Mise à jour", color = Color.White.copy(alpha = 0.9f))
+                        Text("⟳ Mise à jour", color = Encre.copy(alpha = 0.7f))
                     }
                     val modifier = vm.actionModifier
                     if (ecran is Ecran.Fiche && modifier != null) {
                         Button(
                             onClick = modifier,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Bordeaux),
+                            colors = ButtonDefaults.buttonColors(containerColor = Encre, contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 14.dp),
                             modifier = Modifier.padding(end = 8.dp),
                         ) { Text("✏️ Modifier", fontWeight = FontWeight.Bold) }
@@ -104,17 +104,17 @@ fun EcranPrincipal(vm: VinViewModel) {
                     if (ecran is Ecran.Fiche && enregistrer != null) {
                         Button(
                             onClick = enregistrer,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Bordeaux),
+                            colors = ButtonDefaults.buttonColors(containerColor = Encre, contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 14.dp),
                             modifier = Modifier.padding(end = 8.dp),
                         ) { Text("💾 Enregistrer", fontWeight = FontWeight.Bold) }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Bordeaux,
-                    titleContentColor = Color.White,
-                    navigationIconContentColor = Color.White,
-                    actionIconContentColor = Color.White,
+                    containerColor = Creme,
+                    titleContentColor = Encre,
+                    navigationIconContentColor = Encre,
+                    actionIconContentColor = Encre,
                 ),
             )
         },
@@ -171,11 +171,12 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
     var menuAjout by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize()) {
-        // En-tête « robe de vin » qui prolonge la barre du haut : chiffres clés + les deux grands boutons.
+        // En-tête : carte blanche avec les chiffres clés et les deux grands boutons.
         Column(
             Modifier.fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Bordeaux, Prune)), RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                .padding(16.dp, 4.dp, 16.dp, 18.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 4.dp)
+                .background(Color.White, MaterialTheme.shapes.large)
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(Modifier.clickable { vm.ouvrirStats() }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -185,18 +186,18 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
             }
             TextButton(onClick = vm::ouvrirStats, modifier = Modifier.align(Alignment.CenterHorizontally).height(32.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp)) {
-                Text("📊  Statistiques et apogée de ma cave ›", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Statistiques et apogée de ma cave ›", color = Framboise, fontWeight = FontWeight.Bold)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
                     onClick = { menuAjout = true }, modifier = Modifier.weight(1f).height(60.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Bordeaux),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Encre, contentColor = Color.White),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                 ) { Text("➕  Ajouter une bouteille", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
                 Button(
                     onClick = vm::ouvrirAccords, modifier = Modifier.weight(1f).height(60.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Or, contentColor = BordeauxFonce),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF3EAE3), contentColor = Encre),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                 ) { Text("🍽  Quel vin avec mon plat ?", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
             }
         }
@@ -247,7 +248,7 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
             if (cave.isNotEmpty()) {
                 TabRow(
                     selectedTabIndex = if (ongletBus) 1 else 0,
-                    containerColor = Color.Transparent, contentColor = Bordeaux,
+                    containerColor = Color.Transparent, contentColor = Encre,
                 ) {
                     Tab(selected = !ongletBus, onClick = { ongletBus = false },
                         text = { Text("En cave (${enCave.size})", fontWeight = FontWeight.Bold) })
@@ -266,7 +267,7 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                         FilterChip(selected = classement == c, onClick = { classement = c }, label = { Text(c.libelle) },
                             shape = CircleShape,
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Bordeaux, selectedLabelColor = Color.White,
+                                selectedContainerColor = Encre, selectedLabelColor = Color.White,
                                 containerColor = Color.White,
                             ))
                     }
@@ -275,7 +276,7 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                     FilterChip(selected = couleur == null, onClick = { couleur = null }, label = { Text("Toutes") },
                         shape = CircleShape,
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = Bordeaux, selectedLabelColor = Color.White, containerColor = Color.White,
+                            selectedContainerColor = Encre, selectedLabelColor = Color.White, containerColor = Color.White,
                         ))
                     Couleur.entries.forEach { c ->
                         FilterChip(selected = couleur == c, onClick = { couleur = if (couleur == c) null else c },
@@ -310,11 +311,11 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
 @Composable
 private fun ChiffreCle(valeur: String, libelle: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.background(Color.White.copy(alpha = 0.14f), MaterialTheme.shapes.medium).padding(vertical = 10.dp),
+        modifier.background(Creme, MaterialTheme.shapes.medium).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(valeur, style = MaterialTheme.typography.headlineMedium, color = Color.White)
-        Text(libelle, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center)
+        Text(valeur, style = MaterialTheme.typography.headlineMedium, color = Encre)
+        Text(libelle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
@@ -351,8 +352,8 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
                         Spacer(Modifier.weight(1f))
                         b.contenance.takeIf { it.isNotBlank() }?.let { c ->
                             Surface(color = Color.White, shape = CircleShape,
-                                border = androidx.compose.foundation.BorderStroke(1.5.dp, Bordeaux)) {
-                                Text(if (c == "75 cl") c else "${Garde.nomContenance(c)} · $c", color = Bordeaux,
+                                border = androidx.compose.foundation.BorderStroke(1.5.dp, Encre)) {
+                                Text(if (c == "75 cl") c else "${Garde.nomContenance(c)} · $c", color = Encre,
                                     style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
                             }
@@ -365,12 +366,12 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     TextButton(onClick = { vm.changerQuantite(b.id, +1) }, Modifier.size(40.dp), contentPadding = PaddingValues(0.dp)) {
-                        Text("+", style = MaterialTheme.typography.titleLarge, color = Bordeaux)
+                        Text("+", style = MaterialTheme.typography.titleLarge, color = Encre)
                     }
                     Text("${b.quantite}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
                     TextButton(onClick = { vm.changerQuantite(b.id, -1) }, Modifier.size(40.dp), enabled = b.quantite > 0,
                         contentPadding = PaddingValues(0.dp)) {
-                        Text("−", style = MaterialTheme.typography.titleLarge, color = Bordeaux)
+                        Text("−", style = MaterialTheme.typography.titleLarge, color = Encre)
                     }
                 }
             }
@@ -856,7 +857,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                     selected = contenance == c, onClick = { contenance = c },
                     label = { Text(if (c == "75 cl") c else "$c · ${Garde.nomContenance(c)}") },
                     shape = CircleShape,
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Bordeaux, selectedLabelColor = Color.White),
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Encre, selectedLabelColor = Color.White),
                 )
             }
         }
@@ -974,7 +975,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 Modifier.fillMaxWidth().background(Color.White, MaterialTheme.shapes.large).padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.size(44.dp).background(Bordeaux, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).background(Encre, CircleShape), contentAlignment = Alignment.Center) {
                     Text(contenance.substringBefore(" ").substringBefore(","), color = Color.White, fontWeight = FontWeight.ExtraBold)
                 }
                 Spacer(Modifier.width(12.dp))
@@ -1174,7 +1175,7 @@ private fun Carte(
             } else {
                 Row(Modifier.fillMaxWidth().clickable { ouverte = !ouverte }, verticalAlignment = Alignment.CenterVertically) {
                     Text(titre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Box(Modifier.padding(start = 8.dp).size(32.dp).background(Bordeaux, CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.padding(start = 8.dp).size(32.dp).background(Encre, CircleShape), contentAlignment = Alignment.Center) {
                         Text(if (ouverte) "−" else "+", style = MaterialTheme.typography.titleLarge, color = Color.White)
                     }
                 }
