@@ -2,8 +2,35 @@ package fr.fredo.vin.core
 
 object Garde {
 
-    fun conseil(appellation: Appellation, millesime: Int?, anneeCourante: Int): ConseilGarde {
-        val ap = appellation
+    /** Contenances proposées (en cl) ; la taille de la bouteille change la vitesse de vieillissement. */
+    val contenances = listOf("37,5 cl", "50 cl", "75 cl", "150 cl", "300 cl")
+
+    fun nomContenance(c: String): String = when (c) {
+        "37,5 cl" -> "Demi-bouteille"
+        "50 cl" -> "Clavelin / 50 cl"
+        "150 cl" -> "Magnum"
+        "300 cl" -> "Jéroboam"
+        else -> "Bouteille"
+    }
+
+    /** Une demi-bouteille évolue plus vite, un magnum plus lentement (moins d'air par litre de vin). */
+    fun facteurContenance(c: String): Double {
+        val cl = c.replace(",", ".").filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: return 1.0
+        return when {
+            cl < 60 -> 0.8
+            cl >= 250 -> 1.35
+            cl >= 120 -> 1.2
+            else -> 1.0
+        }
+    }
+
+    fun conseil(appellation: Appellation, millesime: Int?, anneeCourante: Int, facteur: Double = 1.0): ConseilGarde {
+        val ap = if (facteur == 1.0) appellation else appellation.copy(
+            debut = Math.round(appellation.debut * facteur).toInt(),
+            apogeeDebut = Math.round(appellation.apogeeDebut * facteur).toInt(),
+            apogeeFin = Math.round(appellation.apogeeFin * facteur).toInt(),
+            fin = Math.round(appellation.fin * facteur).toInt(),
+        )
         if (millesime == null) {
             return ConseilGarde(
                 StatutGarde.INCONNU, null, null, null, 0,

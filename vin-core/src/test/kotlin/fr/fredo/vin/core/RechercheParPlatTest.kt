@@ -52,4 +52,20 @@ class RechercheParPlatTest {
         assertEquals("Pinot noir (100 %)", ap("Volnay").composition)
         assertTrue(ap("Pauillac").composition.startsWith("Cabernet sauvignon 50-75 %"))
     }
+
+    @Test
+    fun `chaque categorie de la grille trouve des vins`() {
+        RechercheParPlat.categories.forEach { c ->
+            val r = RechercheParPlat.chercher(c.terme, emptyList(), 2026)
+            assertTrue(r.familles.isNotEmpty(), "aucune famille pour ${c.libelle} (${c.terme})")
+        }
+    }
+
+    @Test
+    fun `un magnum vieillit plus lentement`() {
+        val ap = BaseAppellations.toutes.first { it.nom == "Pauillac" }
+        val normal = Garde.conseil(ap, 2015, 2026)
+        val magnum = Garde.conseil(ap, 2015, 2026, Garde.facteurContenance("150 cl"))
+        assertTrue(magnum.boireAvant!! > normal.boireAvant!!)
+    }
 }

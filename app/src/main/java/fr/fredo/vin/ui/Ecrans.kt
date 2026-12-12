@@ -75,7 +75,8 @@ fun EcranPrincipal(vm: VinViewModel) {
                     Text(
                         when (val e = ecran) {
                             is Ecran.Fiche -> if (e.nouvelle) "Nouvelle bouteille" else "Ma bouteille"
-                            Ecran.Accords -> "Quel vin avec mon plat ?"
+                            Ecran.Accords -> "Mets & vins"
+                            Ecran.Stats -> "📊 Statistiques"
                             else -> "🍷 Ma cave"
                         },
                         fontWeight = FontWeight.ExtraBold,
@@ -106,6 +107,7 @@ fun EcranPrincipal(vm: VinViewModel) {
                 is Ecran.Fiche -> EcranFiche(vm, e)
                 is Ecran.Erreur -> EcranErreur(e.message, vm::allerALaCave)
                 Ecran.Accords -> EcranAccords(vm, cave)
+                Ecran.Stats -> EcranStats(vm, cave)
             }
         }
     }
@@ -151,10 +153,14 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                 .padding(16.dp, 4.dp, 16.dp, 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.clickable { vm.ouvrirStats() }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChiffreCle("$total", if (total > 1) "bouteilles" else "bouteille", Modifier.weight(1f))
                 ChiffreCle("$pretes", "prêtes à boire", Modifier.weight(1f))
                 ChiffreCle("$aGarder", "à garder", Modifier.weight(1f))
+            }
+            TextButton(onClick = vm::ouvrirStats, modifier = Modifier.align(Alignment.CenterHorizontally).height(32.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp)) {
+                Text("📊  Statistiques et apogée de ma cave ›", color = Color.White, fontWeight = FontWeight.Bold)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(
@@ -293,7 +299,9 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
                     // Titre complet, sur plusieurs lignes si besoin (plus de texte coupé).
                     Text(b.titre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "),
+                        listOfNotNull(b.appellation?.libelle, b.millesime?.toString(),
+                            b.contenance.takeIf { it.isNotBlank() && it != "75 cl" }?.let { Garde.nomContenance(it) })
+                            .joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     // Cépages visibles directement dans la liste.
@@ -399,6 +407,28 @@ private fun PhotoZoomable(image: Bitmap, fermer: () -> Unit) {
 
 // ---------------------------------------------------------------- Recherche par plat
 
+/** Tuile illustrée (gros emoji sur un dégradé) d'une catégorie de plats. */
+@Composable
+private fun TuileCategorie(cat: RechercheParPlat.CategoriePlat, index: Int, modifier: Modifier, onClick: () -> Unit) {
+    val degrades = listOf(
+        listOf(Color(0xFF9B1B3F), Color(0xFFD9577A)), listOf(Color(0xFFB7791F), Color(0xFFE8B84A)),
+        listOf(Color(0xFF2F6F8F), Color(0xFF5FB0C9)), listOf(Color(0xFF5B3A8E), Color(0xFF9A7AD1)),
+        listOf(Color(0xFF3E7C4B), Color(0xFF7DBB6A)), listOf(Color(0xFFB4532A), Color(0xFFE88B5A)),
+    )
+    Box(
+        modifier.height(120.dp).clip(MaterialTheme.shapes.large)
+            .background(Brush.linearGradient(degrades[index % degrades.size]))
+            .clickable(onClick = onClick),
+    ) {
+        Text(cat.emoji, style = MaterialTheme.typography.displayMedium,
+            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))
+        Text(
+            cat.libelle, color = Color.White, fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
+        )
+    }
+}
+
 @Composable
 private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
     var plat by rememberSaveable { mutableStateOf("") }
@@ -411,17 +441,40 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            OutlinedTextField(
-                plat, { plat = it }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Ton plat (ex. gigot d'agneau, huîtres, raclette…)") },
-            )
-        }
-        item {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                RechercheParPlat.suggestions.forEach { sug -> AssistChip(onClick = { plat = sug }, label = { Text(sug) }) }
+            Column(
+                Modifier.fillMaxWidth().background(DegradeVin, MaterialTheme.shapes.large).padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Le bon vin", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.titleMedium)
+                Text("pour chaque plat 🍽", color = Color.White, style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold)
+                TextField(
+                    plat, { plat = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    placeholder = { Text("🔍  Rechercher un plat (gigot, huîtres, raclette…)") },
+                    shape = CircleShape,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.White, unfocusedContainerColor = Color.White,
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                    ),
+                    trailingIcon = { if (plat.isNotEmpty()) TextButton(onClick = { plat = "" }) { Text("✕") } },
+                )
             }
         }
-        if (resultat == null) return@LazyColumn
+        if (resultat == null) {
+            item {
+                Text("Ou choisis une catégorie", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(top = 4.dp))
+            }
+            items(RechercheParPlat.categories.chunked(2), key = { "cat-" + it.first().terme }) { ligne ->
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ligne.forEach { cat ->
+                        TuileCategorie(cat, RechercheParPlat.categories.indexOf(cat), Modifier.weight(1f)) { plat = cat.terme }
+                    }
+                    if (ligne.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            return@LazyColumn
+        }
         if (resultat.styles.isEmpty()) {
             item { Text("Je ne connais pas ce plat. Essaie avec l'ingrédient principal : bœuf, poisson, fromage, chocolat…") }
             return@LazyColumn
@@ -726,13 +779,33 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             Text("$quantite", style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = { quantite++ }) { Text("+") }
         }
+        Text("Contenant", fontWeight = FontWeight.Bold)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Garde.contenances.forEach { c ->
+                FilterChip(
+                    selected = contenance == c, onClick = { contenance = c },
+                    label = { Text(if (c == "75 cl") c else "$c · ${Garde.nomContenance(c)}") },
+                    shape = CircleShape,
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Bordeaux, selectedLabelColor = Color.White),
+                )
+            }
+        }
+        if (contenance != "75 cl" && contenance in Garde.contenances) {
+            Text(if (Garde.facteurContenance(contenance) > 1) "Un grand format vieillit plus lentement : la garde est allongée."
+                else if (Garde.facteurContenance(contenance) < 1) "Une petite bouteille évolue plus vite : la garde est raccourcie." else "",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         }
 
-        appellation?.let { ap -> ResumeGarde(ap, annee, vm.anneeCourante) }
+        val facteur = Garde.facteurContenance(contenance)
+        appellation?.let { ap -> ResumeGarde(ap, annee, vm.anneeCourante, facteur) }
+        appellation?.let { ap ->
+            if (annee != null) CourbeApogee(Garde.conseil(ap, annee, vm.anneeCourante, facteur), annee, vm.anneeCourante)
+        }
 
         // ---- Rubriques repliables, sur le modèle des fiches de vin des guides.
         val ap = appellation
-        val conseil = ap?.let { Garde.conseil(it, annee, vm.anneeCourante) }
+        val conseil = ap?.let { Garde.conseil(it, annee, vm.anneeCourante, facteur) }
         val evolue = conseil?.statut in setOf(StatutGarde.APOGEE, StatutGarde.DECLIN, StatutGarde.PASSE)
 
         Carte("📋  Les détails", fond = fondAlterne(0), ouverteAuDepart = false) {
@@ -772,7 +845,6 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 Text("À compléter :", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(degre, { degre = it }, Modifier.weight(1f), singleLine = true, label = { Text("Degré (ex. 13,5 %)") })
-                    OutlinedTextField(contenance, { contenance = it }, Modifier.weight(1f), singleLine = true, label = { Text("Contenance") })
                 }
                 OutlinedTextField(cepagesPerso, { cepagesPerso = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Cépages exacts de ma bouteille (facultatif)") })
@@ -904,8 +976,8 @@ private fun ChoixAppellation(actuelle: Appellation?, onChoix: (Appellation) -> U
 
 /** Réponse à la question principale, toujours visible : faut-il l'ouvrir ou attendre ? */
 @Composable
-private fun ResumeGarde(ap: Appellation, millesime: Int?, anneeCourante: Int) {
-    val conseil = Garde.conseil(ap, millesime, anneeCourante)
+private fun ResumeGarde(ap: Appellation, millesime: Int?, anneeCourante: Int, facteur: Double) {
+    val conseil = Garde.conseil(ap, millesime, anneeCourante, facteur)
     val titre = when (conseil.statut) {
         StatutGarde.TROP_JEUNE -> "À garder encore ${conseil.anneesAAttendre} an${if (conseil.anneesAAttendre > 1) "s" else ""}"
         StatutGarde.BUVABLE -> "Prêt à boire"

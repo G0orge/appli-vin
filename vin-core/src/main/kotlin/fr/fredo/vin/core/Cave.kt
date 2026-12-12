@@ -27,7 +27,8 @@ data class BouteilleCave(
     /** Couleur affichée : celle corrigée à la main, sinon celle de l'appellation. */
     val couleur: Couleur? get() = couleurPerso ?: appellation?.couleur
 
-    fun conseil(anneeCourante: Int): ConseilGarde? = appellation?.let { Garde.conseil(it, millesime, anneeCourante) }
+    fun conseil(anneeCourante: Int): ConseilGarde? =
+        appellation?.let { Garde.conseil(it, millesime, anneeCourante, Garde.facteurContenance(contenance)) }
 
     val titre: String
         get() = producteur.ifBlank { appellation?.nom ?: "Vin sans nom" }

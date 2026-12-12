@@ -31,6 +31,8 @@ sealed interface Ecran {
     data class Erreur(val message: String) : Ecran
     /** Recherche inversée : quel vin avec mon plat ? */
     data object Accords : Ecran
+    /** Statistiques de la cave : jeunesse, maturité, apogée, déclin. */
+    data object Stats : Ecran
 }
 
 class VinViewModel(app: Application) : AndroidViewModel(app) {
@@ -93,14 +95,20 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     fun ouvrirAccords() { _ecran.value = Ecran.Accords }
 
-    /** Retour de la fiche : vers la recherche par plat si on en vient, sinon vers la cave. */
-    private var depuisAccords = false
+    /** Retour de la fiche : vers l'écran d'où on vient (recherche par plat, statistiques), sinon vers la cave. */
+    private var origine: Ecran? = null
 
-    fun ouvrirDepuisAccords(b: BouteilleCave) { ouvrir(b); depuisAccords = true }
+    fun ouvrirDepuisAccords(b: BouteilleCave) { ouvrir(b); origine = Ecran.Accords }
+
+    fun ouvrirDepuisStats(b: BouteilleCave) { ouvrir(b); origine = Ecran.Stats }
+
+    fun ouvrirStats() { _ecran.value = Ecran.Stats }
 
     fun retour() {
-        if (_ecran.value is Ecran.Fiche && depuisAccords) { depuisAccords = false; oublierPhotos(); _ecran.value = Ecran.Accords }
-        else { depuisAccords = false; allerALaCave() }
+        val o = origine
+        origine = null
+        if (_ecran.value is Ecran.Fiche && o != null) { oublierPhotos(); _ecran.value = o }
+        else allerALaCave()
     }
 
     fun ficheManuelle() {
@@ -135,6 +143,11 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                     val l2 = LecteurEtiquette.lire(photo2)
                     lignes = lignes + l2.lignes
                     codes = codes + l2.codesBarres
+                }
+                // Code-barres connu d'Open Food Facts (gratuit, sans clé) : son nom passe en tête de la lecture.
+                codes.firstOrNull()?.let { code ->
+                    val connus = withContext(Dispatchers.IO) { PhotoInternet.nomParCodeBarres(code) }
+                    if (connus.isNotEmpty()) lignes = connus + lignes
                 }
                 val id = Reconnaissance.identifier(lignes, anneeCourante)
                 val brouillon = nouvelleBouteille().copy(

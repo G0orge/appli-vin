@@ -50,6 +50,14 @@ object PhotoInternet {
         )
     }
 
+    /** Nom du vin (marque + nom du produit) connu d'Open Food Facts pour ce code-barres, s'il existe. */
+    fun nomParCodeBarres(code: String): List<String> = runCatching {
+        val json = JSONObject(lire("$SITE/api/v2/product/$code.json?fields=product_name,brands,generic_name", delai = 3_000))
+        if (json.optInt("status") != 1) return emptyList()
+        val p = json.getJSONObject("product")
+        listOf(p.optString("brands"), p.optString("product_name"), p.optString("generic_name")).filter { it.isNotBlank() }
+    }.getOrDefault(emptyList())
+
     private fun parCodeBarres(code: String): PhotoTrouvee? {
         val json = JSONObject(lire("$SITE/api/v2/product/$code.json?fields=product_name,brands,image_front_url"))
         if (json.optInt("status") != 1) return null
@@ -84,9 +92,9 @@ object PhotoInternet {
         inputStream.use { it.readBytes() }
     }
 
-    private fun lire(adresse: String): String = (URL(adresse).openConnection() as HttpURLConnection).run {
+    private fun lire(adresse: String, delai: Int = 15_000): String = (URL(adresse).openConnection() as HttpURLConnection).run {
         setRequestProperty("User-Agent", AGENT) // demandé par Open Food Facts
-        connectTimeout = 15_000; readTimeout = 30_000
+        connectTimeout = delai; readTimeout = delai * 2
         if (responseCode == 404) return "{}"
         if (responseCode !in 200..299) error("réponse $responseCode")
         inputStream.use { it.readBytes().decodeToString() }

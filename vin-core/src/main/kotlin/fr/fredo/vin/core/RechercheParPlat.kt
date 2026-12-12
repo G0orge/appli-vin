@@ -107,6 +107,34 @@ object RechercheParPlat {
     )
 
     /** Suggestions rapides affichées sous le champ de recherche. */
+    data class CategoriePlat(val libelle: String, val terme: String, val emoji: String)
+
+    /** Grille de catégories de plats (écran « Quel vin avec mon plat ? »). */
+    val categories = listOf(
+        CategoriePlat("Bœuf, entrecôte", "boeuf", "🥩"),
+        CategoriePlat("Agneau", "agneau", "🍖"),
+        CategoriePlat("Volaille", "poulet", "🍗"),
+        CategoriePlat("Canard", "canard", "🦆"),
+        CategoriePlat("Gibier", "gibier", "🦌"),
+        CategoriePlat("Porc, charcuterie", "charcuterie", "🥓"),
+        CategoriePlat("Poisson", "poisson", "🐟"),
+        CategoriePlat("Fruits de mer", "fruits de mer", "🦞"),
+        CategoriePlat("Huîtres", "huitres", "🦪"),
+        CategoriePlat("Foie gras", "foie gras", "🥖"),
+        CategoriePlat("Fromage doux, pâte molle", "camembert", "🧀"),
+        CategoriePlat("Fromage bleu", "roquefort", "🧀"),
+        CategoriePlat("Fromage à pâte dure", "comte", "🧀"),
+        CategoriePlat("Raclette, fondue", "raclette", "🫕"),
+        CategoriePlat("Pizza, pâtes", "pizza", "🍕"),
+        CategoriePlat("Barbecue, grillades", "barbecue", "🔥"),
+        CategoriePlat("Mets épicés", "epice", "🌶️"),
+        CategoriePlat("Cuisine asiatique", "asiatique", "🥢"),
+        CategoriePlat("Champignons", "champignons", "🍄"),
+        CategoriePlat("Apéritif", "aperitif", "🥂"),
+        CategoriePlat("Dessert aux fruits", "tarte aux fruits", "🍰"),
+        CategoriePlat("Chocolat", "chocolat", "🍫"),
+    )
+
     val suggestions = listOf(
         "Bœuf", "Agneau", "Volaille", "Canard", "Poisson", "Fruits de mer", "Fromage",
         "Pizza", "Barbecue", "Asiatique", "Dessert", "Chocolat", "Apéritif",
