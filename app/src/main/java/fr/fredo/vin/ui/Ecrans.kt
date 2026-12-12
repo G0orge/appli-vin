@@ -335,10 +335,12 @@ private fun Miniature(chemin: String?, emoji: String = "🍷") {
         value = chemin?.let { withContext(Dispatchers.IO) { Photos.miniature(it) } }
     }
     Box(
-        Modifier.size(56.dp, 72.dp).clip(MaterialTheme.shapes.small).background(Color.White.copy(alpha = 0.7f)),
+        Modifier.size(56.dp, 72.dp).clip(MaterialTheme.shapes.small).background(Color.White),
         contentAlignment = Alignment.Center,
     ) {
-        image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        // Photo entière et centrée (plus de recadrage qui coupait l'étiquette).
+        image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().padding(2.dp), contentScale = ContentScale.Fit,
+            alignment = Alignment.Center) }
             ?: Text(emoji, style = MaterialTheme.typography.headlineSmall)
     }
 }
