@@ -350,34 +350,31 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
             Box(Modifier.width(8.dp).fillMaxHeight().background(couleurForteVin(type)))
             Row(Modifier.padding(12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 // Photo, avec le contenant écrit en petit juste dessous.
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.align(Alignment.Top), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Millésime au-dessus de la vignette, à la hauteur du nom du domaine.
+                    b.millesime?.let {
+                        Surface(color = Encre, shape = MaterialTheme.shapes.small, modifier = Modifier.padding(bottom = 3.dp)) {
+                            Text("$it", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp))
+                        }
+                    }
                     Miniature(b.photo, emojiVin(type))
                     b.contenance.takeIf { it.isNotBlank() }?.let { c ->
                         Text(if (c == "75 cl") c else "${Garde.nomContenance(c)}\n$c",
-                            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                            color = Color(0xFF5A5052), textAlign = TextAlign.Center, lineHeight = 12.sp,
+                            style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold,
+                            color = Encre, textAlign = TextAlign.Center, lineHeight = 13.sp,
                             modifier = Modifier.padding(top = 3.dp))
                     }
                 }
                 Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f).align(Alignment.Top), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     // Domaine en normal, type de vin (appellation) en gras, puis région et millésime.
                     val ap = b.appellation
                     if (b.producteur.isNotBlank()) {
                         Text(b.producteur, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    // Appellation en gras, millésime en pastille juste à côté (passe à la ligne si le nom est long).
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(ap?.let { "${it.nom} ${b.couleur?.libelle?.lowercase().orEmpty()}".trim() } ?: b.titre,
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
-                            modifier = Modifier.align(Alignment.CenterVertically))
-                        b.millesime?.let {
-                            Surface(color = Encre, shape = MaterialTheme.shapes.small, modifier = Modifier.align(Alignment.CenterVertically)) {
-                                Text("$it", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp))
-                            }
-                        }
-                    }
+                    Text(ap?.let { "${it.nom} ${b.couleur?.libelle?.lowercase().orEmpty()}".trim() } ?: b.titre,
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                     Text(
                         listOfNotNull(ap?.let { "${it.region}, ${it.pays}" }, if (b.millesime == null) "sans millésime" else null).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -387,7 +384,9 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
                         val ap = c.apogee
                         val avant = c.boireAvant
                         if (ap != null && avant != null) {
-                            Text("📅 Apogée ${ap.first}–${ap.last} · à boire avant $avant",
+                            // « À boire avant » seulement quand l'apogée est passée.
+                            val passee = c.statut == StatutGarde.DECLIN || c.statut == StatutGarde.PASSE
+                            Text(if (passee) "📅 Apogée ${ap.first}–${ap.last} · à boire avant $avant" else "📅 Apogée ${ap.first}–${ap.last}",
                                 style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Encre)
                         }
                     }
