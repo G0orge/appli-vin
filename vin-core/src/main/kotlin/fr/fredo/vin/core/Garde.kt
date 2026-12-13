@@ -68,6 +68,24 @@ object Garde {
         return ConseilGarde(statut, debut, apogee, fin, maxOf(0, debut - anneeCourante), explication)
     }
 
+    /**
+     * Fenêtre de garde saisie par l'utilisateur pour SA bouteille (guide, caviste, RVF…) :
+     * prête à partir de [debut], à boire avant [fin]. L'apogée est placée au cœur de la fenêtre.
+     */
+    fun conseilFenetre(debut: Int, fin: Int, anneeCourante: Int): ConseilGarde {
+        val f = maxOf(fin, debut)
+        val duree = f - debut
+        val apogee = (debut + duree / 4)..(f - duree / 5).coerceAtLeast(debut + duree / 4)
+        val (statut, explication) = when {
+            anneeCourante < debut -> StatutGarde.TROP_JEUNE to "D'après ta fenêtre de garde, patiente jusqu'en $debut."
+            anneeCourante < apogee.first -> StatutGarde.BUVABLE to "Tu peux l'ouvrir ; il sera au mieux de ${apogee.first} à ${apogee.last}."
+            anneeCourante <= apogee.last -> StatutGarde.APOGEE to "C'est le bon moment, jusqu'en ${apogee.last} environ."
+            anneeCourante <= f -> StatutGarde.DECLIN to "Encore bon, mais à boire avant $f."
+            else -> StatutGarde.PASSE to "Au-delà de ta fenêtre de garde ($f) : ouvre-le sans attendre."
+        }
+        return ConseilGarde(statut, debut, apogee, f, maxOf(0, debut - anneeCourante), "$explication (fenêtre saisie par toi)")
+    }
+
     private fun s(n: Int) = if (n > 1) "s" else ""
     private fun ans(n: Int) = if (n == 0) "l'année même" else "$n an${s(n)}"
 }

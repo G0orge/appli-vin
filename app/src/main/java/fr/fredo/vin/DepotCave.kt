@@ -33,6 +33,8 @@ class DepotCave(context: Context) {
                 notesDomaine = o.optString("notesDomaine"),
                 couleurPerso = o.optString("couleurPerso").ifBlank { null }
                     ?.let { n -> fr.fredo.vin.core.Couleur.entries.firstOrNull { it.name == n } },
+                boireDes = if (o.has("boireDes")) o.getInt("boireDes") else null,
+                boireAvant = if (o.has("boireAvant")) o.getInt("boireAvant") else null,
             )
         }
     }
@@ -57,6 +59,8 @@ class DepotCave(context: Context) {
                 put("contenance", b.contenance)
                 put("notesDomaine", b.notesDomaine)
                 b.couleurPerso?.let { put("couleurPerso", it.name) }
+                b.boireDes?.let { put("boireDes", it) }
+                b.boireAvant?.let { put("boireAvant", it) }
             })
         }
         val temp = File(fichier.parentFile, "cave.json.tmp")

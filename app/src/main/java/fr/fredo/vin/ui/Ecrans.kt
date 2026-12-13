@@ -53,6 +53,7 @@ import fr.fredo.vin.core.Appellation
 import fr.fredo.vin.core.BaseAppellations
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
+import fr.fredo.vin.core.ConseilGarde
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.RechercheParPlat
@@ -160,7 +161,7 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
     val pretes = remember(cave) {
         cave.sumOf { b ->
             when (b.conseil(vm.anneeCourante)?.statut) {
-                StatutGarde.BUVABLE, StatutGarde.APOGEE, StatutGarde.DECLIN -> b.quantite
+                StatutGarde.BUVABLE, StatutGarde.APOGEE, StatutGarde.DECLIN, StatutGarde.PASSE -> b.quantite
                 else -> 0
             }
         }
@@ -398,12 +399,12 @@ private fun Miniature(chemin: String?, emoji: String = "🍷") {
 @Composable
 private fun Pastille(statut: StatutGarde, attendre: Int) {
     val (texte, couleur) = when (statut) {
-        StatutGarde.TROP_JEUNE -> "Attendre ${attendre} an${if (attendre > 1) "s" else ""}" to Color(0xFF5B7DB1)
-        StatutGarde.BUVABLE -> "Prêt à boire" to Color(0xFF4E8B4E)
-        StatutGarde.APOGEE -> "À son apogée" to Color(0xFF2E7D32)
-        StatutGarde.DECLIN -> "À boire vite" to Color(0xFFD08A1E)
-        StatutGarde.PASSE -> "Garde dépassée" to Color(0xFFB3261E)
-        StatutGarde.INCONNU -> "Millésime ?" to Color.Gray
+        StatutGarde.TROP_JEUNE -> "${statut.libelle} ${attendre} an${if (attendre > 1) "s" else ""}" to Color(0xFF5B7DB1)
+        StatutGarde.BUVABLE -> statut.libelle to Color(0xFF4E8B4E)
+        StatutGarde.APOGEE -> statut.libelle to Color(0xFF2E7D32)
+        StatutGarde.DECLIN -> statut.libelle to Color(0xFFD08A1E)
+        StatutGarde.PASSE -> statut.libelle to Color(0xFFB3261E)
+        StatutGarde.INCONNU -> statut.libelle to Color.Gray
     }
     Surface(color = couleur, shape = CircleShape) {
         Text(texte, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
@@ -658,6 +659,8 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     var recompenses by remember(fiche) { mutableStateOf(fiche.bouteille.recompenses) }
     var degre by remember(fiche) { mutableStateOf(fiche.bouteille.degre) }
     var contenance by remember(fiche) { mutableStateOf(fiche.bouteille.contenance) }
+    var boireDes by remember(fiche) { mutableStateOf(fiche.bouteille.boireDes?.toString().orEmpty()) }
+    var boireAvant by remember(fiche) { mutableStateOf(fiche.bouteille.boireAvant?.toString().orEmpty()) }
     var notesDomaine by remember(fiche) { mutableStateOf(fiche.bouteille.notesDomaine) }
     var couleurPerso by remember(fiche) { mutableStateOf(fiche.bouteille.couleurPerso) }
     var texteLu by remember(fiche) { mutableStateOf(fiche.bouteille.texteLu) }
@@ -869,14 +872,17 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         }
 
         val facteur = Garde.facteurContenance(contenance)
-        appellation?.let { ap -> ResumeGarde(ap, annee, vm.anneeCourante, facteur) }
-        appellation?.let { ap ->
-            if (annee != null) CourbeApogee(Garde.conseil(ap, annee, vm.anneeCourante, facteur), annee, vm.anneeCourante)
-        }
+        val des = boireDes.toIntOrNull()?.takeIf { it in 1900..2200 }
+        val avant = boireAvant.toIntOrNull()?.takeIf { it in 1900..2200 }
+        // Même calcul que dans la cave : fenêtre perso si elle est remplie, sinon garde type de l'appellation.
+        val conseilBouteille = if (des != null && avant != null) Garde.conseilFenetre(des, avant, vm.anneeCourante)
+            else appellation?.let { Garde.conseil(it, annee, vm.anneeCourante, facteur) }
+        conseilBouteille?.let { ResumeGarde(it) }
+        conseilBouteille?.let { c -> CourbeApogee(c, annee ?: des ?: vm.anneeCourante, vm.anneeCourante) }
 
         // ---- Rubriques repliables, sur le modèle des fiches de vin des guides.
         val ap = appellation
-        val conseil = ap?.let { Garde.conseil(it, annee, vm.anneeCourante, facteur) }
+        val conseil = conseilBouteille
         val evolue = conseil?.statut in setOf(StatutGarde.APOGEE, StatutGarde.DECLIN, StatutGarde.PASSE)
 
         Carte("📋  Les détails", fond = fondAlterne(0), ouverteAuDepart = false) {
@@ -916,6 +922,14 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 Text("À compléter :", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(degre, { degre = it }, Modifier.weight(1f), singleLine = true, label = { Text("Degré (ex. 13,5 %)") })
+                }
+                Text("Ta fenêtre de garde (guide, caviste, RVF…) : remplace la garde type de l'appellation.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(boireDes, { boireDes = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), singleLine = true,
+                        label = { Text("Prêt dès (année)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(boireAvant, { boireAvant = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), singleLine = true,
+                        label = { Text("À boire avant") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 }
                 OutlinedTextField(cepagesPerso, { cepagesPerso = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Cépages exacts de ma bouteille (facultatif)") })
@@ -995,6 +1009,8 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                         cepagesPerso = cepagesPerso.trim(), vinification = vinification.trim(),
                         recompenses = recompenses.trim(), degre = degre.trim(), contenance = contenance.trim(),
                         notesDomaine = notesDomaine.trim(), couleurPerso = couleurPerso, texteLu = texteLu,
+                        boireDes = boireDes.toIntOrNull()?.takeIf { it in 1900..2200 },
+                        boireAvant = boireAvant.toIntOrNull()?.takeIf { it in 1900..2200 },
 )
         }
         doublon?.let { d ->
@@ -1092,15 +1108,11 @@ private fun ChoixAppellation(actuelle: Appellation?, onChoix: (Appellation) -> U
 
 /** Réponse à la question principale, toujours visible : faut-il l'ouvrir ou attendre ? */
 @Composable
-private fun ResumeGarde(ap: Appellation, millesime: Int?, anneeCourante: Int, facteur: Double) {
-    val conseil = Garde.conseil(ap, millesime, anneeCourante, facteur)
+private fun ResumeGarde(conseil: ConseilGarde) {
     val titre = when (conseil.statut) {
-        StatutGarde.TROP_JEUNE -> "À garder encore ${conseil.anneesAAttendre} an${if (conseil.anneesAAttendre > 1) "s" else ""}"
-        StatutGarde.BUVABLE -> "Prêt à boire"
-        StatutGarde.APOGEE -> "À son apogée : c'est le moment"
-        StatutGarde.DECLIN -> "À boire sans tarder"
-        StatutGarde.PASSE -> "Garde habituelle dépassée"
+        StatutGarde.TROP_JEUNE -> "${conseil.statut.libelle} encore ${conseil.anneesAAttendre} an${if (conseil.anneesAAttendre > 1) "s" else ""}"
         StatutGarde.INCONNU -> "Ajoute le millésime pour savoir quand l'ouvrir"
+        else -> conseil.statut.libelle
     }
     val emoji = when (conseil.statut) {
         StatutGarde.TROP_JEUNE -> "⏳"

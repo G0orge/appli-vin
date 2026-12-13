@@ -43,11 +43,12 @@ data class Appellation(
 }
 
 enum class StatutGarde(val libelle: String) {
-    TROP_JEUNE("Trop jeune"),
+    // Mêmes mots partout dans l'appli : cave, fiche, statistiques, courbe.
+    TROP_JEUNE("À garder"),
     BUVABLE("Prêt à boire"),
     APOGEE("À son apogée"),
-    DECLIN("À boire sans tarder"),
-    PASSE("Probablement passé"),
+    DECLIN("À boire vite"),
+    PASSE("Garde dépassée"),
     INCONNU("Millésime inconnu"),
 }
 

@@ -71,4 +71,25 @@ class GardeEtCaveTest {
         kotlin.test.assertEquals(null, Cave.doublon(cave, nouvelle("Château Pichon Baron")))
         kotlin.test.assertEquals(null, Cave.doublon(cave, nouvelle("Château Lynch-Bages", ap = margaux.id)))
     }
+
+    @Test
+    fun `les durees de garde sont coherentes`() {
+        val incoherentes = BaseAppellations.toutes.filterNot { a ->
+            a.debut >= 0 && a.debut <= a.apogeeDebut && a.apogeeDebut <= a.apogeeFin && a.apogeeFin <= a.fin && a.fin <= 80
+        }
+        kotlin.test.assertTrue(incoherentes.isEmpty(), incoherentes.joinToString { "${a(it)}" })
+    }
+    private fun a(x: Appellation) = "${x.nom} ${x.couleur} ${x.debut}/${x.apogeeDebut}/${x.apogeeFin}/${x.fin}"
+
+    @Test
+    fun `fenetre de garde perso prioritaire`() {
+        val oc = BaseAppellations.toutes.first { it.nom == "Pays d'Oc" && it.couleur == Couleur.ROUGE }
+        val b = BouteilleCave("g", 0, null, "Domaine Gayda", oc.id, 2022, 1)
+        // Chemin de Moscou 2022 : à boire maintenant, jusqu'en 2027-2028
+        kotlin.test.assertTrue(b.conseil(2026)!!.statut in setOf(StatutGarde.APOGEE, StatutGarde.BUVABLE))
+        val perso = b.copy(boireDes = 2024, boireAvant = 2031)
+        kotlin.test.assertEquals(2031, perso.conseil(2026)!!.boireAvant)
+        kotlin.test.assertEquals(StatutGarde.APOGEE, perso.conseil(2026)!!.statut)
+        kotlin.test.assertEquals(StatutGarde.TROP_JEUNE, perso.conseil(2023)!!.statut)
+    }
 }

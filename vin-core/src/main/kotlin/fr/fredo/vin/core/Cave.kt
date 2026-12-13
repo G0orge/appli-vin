@@ -21,6 +21,9 @@ data class BouteilleCave(
     val notesDomaine: String = "",
     /** Couleur corrigée à la main quand l'appellation n'existe pas dans la bonne couleur. */
     val couleurPerso: Couleur? = null,
+    /** Fenêtre de garde perso (années) : remplace la garde type de l'appellation si elle est remplie. */
+    val boireDes: Int? = null,
+    val boireAvant: Int? = null,
 ) {
     val appellation: Appellation? get() = appellationId?.let(BaseAppellations::parId)
 
@@ -28,7 +31,8 @@ data class BouteilleCave(
     val couleur: Couleur? get() = couleurPerso ?: appellation?.couleur
 
     fun conseil(anneeCourante: Int): ConseilGarde? =
-        appellation?.let { Garde.conseil(it, millesime, anneeCourante, Garde.facteurContenance(contenance)) }
+        if (boireDes != null && boireAvant != null) Garde.conseilFenetre(boireDes, boireAvant, anneeCourante)
+        else appellation?.let { Garde.conseil(it, millesime, anneeCourante, Garde.facteurContenance(contenance)) }
 
     val titre: String
         get() = producteur.ifBlank { appellation?.nom ?: "Vin sans nom" }

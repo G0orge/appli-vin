@@ -173,7 +173,7 @@ object BaseAppellations {
         ap("Tavel", "Vallée du Rhône", ROSE, "Grenache 40-60 %, Cinsault 15-30 %, Syrah, Mourvèdre", 0, 1, 3, 5, ROSE_GASTRO),
         ap("Vinsobres", "Vallée du Rhône", ROUGE, GSM, 2, 4, 8, 12, ROUGE_RHONE_SUD),
         ap("Côtes du Rhône Villages", "Vallée du Rhône", ROUGE, GSM, 1, 3, 6, 10, ROUGE_RHONE_SUD, "Côtes-du-Rhône-Villages"),
-        ap("Côtes du Rhône", "Vallée du Rhône", ROUGE, GSM, 0, 1, 4, 6, ROUGE_RHONE_SUD, "Côtes-du-Rhône"),
+        ap("Côtes du Rhône", "Vallée du Rhône", ROUGE, GSM, 1, 2, 5, 8, ROUGE_RHONE_SUD, "Côtes-du-Rhône"),
         ap("Côtes du Rhône", "Vallée du Rhône", BLANC, "Grenache blanc, Viognier", 0, 0, 2, 3, BLANC_SUD, "Côtes-du-Rhône"),
         ap("Côtes du Rhône", "Vallée du Rhône", ROSE, "Grenache, Cinsault", 0, 0, 1, 2, ROSE_SEC, "Côtes-du-Rhône"),
         ap("Ventoux", "Vallée du Rhône", ROUGE, GSM, 0, 1, 3, 5, ROUGE_RHONE_SUD, "Côtes du Ventoux"),
@@ -256,7 +256,7 @@ object BaseAppellations {
         ap("Minervois", "Languedoc", ROUGE, "Syrah, Grenache, Carignan", 1, 3, 7, 10, ROUGE_LANGUEDOC),
         ap("Corbières", "Languedoc", ROUGE, "Carignan, Grenache, Syrah", 1, 3, 7, 10, ROUGE_LANGUEDOC),
         ap("Fitou", "Languedoc", ROUGE, "Carignan, Grenache", 2, 3, 8, 12, ROUGE_LANGUEDOC),
-        ap("Languedoc", "Languedoc", ROUGE, GSM, 0, 1, 4, 6, ROUGE_LANGUEDOC, "Coteaux du Languedoc"),
+        ap("Languedoc", "Languedoc", ROUGE, GSM, 1, 2, 6, 8, ROUGE_LANGUEDOC, "Coteaux du Languedoc"),
         ap("Languedoc", "Languedoc", BLANC, "Grenache blanc, Roussanne, Vermentino", 0, 0, 2, 3, BLANC_SUD),
         ap("Picpoul de Pinet", "Languedoc", BLANC, "Picpoul", 0, 0, 2, 3, BLANC_MINERAL),
         ap("Collioure", "Roussillon", ROUGE, "Grenache, Syrah, Mourvèdre", 2, 3, 8, 12, ROUGE_LANGUEDOC),
@@ -264,7 +264,7 @@ object BaseAppellations {
         ap("Banyuls", "Roussillon", LIQUOREUX, "Grenache", 2, 5, 20, 40, MUTE),
         ap("Maury", "Roussillon", LIQUOREUX, "Grenache", 2, 5, 20, 40, MUTE),
         ap("Rivesaltes", "Roussillon", LIQUOREUX, "Grenache, Muscat", 2, 5, 20, 40, MUTE, "Muscat de Rivesaltes"),
-        ap("Pays d'Oc", "Languedoc", ROUGE, "Cépages variés", 0, 0, 2, 4, ROUGE_NOUVEAU_MONDE, "IGP Pays d'Oc", "Vin de Pays d'Oc"),
+        ap("Pays d'Oc", "Languedoc", ROUGE, "Cépages variés", 1, 2, 5, 7, ROUGE_NOUVEAU_MONDE, "IGP Pays d'Oc", "Vin de Pays d'Oc"),
 
         // ---------------- Provence & Corse ----------------
         ap("Bandol", "Provence", ROUGE, "Mourvèdre 50-95 %, Grenache 0-30 %, Cinsault 0-20 %", 5, 8, 18, 25, ROUGE_RHONE_SUD),

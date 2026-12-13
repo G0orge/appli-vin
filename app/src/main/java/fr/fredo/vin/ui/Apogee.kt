@@ -30,10 +30,11 @@ import fr.fredo.vin.core.StatutGarde
 
 /** Les 4 grandes étapes de la vie d'un vin. */
 enum class Phase(val libelle: String, val emoji: String, val couleur: Color) {
-    JEUNESSE("Jeunesse", "🌱", Color(0xFF5B7DB1)),
-    MATURITE("Maturité", "🍇", Color(0xFF4E8B4E)),
-    APOGEE("Apogée", "⭐", Color(0xFFC9A44C)),
-    DECLIN("Déclin", "🍂", Color(0xFFD0731E)),
+    // Mêmes mots que les pastilles de la cave et de la fiche.
+    JEUNESSE("À garder", "🌱", Color(0xFF5B7DB1)),
+    MATURITE("Prêt à boire", "🍇", Color(0xFF4E8B4E)),
+    APOGEE("À son apogée", "⭐", Color(0xFFC9A44C)),
+    DECLIN("À boire vite", "🍂", Color(0xFFD0731E)),
 }
 
 fun phaseDe(statut: StatutGarde?): Phase? = when (statut) {
@@ -95,7 +96,7 @@ private fun LegendePhases(active: Phase?) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Phase.entries.forEach { p ->
             Text(
-                p.libelle, style = MaterialTheme.typography.labelMedium,
+                p.libelle, style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (p == active) FontWeight.ExtraBold else FontWeight.Normal,
                 color = if (p == active) Encre else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -121,13 +122,7 @@ fun CourbeApogee(conseil: ConseilGarde, millesime: Int, anneeCourante: Int) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("La vie de ce vin", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                when (phase) {
-                    Phase.JEUNESSE -> "Trop jeune : patience"
-                    Phase.MATURITE -> "Bon à boire, encore mieux plus tard"
-                    Phase.APOGEE -> "À boire maintenant"
-                    Phase.DECLIN -> "À boire sans attendre"
-                    null -> ""
-                },
+                conseil.statut.libelle,
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
             )
             DessinCourbe(pos(apogee.first), pos(apogee.last), pos(anneeCourante), phase?.couleur ?: Encre,
