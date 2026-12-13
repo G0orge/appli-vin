@@ -347,6 +347,15 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
                     (b.cepagesPerso.ifBlank { b.appellation?.composition })?.let {
                         Text("🍇 $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    // Années clés visibles directement dans la liste.
+                    conseil?.let { c ->
+                        val ap = c.apogee
+                        val avant = c.boireAvant
+                        if (ap != null && avant != null) {
+                            Text("📅 Apogée ${ap.first}–${ap.last} · à boire avant $avant",
+                                style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Encre)
+                        }
+                    }
                     // Garde à gauche, contenant bien visible en bas à droite.
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         conseil?.let { Pastille(it.statut, it.anneesAAttendre) }

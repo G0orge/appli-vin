@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -104,37 +106,109 @@ private fun LegendePhases(active: Phase?) {
     }
 }
 
-/** Courbe de vie d'une bouteille : où en est-elle aujourd'hui ? */
+/** Courbe de vie d'une bouteille, avec les années clés écrites sur le graphique. */
 @Composable
 fun CourbeApogee(conseil: ConseilGarde, millesime: Int, anneeCourante: Int) {
     val apogee = conseil.apogee ?: return
     val fin = conseil.boireAvant ?: return
-    // L'axe va du millésime à un peu après la fin de garde.
-    val finAxe = fin + maxOf(2, (fin - apogee.last) / 2)
-    val duree = (finAxe - millesime).coerceAtLeast(1).toFloat()
-    fun pos(annee: Int) = (annee - millesime) / duree
+    val pret = conseil.boireAPartirDe ?: millesime
+    val origine = minOf(millesime, pret, anneeCourante)
+    // L'axe va du millésime à un peu après la fin de garde (et inclut toujours l'année en cours).
+    val finAxe = maxOf(fin + maxOf(2, (fin - apogee.last) / 2), anneeCourante + 1)
+    val duree = (finAxe - origine).coerceAtLeast(1).toFloat()
+    fun pos(annee: Int) = ((annee - origine) / duree).coerceIn(0f, 1f)
     val phase = phaseDe(conseil.statut)
+    val mesureur = rememberTextMeasurer()
+    val styleAnnee = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val styleAujourdhui = MaterialTheme.typography.labelMedium.copy(color = Color.White, fontWeight = FontWeight.Bold)
+    val couleurPoint = phase?.couleur ?: Encre
     Card(
         Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("La vie de ce vin", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                conseil.statut.libelle,
-                style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
-            )
-            DessinCourbe(pos(apogee.first), pos(apogee.last), pos(anneeCourante), phase?.couleur ?: Encre,
-                Modifier.fillMaxWidth().height(110.dp))
-            LegendePhases(phase)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("$millesime", style = MaterialTheme.typography.labelSmall)
-                Text("Apogée ${apogee.first}–${apogee.last}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                    color = Color(0xFF8A6A1E))
-                Text("avant $fin", style = MaterialTheme.typography.labelSmall)
+            Text(conseil.statut.libelle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+            Canvas(Modifier.fillMaxWidth().height(190.dp)) {
+                val l = size.width
+                val hautCourbe = 34.dp.toPx()          // place pour l'étiquette « 2026 »
+                val basCourbe = size.height - 40.dp.toPx() // place pour les années sous l'axe
+                val hCourbe = basCourbe - hautCourbe
+                fun x(annee: Int) = pos(annee) * l
+                fun y(p: Float) = basCourbe - hauteur(p, pos(apogee.first), pos(apogee.last).coerceAtLeast(pos(apogee.first) + 0.01f)) * hCourbe
+                // Bandes de couleur des 4 étapes
+                val bandes = listOf(
+                    origine to pret to Phase.JEUNESSE.couleur,
+                    pret to apogee.first to Phase.MATURITE.couleur,
+                    apogee.first to apogee.last to Phase.APOGEE.couleur,
+                    apogee.last to fin to Phase.DECLIN.couleur,
+                    fin to finAxe to Color(0xFFB3261E),
+                )
+                bandes.forEach { (de, coul) ->
+                    val (d, f) = de
+                    if (f > d) drawRect(coul.copy(alpha = 0.13f), Offset(x(d), hautCourbe), androidx.compose.ui.geometry.Size(x(f) - x(d), hCourbe))
+                }
+                // Courbe
+                val chemin = Path()
+                for (i in 0..120) {
+                    val p = i / 120f
+                    if (i == 0) chemin.moveTo(0f, y(p)) else chemin.lineTo(p * l, y(p))
+                }
+                drawPath(chemin, Courbe, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
+                // Axe
+                drawLine(Color(0xFFD9CFCB), Offset(0f, basCourbe), Offset(l, basCourbe), strokeWidth = 1.dp.toPx())
+                // Années clés : trait pointillé + année sous l'axe (sur 2 rangs si elles sont proches)
+                val cles = listOf(millesime, pret, apogee.first, apogee.last, fin).distinct().sorted()
+                var dernierX = -1000f
+                var rang = 0
+                cles.forEach { a ->
+                    val px = x(a)
+                    drawLine(Color(0xFFBBAEB0), Offset(px, hautCourbe), Offset(px, basCourbe), strokeWidth = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)))
+                    val texte = mesureur.measure(a.toString(), styleAnnee)
+                    rang = if (px - dernierX < texte.size.width + 4.dp.toPx()) 1 - rang else 0
+                    dernierX = px
+                    val tx = (px - texte.size.width / 2).coerceIn(0f, l - texte.size.width)
+                    drawText(texte, topLeft = Offset(tx, basCourbe + 4.dp.toPx() + rang * (texte.size.height + 2.dp.toPx())))
+                }
+                // Aujourd'hui : point sur la courbe + bulle avec l'année
+                val pa = pos(anneeCourante)
+                val px = pa * l
+                val py = y(pa)
+                drawLine(couleurPoint.copy(alpha = 0.7f), Offset(px, py), Offset(px, basCourbe), strokeWidth = 2.dp.toPx())
+                drawCircle(Color.White, 9.dp.toPx(), Offset(px, py))
+                drawCircle(couleurPoint, 6.dp.toPx(), Offset(px, py))
+                val bulle = mesureur.measure("Aujourd'hui $anneeCourante", styleAujourdhui)
+                val bx = (px - bulle.size.width / 2 - 6.dp.toPx()).coerceIn(0f, l - bulle.size.width - 12.dp.toPx())
+                val by = (py - bulle.size.height - 16.dp.toPx()).coerceAtLeast(0f)
+                drawRoundRect(couleurPoint, Offset(bx, by),
+                    androidx.compose.ui.geometry.Size(bulle.size.width + 12.dp.toPx(), bulle.size.height + 4.dp.toPx()),
+                    androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
+                drawText(bulle, topLeft = Offset(bx + 6.dp.toPx(), by + 2.dp.toPx()))
+            }
+            // Légende : chaque étape avec ses années
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LigneEtape(Phase.JEUNESSE, if (pret > millesime) "jusqu'en $pret" else "—", phase)
+                LigneEtape(Phase.MATURITE, "de $pret à ${apogee.first}", phase)
+                LigneEtape(Phase.APOGEE, "de ${apogee.first} à ${apogee.last}", phase)
+                LigneEtape(Phase.DECLIN, "de ${apogee.last} à $fin, à boire avant $fin", phase)
             }
         }
+    }
+}
+
+@Composable
+private fun LigneEtape(p: Phase, annees: String, active: Phase?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).background(p.couleur, CircleShape))
+        Spacer(Modifier.width(8.dp))
+        Text(p.libelle, Modifier.width(110.dp), style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (p == active) FontWeight.ExtraBold else FontWeight.Normal)
+        Text(annees, style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (p == active) FontWeight.ExtraBold else FontWeight.Normal,
+            color = if (p == active) Encre else MaterialTheme.colorScheme.onSurfaceVariant)
+        if (p == active) Text("  ← maintenant", style = MaterialTheme.typography.labelSmall, color = p.couleur, fontWeight = FontWeight.Bold)
     }
 }
 
