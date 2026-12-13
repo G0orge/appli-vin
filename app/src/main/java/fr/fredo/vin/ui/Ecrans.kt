@@ -349,7 +349,16 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
             // Bandeau vertical à la couleur du type de vin.
             Box(Modifier.width(8.dp).fillMaxHeight().background(couleurForteVin(type)))
             Row(Modifier.padding(12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Miniature(b.photo, emojiVin(type))
+                // Photo, avec le contenant écrit en petit juste dessous.
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Miniature(b.photo, emojiVin(type))
+                    b.contenance.takeIf { it.isNotBlank() }?.let { c ->
+                        Text(if (c == "75 cl") c else "${Garde.nomContenance(c)}\n$c",
+                            style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                            color = Color(0xFF5A5052), textAlign = TextAlign.Center, lineHeight = 12.sp,
+                            modifier = Modifier.padding(top = 3.dp))
+                    }
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     // Domaine en normal, type de vin (appellation) en gras, puis région et millésime.
@@ -382,19 +391,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
                                 style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Encre)
                         }
                     }
-                    // Garde à gauche, contenant bien visible en bas à droite.
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        conseil?.let { Pastille(it.statut, it.anneesAAttendre) }
-                        Spacer(Modifier.weight(1f))
-                        b.contenance.takeIf { it.isNotBlank() }?.let { c ->
-                            Surface(color = Color.White, shape = CircleShape,
-                                border = androidx.compose.foundation.BorderStroke(1.5.dp, Encre)) {
-                                Text(if (c == "75 cl") c else "${Garde.nomContenance(c)} · $c", color = Encre,
-                                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp))
-                            }
-                        }
-                    }
+                    conseil?.let { Box(Modifier.padding(top = 4.dp)) { Pastille(it.statut, it.anneesAAttendre) } }
                 }
                 // Compteur en colonne étroite (+ / nombre / −) pour laisser la place au nom du vin.
                 Column(
