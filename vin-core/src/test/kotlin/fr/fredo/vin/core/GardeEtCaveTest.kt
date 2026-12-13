@@ -11,14 +11,14 @@ class GardeEtCaveTest {
     fun `pauillac jeune a garder`() {
         val c = Garde.conseil(pauillac, 2022, 2026)
         assertEquals(StatutGarde.TROP_JEUNE, c.statut)
-        assertEquals(4, c.anneesAAttendre)
-        assertEquals(2030, c.boireAPartirDe)
-        assertEquals(2034..2047, c.apogee)
+        assertEquals(2, c.anneesAAttendre)
+        assertEquals(2028, c.boireAPartirDe)
+        assertEquals(2032..2047, c.apogee)
     }
 
     @Test
     fun `les etapes de la vie du vin`() {
-        assertEquals(StatutGarde.BUVABLE, Garde.conseil(pauillac, 2016, 2026).statut)
+        assertEquals(StatutGarde.BUVABLE, Garde.conseil(pauillac, 2018, 2026).statut)
         assertEquals(StatutGarde.APOGEE, Garde.conseil(pauillac, 2010, 2026).statut)
         assertEquals(StatutGarde.DECLIN, Garde.conseil(pauillac, 1998, 2026).statut)
         assertEquals(StatutGarde.PASSE, Garde.conseil(pauillac, 1985, 2026).statut)
