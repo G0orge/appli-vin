@@ -11,14 +11,14 @@ class GardeEtCaveTest {
     fun `pauillac jeune a garder`() {
         val c = Garde.conseil(pauillac, 2022, 2026)
         assertEquals(StatutGarde.TROP_JEUNE, c.statut)
-        assertEquals(2, c.anneesAAttendre)
+        assertEquals(6, c.anneesAAttendre) // jusqu'à l'apogée (2032)
         assertEquals(2028, c.boireAPartirDe)
         assertEquals(2032..2047, c.apogee)
     }
 
     @Test
     fun `les etapes de la vie du vin`() {
-        assertEquals(StatutGarde.BUVABLE, Garde.conseil(pauillac, 2018, 2026).statut)
+        assertEquals(StatutGarde.TROP_JEUNE, Garde.conseil(pauillac, 2018, 2026).statut) // buvable mais avant l'apogée : à garder
         assertEquals(StatutGarde.APOGEE, Garde.conseil(pauillac, 2010, 2026).statut)
         assertEquals(StatutGarde.DECLIN, Garde.conseil(pauillac, 1998, 2026).statut)
         assertEquals(StatutGarde.PASSE, Garde.conseil(pauillac, 1985, 2026).statut)
@@ -86,7 +86,7 @@ class GardeEtCaveTest {
         val oc = BaseAppellations.toutes.first { it.nom == "Pays d'Oc" && it.couleur == Couleur.ROUGE }
         val b = BouteilleCave("g", 0, null, "Domaine Gayda", oc.id, 2022, 1)
         // Chemin de Moscou 2022 : à boire maintenant, jusqu'en 2027-2028
-        kotlin.test.assertTrue(b.conseil(2026)!!.statut in setOf(StatutGarde.APOGEE, StatutGarde.BUVABLE))
+        kotlin.test.assertEquals(StatutGarde.APOGEE, b.conseil(2026)!!.statut)
         val perso = b.copy(boireDes = 2024, boireAvant = 2031)
         kotlin.test.assertEquals(2031, perso.conseil(2026)!!.boireAvant)
         kotlin.test.assertEquals(StatutGarde.APOGEE, perso.conseil(2026)!!.statut)

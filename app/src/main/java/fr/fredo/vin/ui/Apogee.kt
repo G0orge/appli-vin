@@ -34,7 +34,7 @@ import fr.fredo.vin.core.StatutGarde
 enum class Phase(val libelle: String, val emoji: String, val couleur: Color) {
     // Mêmes mots que les pastilles de la cave et de la fiche.
     JEUNESSE("À garder", "🌱", Color(0xFF5B7DB1)),
-    MATURITE("Prêt à boire", "🍇", Color(0xFF4E8B4E)),
+    MATURITE("Buvable, à garder", "🍇", Color(0xFF4E8B4E)),
     APOGEE("À son apogée", "⭐", Color(0xFFC9A44C)),
     DECLIN("À boire vite", "🍂", Color(0xFFD0731E)),
 }
@@ -283,7 +283,8 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
             Text("Composition", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Phase.entries.chunked(2).forEach { ligne ->
+                // « À garder » regroupe tout ce qui n'a pas encore atteint son apogée.
+                Phase.entries.filter { it != Phase.MATURITE }.chunked(2).forEach { ligne ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         ligne.forEach { p -> TuilePhase(p, parPhase[p] ?: 0, Modifier.weight(1f)) }
                     }

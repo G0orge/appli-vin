@@ -80,10 +80,11 @@ object Garde {
         val age = anneeCourante - millesime
 
         val (statut, explication) = when {
+            // Règle de la cave : tant qu'un vin n'est pas à son apogée, on le garde.
             anneeCourante < debut -> StatutGarde.TROP_JEUNE to
-                "À $age an${s(age)}, ce vin est encore fermé. Patiente jusqu'en $debut ; il sera au mieux de ${apogee.first} à ${apogee.last}."
-            anneeCourante < apogee.first -> StatutGarde.BUVABLE to
-                "Tu peux l'ouvrir dès maintenant (carafe-le pour l'aérer), mais il gagnera encore en complexité jusqu'en ${apogee.first}."
+                "À $age an${s(age)}, ce vin est encore fermé. Garde-le : il sera au mieux de ${apogee.first} à ${apogee.last}."
+            anneeCourante < apogee.first -> StatutGarde.TROP_JEUNE to
+                "Il est déjà buvable (en le carafant), mais il n'atteindra son apogée qu'en ${apogee.first} : garde-le encore."
             anneeCourante <= apogee.last -> StatutGarde.APOGEE to
                 "C'est le bon moment : il est dans sa meilleure période, jusqu'en ${apogee.last} environ."
             anneeCourante <= fin -> StatutGarde.DECLIN to
@@ -91,7 +92,7 @@ object Garde {
             else -> StatutGarde.PASSE to
                 "Au-delà de la garde habituelle ($fin). Il peut encore surprendre s'il a été bien conservé, mais ouvre-le sans attendre."
         }
-        return ConseilGarde(statut, debut, apogee, fin, maxOf(0, debut - anneeCourante), explication)
+        return ConseilGarde(statut, debut, apogee, fin, maxOf(0, apogee.first - anneeCourante), explication)
     }
 
     /**
@@ -103,13 +104,13 @@ object Garde {
         val duree = f - debut
         val apogee = (debut + duree / 4)..(f - duree / 5).coerceAtLeast(debut + duree / 4)
         val (statut, explication) = when {
-            anneeCourante < debut -> StatutGarde.TROP_JEUNE to "D'après ta fenêtre de garde, patiente jusqu'en $debut."
-            anneeCourante < apogee.first -> StatutGarde.BUVABLE to "Tu peux l'ouvrir ; il sera au mieux de ${apogee.first} à ${apogee.last}."
+            anneeCourante < debut -> StatutGarde.TROP_JEUNE to "D'après ta fenêtre de garde, garde-le : apogée de ${apogee.first} à ${apogee.last}."
+            anneeCourante < apogee.first -> StatutGarde.TROP_JEUNE to "Déjà buvable, mais garde-le jusqu'à son apogée en ${apogee.first}."
             anneeCourante <= apogee.last -> StatutGarde.APOGEE to "C'est le bon moment, jusqu'en ${apogee.last} environ."
             anneeCourante <= f -> StatutGarde.DECLIN to "Encore bon, mais à boire avant $f."
             else -> StatutGarde.PASSE to "Au-delà de ta fenêtre de garde ($f) : ouvre-le sans attendre."
         }
-        return ConseilGarde(statut, debut, apogee, f, maxOf(0, debut - anneeCourante), "$explication (fenêtre saisie par toi)")
+        return ConseilGarde(statut, debut, apogee, f, maxOf(0, apogee.first - anneeCourante), "$explication (fenêtre saisie par toi)")
     }
 
     private fun s(n: Int) = if (n > 1) "s" else ""
