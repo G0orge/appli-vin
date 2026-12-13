@@ -334,7 +334,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
             // Bandeau vertical à la couleur du type de vin.
             Box(Modifier.width(8.dp).fillMaxHeight().background(couleurForteVin(type)))
             Row(Modifier.padding(12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Miniature(b.photo, emojiVin(type))
+                Miniature(b.photo, emojiVin(type), b.millesime)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     // Domaine en normal, type de vin (appellation) en gras, puis région et millésime.
@@ -345,7 +345,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
                     Text(ap?.let { "${it.nom} ${b.couleur?.libelle?.lowercase().orEmpty()}".trim() } ?: b.titre,
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                     Text(
-                        listOfNotNull(ap?.let { "${it.region}, ${it.pays}" }, b.millesime?.toString() ?: "sans millésime").joinToString(" · "),
+                        listOfNotNull(ap?.let { "${it.region}, ${it.pays}" }, if (b.millesime == null) "sans millésime" else null).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     // Années clés visibles directement dans la liste.
@@ -391,7 +391,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
 }
 
 @Composable
-private fun Miniature(chemin: String?, emoji: String = "🍷") {
+private fun Miniature(chemin: String?, emoji: String = "🍷", millesime: Int? = null) {
     val image by produceState<Bitmap?>(null, chemin) {
         value = chemin?.let { withContext(Dispatchers.IO) { Photos.miniature(it) } }
     }
@@ -403,6 +403,12 @@ private fun Miniature(chemin: String?, emoji: String = "🍷") {
         image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().padding(2.dp), contentScale = ContentScale.Fit,
             alignment = Alignment.Center) }
             ?: Text(emoji, style = MaterialTheme.typography.headlineSmall)
+        // Millésime en pastille au-dessus de la photo.
+        millesime?.let {
+            Text("$it", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Encre.copy(alpha = 0.85f))
+                    .padding(vertical = 2.dp), textAlign = TextAlign.Center)
+        }
     }
 }
 
