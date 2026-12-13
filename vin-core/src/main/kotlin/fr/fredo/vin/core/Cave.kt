@@ -89,6 +89,20 @@ object Cave {
 
     fun totalBouteilles(cave: List<BouteilleCave>): Int = cave.sumOf { it.quantite }
 
+    /** Liste texte de la cave (à partager par message ou mail), avec la garde calculée pour chaque vin. */
+    fun exporter(cave: List<BouteilleCave>, anneeCourante: Int): String =
+        trier(cave.filter { it.quantite > 0 }, anneeCourante).joinToString("\n", prefix = "Ma cave ($anneeCourante)\n") { b ->
+            val c = b.conseil(anneeCourante)
+            val garde = c?.let { k ->
+                if (k.boireAPartirDe != null && k.boireAvant != null)
+                    "${k.statut.libelle} (de ${k.boireAPartirDe} à ${k.boireAvant}, apogée ${k.apogee?.first}–${k.apogee?.last})"
+                else k.statut.libelle
+            } ?: "garde inconnue"
+            listOf(b.titre, listOfNotNull(b.appellation?.nom, b.couleur?.libelle?.lowercase()).joinToString(" "),
+                b.millesime?.toString() ?: "sans millésime", "${b.quantite} × ${b.contenance}", garde)
+                .joinToString(" | ")
+        }
+
     /**
      * Bouteille déjà présente dans la cave qui ressemble à [nouvelle] : même appellation, même millésime
      * et nom de domaine identique ou presque (fautes de lecture tolérées), ou nom illisible.

@@ -59,10 +59,10 @@ object BaseAppellations {
 
     val toutes: List<Appellation> = listOf(
         // ---------------- Bordeaux ----------------
-        ap("Pauillac", "Bordeaux", ROUGE, CS_MERLOT, 8, 12, 25, 35, ROUGE_BORDEAUX_GARDE),
+        ap("Pauillac", "Bordeaux", ROUGE, CS_MERLOT, 6, 10, 25, 35, ROUGE_BORDEAUX_GARDE),
         ap("Margaux", "Bordeaux", ROUGE, CS_MERLOT, 6, 10, 20, 30, ROUGE_BORDEAUX_GARDE),
         ap("Saint-Julien", "Bordeaux", ROUGE, CS_MERLOT, 7, 10, 22, 30, ROUGE_BORDEAUX_GARDE, "St-Julien", "St Julien"),
-        ap("Saint-Estèphe", "Bordeaux", ROUGE, CS_MERLOT, 8, 12, 22, 30, ROUGE_BORDEAUX_GARDE, "St-Estèphe", "St Estephe"),
+        ap("Saint-Estèphe", "Bordeaux", ROUGE, CS_MERLOT, 7, 10, 22, 30, ROUGE_BORDEAUX_GARDE, "St-Estèphe", "St Estephe"),
         ap("Pessac-Léognan", "Bordeaux", ROUGE, CS_MERLOT, 6, 10, 20, 28, ROUGE_BORDEAUX_GARDE),
         ap("Pessac-Léognan", "Bordeaux", BLANC, SAUV_SEM, 2, 5, 12, 18, BLANC_BORDEAUX),
         ap("Graves", "Bordeaux", ROUGE, MERLOT_CS, 3, 5, 10, 15, ROUGE_BORDEAUX_MERLOT),
@@ -176,8 +176,8 @@ object BaseAppellations {
         ap("Côtes du Rhône", "Vallée du Rhône", ROUGE, GSM, 1, 2, 5, 8, ROUGE_RHONE_SUD, "Côtes-du-Rhône"),
         ap("Côtes du Rhône", "Vallée du Rhône", BLANC, "Grenache blanc, Viognier", 0, 0, 2, 3, BLANC_SUD, "Côtes-du-Rhône"),
         ap("Côtes du Rhône", "Vallée du Rhône", ROSE, "Grenache, Cinsault", 0, 0, 1, 2, ROSE_SEC, "Côtes-du-Rhône"),
-        ap("Ventoux", "Vallée du Rhône", ROUGE, GSM, 0, 1, 3, 5, ROUGE_RHONE_SUD, "Côtes du Ventoux"),
-        ap("Luberon", "Vallée du Rhône", ROUGE, GSM, 0, 1, 3, 5, ROUGE_RHONE_SUD),
+        ap("Ventoux", "Vallée du Rhône", ROUGE, GSM, 1, 2, 4, 6, ROUGE_RHONE_SUD, "Côtes du Ventoux"),
+        ap("Luberon", "Vallée du Rhône", ROUGE, GSM, 1, 2, 4, 6, ROUGE_RHONE_SUD),
         ap("Muscat de Beaumes-de-Venise", "Vallée du Rhône", LIQUOREUX, "Muscat", 0, 1, 4, 6, DOUX),
 
         // ---------------- Loire ----------------
@@ -239,7 +239,7 @@ object BaseAppellations {
         ap("Bergerac", "Sud-Ouest", ROUGE, CS_MERLOT, 1, 2, 5, 8, ROUGE_BORDEAUX_SIMPLE),
         ap("Pécharmant", "Sud-Ouest", ROUGE, CS_MERLOT, 3, 5, 10, 15, ROUGE_BORDEAUX_MERLOT),
         ap("Buzet", "Sud-Ouest", ROUGE, CS_MERLOT, 2, 3, 6, 8, ROUGE_BORDEAUX_SIMPLE),
-        ap("Fronton", "Sud-Ouest", ROUGE, "Négrette", 0, 1, 3, 5, ROUGE_PINOT_LEGER),
+        ap("Fronton", "Sud-Ouest", ROUGE, "Négrette", 1, 2, 4, 6, ROUGE_PINOT_LEGER),
         ap("Gaillac", "Sud-Ouest", ROUGE, "Braucol, Duras, Syrah", 1, 2, 5, 8, ROUGE_LANGUEDOC),
         ap("Marcillac", "Sud-Ouest", ROUGE, "Mansois (Fer servadou)", 1, 2, 5, 8, ROUGE_LOIRE),
         ap("Jurançon", "Sud-Ouest", LIQUOREUX, "Petit et Gros Manseng", 3, 5, 15, 25, DOUX),
@@ -260,7 +260,7 @@ object BaseAppellations {
         ap("Languedoc", "Languedoc", BLANC, "Grenache blanc, Roussanne, Vermentino", 0, 0, 2, 3, BLANC_SUD),
         ap("Picpoul de Pinet", "Languedoc", BLANC, "Picpoul", 0, 0, 2, 3, BLANC_MINERAL),
         ap("Collioure", "Roussillon", ROUGE, "Grenache, Syrah, Mourvèdre", 2, 3, 8, 12, ROUGE_LANGUEDOC),
-        ap("Côtes du Roussillon", "Roussillon", ROUGE, "Grenache, Carignan, Syrah", 1, 2, 5, 8, ROUGE_LANGUEDOC, "Côtes du Roussillon Villages"),
+        ap("Côtes du Roussillon", "Roussillon", ROUGE, "Grenache, Carignan, Syrah", 1, 3, 6, 10, ROUGE_LANGUEDOC, "Côtes du Roussillon Villages"),
         ap("Banyuls", "Roussillon", LIQUOREUX, "Grenache", 2, 5, 20, 40, MUTE),
         ap("Maury", "Roussillon", LIQUOREUX, "Grenache", 2, 5, 20, 40, MUTE),
         ap("Rivesaltes", "Roussillon", LIQUOREUX, "Grenache, Muscat", 2, 5, 20, 40, MUTE, "Muscat de Rivesaltes"),
@@ -354,7 +354,7 @@ object BaseAppellations {
         ap("Palette", "Provence", ROSE, "Mourvèdre, Grenache, Cinsault", 1, 1, 4, 6, ROSE_GASTRO),
         ap("Bandol", "Provence", BLANC, "Clairette, Ugni blanc, Bourboulenc", 0, 1, 4, 6, BLANC_SUD),
         ap("Patrimonio", "Corse", BLANC, "Vermentino", 0, 1, 3, 5, BLANC_SUD),
-        ap("Vin de Corse", "Corse", ROUGE, "Nielluccio, Sciaccarellu, Grenache", 0, 1, 4, 6, ROUGE_RHONE_SUD, "Corse"),
+        ap("Vin de Corse", "Corse", ROUGE, "Nielluccio, Sciaccarellu, Grenache", 1, 2, 5, 8, ROUGE_RHONE_SUD, "Corse"),
         ap("Vin de Corse", "Corse", BLANC, "Vermentino", 0, 0, 2, 3, BLANC_SUD, "Corse"),
         ap("Corbières", "Languedoc", BLANC, "Grenache blanc, Bourboulenc, Roussanne", 0, 0, 2, 4, BLANC_SUD),
         ap("Corbières", "Languedoc", ROSE, "Grenache, Cinsault, Syrah", 0, 0, 1, 2, ROSE_SEC),

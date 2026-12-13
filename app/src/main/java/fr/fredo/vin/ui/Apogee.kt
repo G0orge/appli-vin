@@ -163,11 +163,26 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
             .take(6)
     }
 
+    val contexte = androidx.compose.ui.platform.LocalContext.current
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item {
+            // Partage de la liste de la cave (message, mail…) : utile pour faire vérifier les gardes.
+            OutlinedButton(
+                onClick = {
+                    val envoi = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "Ma cave")
+                        putExtra(android.content.Intent.EXTRA_TEXT, fr.fredo.vin.core.Cave.exporter(cave, annee))
+                    }
+                    contexte.startActivity(android.content.Intent.createChooser(envoi, "Partager ma cave"))
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("📤  Partager la liste de ma cave") }
+        }
         item {
             // Carte vedette : combien de bouteilles sont à leur apogée.
             Column(
