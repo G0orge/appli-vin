@@ -22,7 +22,7 @@ object Garde {
     }
 
     /** Un second vin (Sirène de Giscours, Fugue de Nénin…) est fait pour être bu plus tôt que le grand vin. */
-    const val FACTEUR_SECOND_VIN = 0.6
+    const val FACTEUR_SECOND_VIN = 0.7
 
     private val secondsVinsConnus = listOf(
         "SIRENE DE GISCOURS", "HAUTS DU TERTRE", "ABEILLE DE FIEUZAL", "FUGUE DE NENIN", "PAGODES DE COS", "PETIT MOUTON",
