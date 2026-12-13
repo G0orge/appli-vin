@@ -89,8 +89,16 @@ fun EcranPrincipal(vm: VinViewModel) {
                     if (ecran !is Ecran.Cave) TextButton(onClick = vm::retour) { Text("‹ Retour", color = Encre, fontWeight = FontWeight.SemiBold) }
                 },
                 actions = {
-                    if (ecran is Ecran.Cave) TextButton(onClick = { vm.verifierMiseAJour(manuel = true) }) {
-                        Text("⟳ Mise à jour", color = Encre.copy(alpha = 0.7f))
+                    if (ecran is Ecran.Cave) {
+                        TextButton(onClick = vm::ouvrirAccords, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                            Text("🍽 Mets & vins", color = Encre, fontWeight = FontWeight.SemiBold)
+                        }
+                        TextButton(onClick = vm::ouvrirStats, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                            Text("📊", style = MaterialTheme.typography.titleMedium)
+                        }
+                        TextButton(onClick = { vm.verifierMiseAJour(manuel = true) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                            Text("⟳", color = Encre.copy(alpha = 0.7f), style = MaterialTheme.typography.titleLarge)
+                        }
                     }
                     val modifier = vm.actionModifier
                     if (ecran is Ecran.Fiche && modifier != null) {
@@ -171,38 +179,33 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
     }
     var menuAjout by remember { mutableStateOf(false) }
 
+    var afficherTri by rememberSaveable { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        // En-tête : carte blanche avec les chiffres clés et les deux grands boutons.
-        Column(
-            Modifier.fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp)
-                .background(Color.White, MaterialTheme.shapes.large)
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+        // En-tête compact : chiffres clés en petites pastilles (touche = statistiques) et bouton Trier.
+        if (cave.isNotEmpty()) Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.clickable { vm.ouvrirStats() }, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ChiffreCle("$total", if (total > 1) "bouteilles" else "bouteille", Modifier.weight(1f))
-                ChiffreCle("$pretes", "prêtes à boire", Modifier.weight(1f))
-                ChiffreCle("$aGarder", "à garder", Modifier.weight(1f))
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ChiffreCle("$total", "btl", vm::ouvrirStats)
+                ChiffreCle("$pretes", "à boire", vm::ouvrirStats)
+                ChiffreCle("$aGarder", "à garder", vm::ouvrirStats)
             }
-            TextButton(onClick = vm::ouvrirStats, modifier = Modifier.align(Alignment.CenterHorizontally).height(32.dp),
-                contentPadding = PaddingValues(horizontal = 12.dp)) {
-                Text("Statistiques et apogée de ma cave ›", color = Framboise, fontWeight = FontWeight.Bold)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = { menuAjout = true }, modifier = Modifier.weight(1f).height(60.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Encre, contentColor = Color.White),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                ) { Text("➕  Ajouter une bouteille", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
-                Button(
-                    onClick = vm::ouvrirAccords, modifier = Modifier.weight(1f).height(60.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF3EAE3), contentColor = Encre),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                ) { Text("🍽  Quel vin avec mon plat ?", fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
+            val filtreActif = classement != Cave.Classement.URGENCE || couleur != null
+            Surface(
+                onClick = { afficherTri = !afficherTri }, shape = CircleShape,
+                color = if (afficherTri || filtreActif) Encre else Color.White,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2D9D2)),
+            ) {
+                Text(if (filtreActif) "⚙ Trier •" else "⚙ Trier",
+                    color = if (afficherTri || filtreActif) Color.White else Encre,
+                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
             }
         }
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             maj?.let { v ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -261,6 +264,7 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                         "tu gardes sa fiche et tes notes, et tu peux le racheter avec +.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (afficherTri) {
                 Text("Classer par · ${affiches.size} vin${if (affiches.size > 1) "s" else ""}", style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -289,10 +293,11 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                             ))
                     }
                 }
+                }
             }
         }
         LazyColumn(
-            contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 16.dp),
+            contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             var rang = 0
@@ -307,19 +312,29 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
             }
         }
     }
-}
-
-@Composable
-private fun ChiffreCle(valeur: String, libelle: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier.background(Creme, MaterialTheme.shapes.medium).padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(valeur, style = MaterialTheme.typography.headlineMedium, color = Encre)
-        Text(libelle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        // Bouton flottant, toujours visible en bas à droite.
+        ExtendedFloatingActionButton(
+            onClick = { menuAjout = true },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            containerColor = Encre, contentColor = Color.White,
+            shape = MaterialTheme.shapes.large,
+        ) { Text("➕  Ajouter", fontWeight = FontWeight.Bold) }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChiffreCle(valeur: String, libelle: String, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = CircleShape, color = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2D9D2))) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(valeur, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = Encre)
+            Text(" $libelle", style = MaterialTheme.typography.labelLarge, color = Encre)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
     val conseil = b.conseil(vm.anneeCourante)
@@ -334,7 +349,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
             // Bandeau vertical à la couleur du type de vin.
             Box(Modifier.width(8.dp).fillMaxHeight().background(couleurForteVin(type)))
             Row(Modifier.padding(12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Miniature(b.photo, emojiVin(type), b.millesime)
+                Miniature(b.photo, emojiVin(type))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     // Domaine en normal, type de vin (appellation) en gras, puis région et millésime.
@@ -342,8 +357,18 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
                     if (b.producteur.isNotBlank()) {
                         Text(b.producteur, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Text(ap?.let { "${it.nom} ${b.couleur?.libelle?.lowercase().orEmpty()}".trim() } ?: b.titre,
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                    // Appellation en gras, millésime en pastille juste à côté (passe à la ligne si le nom est long).
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(ap?.let { "${it.nom} ${b.couleur?.libelle?.lowercase().orEmpty()}".trim() } ?: b.titre,
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.align(Alignment.CenterVertically))
+                        b.millesime?.let {
+                            Surface(color = Encre, shape = MaterialTheme.shapes.small, modifier = Modifier.align(Alignment.CenterVertically)) {
+                                Text("$it", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp))
+                            }
+                        }
+                    }
                     Text(
                         listOfNotNull(ap?.let { "${it.region}, ${it.pays}" }, if (b.millesime == null) "sans millésime" else null).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
