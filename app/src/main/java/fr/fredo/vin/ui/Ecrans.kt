@@ -337,16 +337,17 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
                 Miniature(b.photo, emojiVin(type))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    // Titre complet, sur plusieurs lignes si besoin (plus de texte coupé).
-                    Text(b.titre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    // Cépages visibles directement dans la liste.
-                    (b.cepagesPerso.ifBlank { b.appellation?.composition })?.let {
-                        Text("🍇 $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Domaine en normal, type de vin (appellation) en gras, puis région et millésime.
+                    val ap = b.appellation
+                    if (b.producteur.isNotBlank()) {
+                        Text(b.producteur, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    Text(ap?.let { "${it.nom} ${b.couleur?.libelle?.lowercase().orEmpty()}".trim() } ?: b.titre,
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        listOfNotNull(ap?.let { "${it.region}, ${it.pays}" }, b.millesime?.toString() ?: "sans millésime").joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     // Années clés visibles directement dans la liste.
                     conseil?.let { c ->
                         val ap = c.apogee
