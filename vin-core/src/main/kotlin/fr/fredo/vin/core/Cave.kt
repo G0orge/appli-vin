@@ -24,6 +24,8 @@ data class BouteilleCave(
     /** Fenêtre de garde perso (années) : remplace la garde type de l'appellation si elle est remplie. */
     val boireDes: Int? = null,
     val boireAvant: Int? = null,
+    /** Second vin d'un château : garde plus courte que celle du grand vin. */
+    val secondVin: Boolean = false,
 ) {
     val appellation: Appellation? get() = appellationId?.let(BaseAppellations::parId)
 
@@ -32,7 +34,10 @@ data class BouteilleCave(
 
     fun conseil(anneeCourante: Int): ConseilGarde? =
         if (boireDes != null && boireAvant != null) Garde.conseilFenetre(boireDes, boireAvant, anneeCourante)
-        else appellation?.let { Garde.conseil(it, millesime, anneeCourante, Garde.facteurContenance(contenance)) }
+        else appellation?.let {
+            Garde.conseil(it, millesime, anneeCourante,
+                Garde.facteurContenance(contenance) * (if (secondVin) Garde.FACTEUR_SECOND_VIN else 1.0))
+        }
 
     val titre: String
         get() = producteur.ifBlank { appellation?.nom ?: "Vin sans nom" }

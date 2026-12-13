@@ -35,6 +35,9 @@ class DepotCave(context: Context) {
                     ?.let { n -> fr.fredo.vin.core.Couleur.entries.firstOrNull { it.name == n } },
                 boireDes = if (o.has("boireDes")) o.getInt("boireDes") else null,
                 boireAvant = if (o.has("boireAvant")) o.getInt("boireAvant") else null,
+                // Anciennes fiches : on repère les seconds vins connus d'après leur nom.
+                secondVin = if (o.has("secondVin")) o.getBoolean("secondVin")
+                    else fr.fredo.vin.core.Garde.estSecondVin(o.optString("producteur")),
             )
         }
     }
@@ -61,6 +64,7 @@ class DepotCave(context: Context) {
                 b.couleurPerso?.let { put("couleurPerso", it.name) }
                 b.boireDes?.let { put("boireDes", it) }
                 b.boireAvant?.let { put("boireAvant", it) }
+                put("secondVin", b.secondVin)
             })
         }
         val temp = File(fichier.parentFile, "cave.json.tmp")

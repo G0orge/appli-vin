@@ -225,7 +225,7 @@ object BaseAppellations {
         ap("Crémant du Jura", "Jura", EFFERVESCENT, "Chardonnay", 0, 1, 3, 4, BULLES),
 
         // ---------------- Jura & Savoie ----------------
-        ap("Vin Jaune", "Jura", BLANC, "Savagnin", 10, 15, 40, 60, BLANC_BOURGOGNE, "Château-Chalon"),
+        ap("Vin Jaune", "Jura", BLANC, "Savagnin", 7, 10, 40, 60, BLANC_BOURGOGNE, "Château-Chalon"),
         ap("Arbois", "Jura", BLANC, "Chardonnay, Savagnin", 1, 3, 8, 12, BLANC_BOURGOGNE),
         ap("Arbois", "Jura", ROUGE, "Poulsard, Trousseau, Pinot noir", 1, 2, 6, 10, ROUGE_PINOT_LEGER),
         ap("Côtes du Jura", "Jura", BLANC, "Chardonnay, Savagnin", 1, 3, 8, 12, BLANC_BOURGOGNE),

@@ -659,6 +659,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     var recompenses by remember(fiche) { mutableStateOf(fiche.bouteille.recompenses) }
     var degre by remember(fiche) { mutableStateOf(fiche.bouteille.degre) }
     var contenance by remember(fiche) { mutableStateOf(fiche.bouteille.contenance) }
+    var secondVin by remember(fiche) { mutableStateOf(fiche.bouteille.secondVin) }
     var boireDes by remember(fiche) { mutableStateOf(fiche.bouteille.boireDes?.toString().orEmpty()) }
     var boireAvant by remember(fiche) { mutableStateOf(fiche.bouteille.boireAvant?.toString().orEmpty()) }
     var notesDomaine by remember(fiche) { mutableStateOf(fiche.bouteille.notesDomaine) }
@@ -853,6 +854,12 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             Text("$quantite", style = MaterialTheme.typography.titleLarge)
             TextButton(onClick = { quantite++ }) { Text("+") }
         }
+        FilterChip(
+            selected = secondVin, onClick = { secondVin = !secondVin },
+            label = { Text(if (secondVin) "✓ Second vin du château (garde plus courte)" else "Second vin du château ?") },
+            shape = CircleShape,
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Encre, selectedLabelColor = Color.White),
+        )
         Text("Contenant", fontWeight = FontWeight.Bold)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Garde.contenances.forEach { c ->
@@ -876,7 +883,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         val avant = boireAvant.toIntOrNull()?.takeIf { it in 1900..2200 }
         // Même calcul que dans la cave : fenêtre perso si elle est remplie, sinon garde type de l'appellation.
         val conseilBouteille = if (des != null && avant != null) Garde.conseilFenetre(des, avant, vm.anneeCourante)
-            else appellation?.let { Garde.conseil(it, annee, vm.anneeCourante, facteur) }
+            else appellation?.let { Garde.conseil(it, annee, vm.anneeCourante, facteur * (if (secondVin) Garde.FACTEUR_SECOND_VIN else 1.0)) }
         conseilBouteille?.let { ResumeGarde(it) }
         conseilBouteille?.let { c -> CourbeApogee(c, annee ?: des ?: vm.anneeCourante, vm.anneeCourante) }
 
@@ -1009,6 +1016,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                         cepagesPerso = cepagesPerso.trim(), vinification = vinification.trim(),
                         recompenses = recompenses.trim(), degre = degre.trim(), contenance = contenance.trim(),
                         notesDomaine = notesDomaine.trim(), couleurPerso = couleurPerso, texteLu = texteLu,
+                        secondVin = secondVin,
                         boireDes = boireDes.toIntOrNull()?.takeIf { it in 1900..2200 },
                         boireAvant = boireAvant.toIntOrNull()?.takeIf { it in 1900..2200 },
 )

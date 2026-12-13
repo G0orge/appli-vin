@@ -21,6 +21,25 @@ object Garde {
         return verres to personnes
     }
 
+    /** Un second vin (Sirène de Giscours, Fugue de Nénin…) est fait pour être bu plus tôt que le grand vin. */
+    const val FACTEUR_SECOND_VIN = 0.6
+
+    private val secondsVinsConnus = listOf(
+        "SIRENE DE GISCOURS", "HAUTS DU TERTRE", "ABEILLE DE FIEUZAL", "FUGUE DE NENIN", "PAGODES DE COS", "PETIT MOUTON",
+        "CARRUADES", "PAVILLON ROUGE", "CLOS DU MARQUIS", "RESERVE DE LA COMTESSE", "LACOSTE BORIE", "ECHO DE LYNCH BAGES",
+        "ALTER EGO", "SEGLA", "CROIX DE BEAUCAILLOU", "PETIT LION", "FIEFS DE LAGRANGE", "DAME DE MONTROSE",
+        "MARQUIS DE CALON", "CHAPELLE D AUSONE", "PETIT CHEVAL", "CARILLON D ANGELUS", "PETIT FIGEAC", "LE SECRET",
+        "CLARENCE DE HAUT BRION", "CHAPELLE DE LA MISSION", "LA PARDE", "PETIT HAUT LAFITTE", "DOMAINE DE CHEVALIER ESPRIT",
+        "BLASON D ISSAN", "BARON DE BRANE", "PAVILLON DE BEYCHEVELLE", "AMIRAL DE BEYCHEVELLE", "CONNETABLE TALBOT",
+        "RESERVE DE LEOVILLE BARTON", "CHATEAU MOULINET", "SARGET DE GRUAUD LAROSE", "SECOND VIN",
+    )
+
+    /** Repère les seconds vins connus d'après le nom lu ou saisi. */
+    fun estSecondVin(nom: String): Boolean {
+        val n = " " + Texte.normaliser(nom) + " "
+        return secondsVinsConnus.any { " $it " in n }
+    }
+
     /** Une demi-bouteille évolue plus vite, un magnum plus lentement (moins d'air par litre de vin). */
     fun facteurContenance(c: String): Double {
         val cl = c.replace(",", ".").filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: return 1.0
@@ -39,6 +58,13 @@ object Garde {
             apogeeFin = Math.round(appellation.apogeeFin * facteur).toInt(),
             fin = Math.round(appellation.fin * facteur).toInt(),
         )
+        if (millesime == null && ap.couleur == Couleur.EFFERVESCENT) {
+            // Champagne et crémants sans année (brut sans année) : vendus prêts à boire.
+            return ConseilGarde(
+                StatutGarde.BUVABLE, null, null, null, 0,
+                "Un ${ap.nom} sans année est vendu prêt à boire. Il se garde 2 à 4 ans après l'achat, couché, au frais.",
+            )
+        }
         if (millesime == null) {
             return ConseilGarde(
                 StatutGarde.INCONNU, null, null, null, 0,

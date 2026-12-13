@@ -92,4 +92,15 @@ class GardeEtCaveTest {
         kotlin.test.assertEquals(StatutGarde.APOGEE, perso.conseil(2026)!!.statut)
         kotlin.test.assertEquals(StatutGarde.TROP_JEUNE, perso.conseil(2023)!!.statut)
     }
+
+    @Test
+    fun `second vin et champagne sans annee`() {
+        val margaux = BaseAppellations.toutes.first { it.nom == "Margaux" }
+        kotlin.test.assertTrue(Garde.estSecondVin("Sirenne de Giscours".replace("Sirenne", "Sirène")))
+        val grand = BouteilleCave("m", 0, null, "Château Giscours", margaux.id, 2021, 1)
+        val second = grand.copy(producteur = "Sirène de Giscours", secondVin = true)
+        kotlin.test.assertTrue(second.conseil(2026)!!.boireAvant!! < grand.conseil(2026)!!.boireAvant!!)
+        val champ = BaseAppellations.toutes.first { it.nom == "Champagne" }
+        kotlin.test.assertEquals(StatutGarde.BUVABLE, Garde.conseil(champ, null, 2026).statut)
+    }
 }

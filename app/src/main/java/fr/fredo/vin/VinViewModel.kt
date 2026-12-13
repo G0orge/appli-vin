@@ -178,6 +178,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                     millesime = id.millesime,
                     texteLu = id.texteLu,
                     degre = id.degre.orEmpty(),
+                    secondVin = fr.fredo.vin.core.Garde.estSecondVin(id.producteur + " " + id.texteLu),
                     contenance = id.contenance ?: "75 cl",
                 )
                 val fiche = Ecran.Fiche(brouillon, nouvelle = true, jpeg = premiere.jpeg,
