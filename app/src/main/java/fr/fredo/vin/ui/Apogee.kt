@@ -192,7 +192,7 @@ fun CourbeApogee(conseil: ConseilGarde, millesime: Int, anneeCourante: Int) {
                 LigneEtape(Phase.JEUNESSE, if (pret > millesime) "jusqu'en $pret" else "—", phase)
                 LigneEtape(Phase.MATURITE, "de $pret à ${apogee.first}", phase)
                 LigneEtape(Phase.APOGEE, "de ${apogee.first} à ${apogee.last}", phase)
-                LigneEtape(Phase.DECLIN, "de ${apogee.last} à $fin, à boire avant $fin", phase)
+                LigneEtape(Phase.DECLIN, "de ${apogee.last} à $fin", phase)
             }
         }
     }
@@ -200,15 +200,21 @@ fun CourbeApogee(conseil: ConseilGarde, millesime: Int, anneeCourante: Int) {
 
 @Composable
 private fun LigneEtape(p: Phase, annees: String, active: Phase?) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    val actif = p == active
+    // L'étape en cours est surlignée (fond teinté), sans texte en plus qui serait tassé.
+    Row(
+        Modifier.fillMaxWidth()
+            .background(if (actif) p.couleur.copy(alpha = 0.15f) else Color.Transparent, MaterialTheme.shapes.small)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(Modifier.size(10.dp).background(p.couleur, CircleShape))
         Spacer(Modifier.width(8.dp))
-        Text(p.libelle, Modifier.width(110.dp), style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (p == active) FontWeight.ExtraBold else FontWeight.Normal)
-        Text(annees, style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (p == active) FontWeight.ExtraBold else FontWeight.Normal,
-            color = if (p == active) Encre else MaterialTheme.colorScheme.onSurfaceVariant)
-        if (p == active) Text("  ← maintenant", style = MaterialTheme.typography.labelSmall, color = p.couleur, fontWeight = FontWeight.Bold)
+        Text(p.libelle, Modifier.width(120.dp), style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (actif) FontWeight.ExtraBold else FontWeight.Normal)
+        Text(annees, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+            fontWeight = if (actif) FontWeight.ExtraBold else FontWeight.Normal,
+            color = if (actif) Encre else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
