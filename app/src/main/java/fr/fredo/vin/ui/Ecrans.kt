@@ -202,6 +202,18 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                     }
                 }
             }
+            // Rappel discret quand la cave n'a pas été sauvegardée depuis un mois.
+            val derniereSauvegarde by vm.derniereSauvegarde.collectAsStateWithLifecycle()
+            if (cave.isNotEmpty() && sauvegardeAncienne(derniereSauvegarde)) {
+                Surface(onClick = vm::ouvrirStats, shape = MaterialTheme.shapes.small, color = Color(0xFFFFF3E0)) {
+                    Text(
+                        if (derniereSauvegarde == null) "💾 Ta cave n'est sauvegardée nulle part. Touche ici pour la sauvegarder."
+                        else "💾 Dernière sauvegarde il y a plus d'un mois. Touche ici pour en refaire une.",
+                        style = MaterialTheme.typography.bodySmall, color = Encre,
+                        modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    )
+                }
+            }
             infoMaj?.let { info ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(info, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)

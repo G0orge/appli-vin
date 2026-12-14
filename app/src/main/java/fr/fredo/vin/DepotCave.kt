@@ -19,14 +19,15 @@ class DepotCave(context: Context) {
     fun charger(): List<BouteilleCave> {
         if (!fichier.exists()) return emptyList()
         return try {
-            lire(fichier.readText())
+            depuisJson(fichier.readText())
         } catch (e: Exception) {
             runCatching { fichier.copyTo(File(fichier.parentFile, "cave-illisible-${System.currentTimeMillis()}.json")) }
             throw e
         }
     }
 
-    private fun lire(json: String): List<BouteilleCave> {
+    /** Cave lue depuis son texte JSON (fichier de l'appli ou sauvegarde). */
+    fun depuisJson(json: String): List<BouteilleCave> {
         val tableau = JSONArray(json)
         return (0 until tableau.length()).map { i ->
             val o = tableau.getJSONObject(i)
@@ -57,9 +58,20 @@ class DepotCave(context: Context) {
         }
     }
 
+    /** Copie de la cave actuelle (avant une restauration), au cas où on voudrait revenir en arrière. */
+    fun copieDeSecours() {
+        if (fichier.exists()) fichier.copyTo(File(fichier.parentFile, "cave-avant-restauration-${System.currentTimeMillis()}.json"))
+    }
+
     /** Écrit d'abord un fichier temporaire puis le renomme : un arrêt brutal ne laisse jamais une cave à moitié écrite. */
     @Synchronized
     fun sauver(cave: List<BouteilleCave>) {
+        val temp = File(fichier.parentFile, "cave.json.tmp")
+        temp.writeText(versJson(cave))
+        check(temp.renameTo(fichier)) { "Impossible d'enregistrer la cave" }
+    }
+
+    fun versJson(cave: List<BouteilleCave>): String {
         val tableau = JSONArray()
         cave.forEach { b ->
             tableau.put(JSONObject().apply {
@@ -84,8 +96,6 @@ class DepotCave(context: Context) {
                 put("secondVin", b.secondVin)
             })
         }
-        val temp = File(fichier.parentFile, "cave.json.tmp")
-        temp.writeText(tableau.toString())
-        check(temp.renameTo(fichier)) { "Impossible d'enregistrer la cave" }
+        return tableau.toString(1)
     }
 }

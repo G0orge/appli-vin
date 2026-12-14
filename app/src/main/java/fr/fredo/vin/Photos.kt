@@ -66,7 +66,7 @@ object Photos {
     fun charger(jpeg: ByteArray?, chemin: String?, cote: Int): Bitmap? =
         jpeg?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } ?: chemin?.let { miniature(it, cote) }
 
-    private fun dossierEtiquettes(context: Context) = File(context.filesDir, "etiquettes").apply { mkdirs() }
+    fun dossierEtiquettes(context: Context) = File(context.filesDir, "etiquettes").apply { mkdirs() }
 
     fun enregistrer(context: Context, id: String, jpeg: ByteArray): String {
         // Nom unique à chaque enregistrement, pour que l'affichage se mette à jour si la photo change.

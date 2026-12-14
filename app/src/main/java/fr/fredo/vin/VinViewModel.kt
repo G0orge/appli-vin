@@ -102,6 +102,46 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     fun effacerInfoMaj() { _infoMaj.value = null }
 
+    // ------------------------------------------------ Sauvegarde de la cave (fichier .zip choisi par l'utilisateur)
+
+    private val preferences = app.getSharedPreferences("reglages", android.content.Context.MODE_PRIVATE)
+    private val _derniereSauvegarde = MutableStateFlow(preferences.getLong("derniereSauvegarde", 0L).takeIf { it > 0 })
+    /** Date (en millisecondes) de la dernière sauvegarde réussie, null s'il n'y en a jamais eu. */
+    val derniereSauvegarde: StateFlow<Long?> = _derniereSauvegarde
+
+    fun sauvegarder(destination: Uri) {
+        viewModelScope.launch {
+            _infoMaj.value = "Sauvegarde en cours…"
+            try {
+                val n = withContext(Dispatchers.IO) { Sauvegarde.exporter(getApplication(), depot, _cave.value, destination) }
+                val maintenant = System.currentTimeMillis()
+                preferences.edit().putLong("derniereSauvegarde", maintenant).apply()
+                _derniereSauvegarde.value = maintenant
+                _infoMaj.value = "Cave sauvegardée : $n vin${if (n > 1) "s" else ""} avec leurs photos."
+            } catch (e: Exception) {
+                _infoMaj.value = "Sauvegarde impossible : ${e.message ?: e.javaClass.simpleName}"
+            }
+        }
+    }
+
+    /** Remplace la cave par celle de la sauvegarde ; la cave actuelle est d'abord copiée (cave-avant-restauration). */
+    fun restaurer(source: Uri) {
+        viewModelScope.launch {
+            _infoMaj.value = "Restauration en cours…"
+            try {
+                val cave = withContext(Dispatchers.IO) {
+                    val lue = Sauvegarde.importer(getApplication(), depot, source)
+                    depot.copieDeSecours()
+                    lue
+                }
+                mettreAJour(cave)
+                _infoMaj.value = "Cave restaurée : ${cave.size} vin${if (cave.size > 1) "s" else ""}."
+            } catch (e: Exception) {
+                _infoMaj.value = "Restauration impossible : ${e.message ?: e.javaClass.simpleName}. Ta cave n'a pas été modifiée."
+            }
+        }
+    }
+
     init {
         verifierMiseAJour(manuel = false)
         viewModelScope.launch {
