@@ -11,16 +11,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.fredo.vin.core.Couleur
+import fr.fredo.vin.core.StatutGarde
 
 val Bordeaux = Color(0xFF7B1E3A)
-val BordeauxFonce = Color(0xFF4E0F25)
-val Prune = Color(0xFF8E2D56)
 val Or = Color(0xFFD4A84B)
 val Creme = Color(0xFFF7F4F1)
 /** Encre presque noire : barre du haut, boutons principaux, puces sélectionnées (look moderne). */
 val Encre = Color(0xFF1F1A1C)
-/** Touche de vin moderne, utilisée avec parcimonie. */
-val Framboise = Color(0xFFA4264B)
 
 /** Dégradé sombre (encre vers aubergine) des cartes vedettes. */
 val DegradeVin = Brush.linearGradient(listOf(Encre, Color(0xFF4A2335)))
@@ -97,6 +94,16 @@ fun couleurForteVin(couleur: Couleur?): Color = when (couleur) {
     Couleur.EFFERVESCENT -> Color(0xFF4AA3C4)
     Couleur.LIQUOREUX -> Color(0xFFE08A1E)
     null -> Color(0xFFB59AA1)
+}
+
+/** Couleur de la pastille d'état de garde (cave, recherche par plat). */
+fun couleurStatut(statut: StatutGarde): Color = when (statut) {
+    StatutGarde.TROP_JEUNE -> Color(0xFF5B7DB1)
+    StatutGarde.BUVABLE -> Color(0xFF4E8B4E)
+    StatutGarde.APOGEE -> Color(0xFF2E7D32)
+    StatutGarde.DECLIN -> Color(0xFFD08A1E)
+    StatutGarde.PASSE -> Color(0xFFB3261E)
+    StatutGarde.INCONNU -> Color.Gray
 }
 
 fun emojiVin(couleur: Couleur?): String = when (couleur) {

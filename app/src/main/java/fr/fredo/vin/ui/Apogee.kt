@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import fr.fredo.vin.VinViewModel
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.ConseilGarde
-import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.StatutGarde
 
 /** Les 4 grandes étapes de la vie d'un vin. */
@@ -227,6 +226,8 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
     val parPhase = remember(enCave) {
         Phase.entries.associateWith { p -> enCave.filter { phaseDe(it.conseil(annee)?.statut) == p }.sumOf { it.quantite } }
     }
+    // Bulles sans année : « Prêt à boire », sans tuile dans la composition, on les compte à part.
+    val pretesSansAnnee = remember(enCave) { enCave.filter { it.conseil(annee)?.statut == StatutGarde.BUVABLE }.sumOf { it.quantite } }
     val sansDate = remember(enCave) { enCave.filter { phaseDe(it.conseil(annee)?.statut) == null }.sumOf { it.quantite } }
     val total = enCave.sumOf { it.quantite }
     val parCouleur = remember(enCave) {
@@ -295,6 +296,11 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
                         ligne.forEach { p -> TuilePhase(p, parPhase[p] ?: 0, Modifier.weight(1f)) }
                     }
                 }
+            }
+            if (pretesSansAnnee > 0) {
+                Text("+ $pretesSansAnnee bouteille${if (pretesSansAnnee > 1) "s" else ""} prête${if (pretesSansAnnee > 1) "s" else ""} à boire (bulles sans année)",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp))
             }
             if (sansDate > 0) {
                 Text("+ $sansDate bouteille${if (sansDate > 1) "s" else ""} sans millésime ou sans appellation",
@@ -381,6 +387,3 @@ private fun Barre(libelle: String, n: Int, total: Int, couleur: Color) {
         }
     }
 }
-
-@Suppress("unused")
-private val toutesCouleurs = Couleur.entries

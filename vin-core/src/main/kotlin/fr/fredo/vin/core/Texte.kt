@@ -9,7 +9,7 @@ object Texte {
     /** « Saint-Émilion » -> « SAINT EMILION » ; « St-Émilion » -> « SAINT EMILION ». */
     fun normaliser(s: String): String {
         val sansAccents = Normalizer.normalize(s, Normalizer.Form.NFD).replace(accents, "")
-        val propre = sansAccents.uppercase().replace('Œ', 'O').replace(nonAlnum, " ").trim()
+        val propre = sansAccents.uppercase().replace("Œ", "OE").replace(nonAlnum, " ").trim()
         return propre.split(' ').joinToString(" ") { mot ->
             when (mot) { "ST" -> "SAINT"; "STE" -> "SAINTE"; "1ER" -> "PREMIER"; else -> mot }
         }

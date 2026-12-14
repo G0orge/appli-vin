@@ -7,6 +7,9 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import fr.fredo.vin.core.LigneLue
+import fr.fredo.vin.core.Reconnaissance
+import fr.fredo.vin.core.Texte
 import kotlinx.coroutines.tasks.await
 
 data class TexteEtiquette(val lignes: List<String>, val codesBarres: List<String>)
@@ -28,9 +31,9 @@ object LecteurEtiquette {
         // 2e lecture sur une version noir et blanc très contrastée : fait ressortir les lettres dorées,
         // fines ou sur fond texturé que la 1re lecture rate souvent. On ajoute seulement les lignes nouvelles.
         runCatching {
-            val deja = lignes.map { fr.fredo.vin.core.Texte.normaliser(it) }.toMutableSet()
+            val deja = lignes.map { Texte.normaliser(it) }.toMutableSet()
             lignesDe(InputImage.fromBitmap(contraste(photo), 0)).forEach { l ->
-                val n = fr.fredo.vin.core.Texte.normaliser(l)
+                val n = Texte.normaliser(l)
                 if (n.length >= 3 && deja.add(n)) lignes += l
             }
         }
@@ -43,10 +46,10 @@ object LecteurEtiquette {
      * « CHÂTEAU » seul sur sa ligne est recollé au nom écrit juste en dessous.
      */
     private suspend fun lignesDe(image: InputImage): List<String> =
-        fr.fredo.vin.core.Reconnaissance.recollerLignes(
+        Reconnaissance.recollerLignes(
             lecteur.process(image).await().textBlocks.flatMap { bloc -> bloc.lines }.map { l ->
                 val b = l.boundingBox
-                fr.fredo.vin.core.LigneLue(l.text, b?.left ?: 0, b?.top ?: 0, b?.right ?: 0, b?.bottom ?: 0)
+                LigneLue(l.text, b?.left ?: 0, b?.top ?: 0, b?.right ?: 0, b?.bottom ?: 0)
             },
         )
 

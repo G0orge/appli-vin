@@ -135,11 +135,6 @@ object RechercheParPlat {
         CategoriePlat("Chocolat", "chocolat", "🍫"),
     )
 
-    val suggestions = listOf(
-        "Bœuf", "Agneau", "Volaille", "Canard", "Poisson", "Fruits de mer", "Fromage",
-        "Pizza", "Barbecue", "Asiatique", "Dessert", "Chocolat", "Apéritif",
-    )
-
     fun familles(plat: String): List<FamillePlat> {
         val mots = Texte.normaliser(plat).split(' ').filter { it.isNotEmpty() }
         if (mots.isEmpty()) return emptyList()

@@ -2,6 +2,8 @@ package fr.fredo.vin
 
 import android.content.Context
 import fr.fredo.vin.core.BouteilleCave
+import fr.fredo.vin.core.Couleur
+import fr.fredo.vin.core.Garde
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -10,9 +12,22 @@ import java.io.File
 class DepotCave(context: Context) {
     private val fichier = File(context.filesDir, "cave.json")
 
+    /**
+     * Lit la cave. Si le fichier est abîmé, on en garde une copie (cave-illisible-….json) avant de renvoyer
+     * l'erreur : la prochaine sauvegarde ne pourra plus effacer les données pour de bon.
+     */
     fun charger(): List<BouteilleCave> {
         if (!fichier.exists()) return emptyList()
-        val tableau = JSONArray(fichier.readText())
+        return try {
+            lire(fichier.readText())
+        } catch (e: Exception) {
+            runCatching { fichier.copyTo(File(fichier.parentFile, "cave-illisible-${System.currentTimeMillis()}.json")) }
+            throw e
+        }
+    }
+
+    private fun lire(json: String): List<BouteilleCave> {
+        val tableau = JSONArray(json)
         return (0 until tableau.length()).map { i ->
             val o = tableau.getJSONObject(i)
             BouteilleCave(
@@ -32,16 +47,18 @@ class DepotCave(context: Context) {
                 contenance = o.optString("contenance", "75 cl"),
                 notesDomaine = o.optString("notesDomaine"),
                 couleurPerso = o.optString("couleurPerso").ifBlank { null }
-                    ?.let { n -> fr.fredo.vin.core.Couleur.entries.firstOrNull { it.name == n } },
+                    ?.let { n -> Couleur.entries.firstOrNull { it.name == n } },
                 boireDes = if (o.has("boireDes")) o.getInt("boireDes") else null,
                 boireAvant = if (o.has("boireAvant")) o.getInt("boireAvant") else null,
                 // Anciennes fiches : on repère les seconds vins connus d'après leur nom.
                 secondVin = if (o.has("secondVin")) o.getBoolean("secondVin")
-                    else fr.fredo.vin.core.Garde.estSecondVin(o.optString("producteur")),
+                    else Garde.estSecondVin(o.optString("producteur")),
             )
         }
     }
 
+    /** Écrit d'abord un fichier temporaire puis le renomme : un arrêt brutal ne laisse jamais une cave à moitié écrite. */
+    @Synchronized
     fun sauver(cave: List<BouteilleCave>) {
         val tableau = JSONArray()
         cave.forEach { b ->
@@ -69,6 +86,6 @@ class DepotCave(context: Context) {
         }
         val temp = File(fichier.parentFile, "cave.json.tmp")
         temp.writeText(tableau.toString())
-        temp.renameTo(fichier)
+        check(temp.renameTo(fichier)) { "Impossible d'enregistrer la cave" }
     }
 }

@@ -14,8 +14,10 @@ object Photos {
     /** Côté le plus long conservé : assez pour lire l'étiquette, sans remplir le téléphone. */
     private const val COTE_MAX = 1600
 
+    private fun dossierPrises(context: Context) = File(context.cacheDir, "photos").apply { mkdirs() }
+
     fun nouvelleUri(context: Context): Uri {
-        val dossier = File(context.cacheDir, "photos").apply { mkdirs() }
+        val dossier = dossierPrises(context)
         val fichier = File(dossier, "etiquette_${System.currentTimeMillis()}.jpg")
         return FileProvider.getUriForFile(context, "${context.packageName}.fichiers", fichier)
     }
@@ -50,6 +52,19 @@ object Photos {
         }
         return image to jpeg
     }
+
+    /**
+     * Les photos prises à l'appareil (pleine résolution, plusieurs Mo chacune) ne servent que le temps de la lecture :
+     * une copie réduite est gardée avec la bouteille. On efface celles de plus d'un jour.
+     */
+    fun nettoyerPrises(context: Context) {
+        val limite = System.currentTimeMillis() - 24 * 3600 * 1000L
+        dossierPrises(context).listFiles()?.filter { it.lastModified() < limite }?.forEach { it.delete() }
+    }
+
+    /** Décode une photo en mémoire (octets JPEG) ou sur le disque, réduite à [cote] pixels de côté au plus. */
+    fun charger(jpeg: ByteArray?, chemin: String?, cote: Int): Bitmap? =
+        jpeg?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } ?: chemin?.let { miniature(it, cote) }
 
     private fun dossierEtiquettes(context: Context) = File(context.filesDir, "etiquettes").apply { mkdirs() }
 

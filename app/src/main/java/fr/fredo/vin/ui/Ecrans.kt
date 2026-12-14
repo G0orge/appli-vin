@@ -1,11 +1,7 @@
 package fr.fredo.vin.ui
 
 import android.graphics.Bitmap
-import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,7 +24,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
@@ -146,14 +141,7 @@ fun EcranPrincipal(vm: VinViewModel) {
 
 @Composable
 private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
-    val context = LocalContext.current
-    var uriPhoto by remember { mutableStateOf<Uri?>(null) }
-    val appareil = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok) uriPhoto?.let(vm::analyser)
-    }
-    val galerie = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let(vm::analyser)
-    }
+    val photo = rememberPrisePhoto(vm::analyser)
     var classement by rememberSaveable { mutableStateOf(Cave.Classement.URGENCE) }
     var couleur by rememberSaveable { mutableStateOf<Couleur?>(null) }
     // Onglets : les vins en cave d'un côté, les vins bus (quantité 0) de l'autre.
@@ -227,11 +215,11 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
-                                onClick = { menuAjout = false; Photos.nouvelleUri(context).also { uriPhoto = it; appareil.launch(it) } },
+                                onClick = { menuAjout = false; photo.appareil() },
                                 modifier = Modifier.fillMaxWidth(),
                             ) { Text("📷  Scanner une étiquette") }
                             OutlinedButton(
-                                onClick = { menuAjout = false; galerie.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                onClick = { menuAjout = false; photo.galerie() },
                                 modifier = Modifier.fillMaxWidth(),
                             ) { Text("🖼  Depuis une photo") }
                             OutlinedButton(
@@ -300,15 +288,12 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
             contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            var rang = 0
             groupes.forEach { (titre, bouteilles) ->
                 item(key = "titre-$titre") {
                     Text(titre.uppercase(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
                 }
-                val debut = rang
-                rang += bouteilles.size
-                itemsIndexed(bouteilles, key = { _, b -> b.id }) { i, b -> LigneCave(vm, b, debut + i) }
+                items(bouteilles, key = { it.id }) { b -> LigneCave(vm, b) }
             }
         }
     }
@@ -336,7 +321,7 @@ private fun ChiffreCle(valeur: String, libelle: String, onClick: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
+private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
     val conseil = b.conseil(vm.anneeCourante)
     val type = b.couleur
     Card(
@@ -412,7 +397,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave, index: Int) {
 }
 
 @Composable
-private fun Miniature(chemin: String?, emoji: String = "🍷", millesime: Int? = null) {
+private fun Miniature(chemin: String?, emoji: String = "🍷") {
     val image by produceState<Bitmap?>(null, chemin) {
         value = chemin?.let { withContext(Dispatchers.IO) { Photos.miniature(it) } }
     }
@@ -424,26 +409,13 @@ private fun Miniature(chemin: String?, emoji: String = "🍷", millesime: Int? =
         image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().padding(2.dp), contentScale = ContentScale.Fit,
             alignment = Alignment.Center) }
             ?: Text(emoji, style = MaterialTheme.typography.headlineSmall)
-        // Millésime en pastille au-dessus de la photo.
-        millesime?.let {
-            Text("$it", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().background(Encre.copy(alpha = 0.85f))
-                    .padding(vertical = 2.dp), textAlign = TextAlign.Center)
-        }
     }
 }
 
 @Composable
 private fun Pastille(statut: StatutGarde, attendre: Int) {
-    val (texte, couleur) = when (statut) {
-        StatutGarde.TROP_JEUNE -> "${statut.libelle} ${attendre} an${if (attendre > 1) "s" else ""}" to Color(0xFF5B7DB1)
-        StatutGarde.BUVABLE -> statut.libelle to Color(0xFF4E8B4E)
-        StatutGarde.APOGEE -> statut.libelle to Color(0xFF2E7D32)
-        StatutGarde.DECLIN -> statut.libelle to Color(0xFFD08A1E)
-        StatutGarde.PASSE -> statut.libelle to Color(0xFFB3261E)
-        StatutGarde.INCONNU -> statut.libelle to Color.Gray
-    }
-    Surface(color = couleur, shape = CircleShape) {
+    val texte = if (statut == StatutGarde.TROP_JEUNE) "${statut.libelle} $attendre an${if (attendre > 1) "s" else ""}" else statut.libelle
+    Surface(color = couleurStatut(statut), shape = CircleShape) {
         Text(texte, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(10.dp, 3.dp))
     }
@@ -500,7 +472,7 @@ private fun PhotoZoomable(image: Bitmap, fermer: () -> Unit) {
 /** Tuile de catégorie, style carte de restaurant : fond sombre et profond, titre à empattements, filet doré
  *  et, en sous-titre, deux appellations conseillées pour ce plat. */
 @Composable
-private fun TuileCategorie(cat: RechercheParPlat.CategoriePlat, index: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun TuileCategorie(cat: RechercheParPlat.CategoriePlat, index: Int, anneeCourante: Int, modifier: Modifier, onClick: () -> Unit) {
     val degrades = listOf(
         listOf(Color(0xFF4E0F25), Color(0xFF7B1E3A)), // bordeaux
         listOf(Color(0xFF2B2627), Color(0xFF4A4244)), // anthracite
@@ -510,7 +482,7 @@ private fun TuileCategorie(cat: RechercheParPlat.CategoriePlat, index: Int, modi
         listOf(Color(0xFF35182F), Color(0xFF5E3356)), // prune
     )
     val conseil = remember(cat) {
-        RechercheParPlat.chercher(cat.terme, emptyList(), 2026).styles
+        RechercheParPlat.chercher(cat.terme, emptyList(), anneeCourante).styles
             .flatMap { it.appellations }.map { it.nom }.distinct().take(2).joinToString(" · ")
     }
     Box(
@@ -575,7 +547,7 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
             items(RechercheParPlat.categories.chunked(2), key = { "cat-" + it.first().terme }) { ligne ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     ligne.forEach { cat ->
-                        TuileCategorie(cat, RechercheParPlat.categories.indexOf(cat), Modifier.weight(1f)) { plat = cat.terme }
+                        TuileCategorie(cat, RechercheParPlat.categories.indexOf(cat), vm.anneeCourante, Modifier.weight(1f)) { plat = cat.terme }
                     }
                     if (ligne.size == 1) Spacer(Modifier.weight(1f))
                 }
@@ -647,14 +619,7 @@ private fun EcranLecture(photo: Bitmap) {
 
 @Composable
 private fun EcranDeuxiemePhoto(vm: VinViewModel, etape: Ecran.DeuxiemePhoto) {
-    val context = LocalContext.current
-    var uriPhoto by remember { mutableStateOf<Uri?>(null) }
-    val appareil = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok) uriPhoto?.let { vm.completer(etape, it) }
-    }
-    val galerie = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let { vm.completer(etape, it) }
-    }
+    val photo = rememberPrisePhoto { vm.completer(etape, it) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -671,11 +636,11 @@ private fun EcranDeuxiemePhoto(vm: VinViewModel, etape: Ecran.DeuxiemePhoto) {
             style = MaterialTheme.typography.bodyMedium,
         )
         Button(
-            onClick = { Photos.nouvelleUri(context).also { uriPhoto = it; appareil.launch(it) } },
+            onClick = photo.appareil,
             modifier = Modifier.fillMaxWidth(),
         ) { Text(if (autreCote) "📷  Photo 2 : l'autre côté de l'étiquette" else "📷  Photo 3 : la contre-étiquette") }
         OutlinedButton(
-            onClick = { galerie.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onClick = photo.galerie,
             modifier = Modifier.fillMaxWidth(),
         ) { Text("Choisir la photo dans la galerie") }
         TextButton(onClick = { vm.completer(etape, null) }) { Text(if (autreCote) "Continuer avec une seule photo" else "Terminer sans contre-étiquette") }
@@ -707,22 +672,9 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     var confirmerSuppression by remember { mutableStateOf(false) }
     // Fiche verrouillée par défaut ; une nouvelle bouteille s'ouvre directement en édition pour vérifier la lecture.
     var edition by remember(fiche) { mutableStateOf(fiche.nouvelle) }
-    val contexteFiche = LocalContext.current
-    var uriNouvellePhoto by remember { mutableStateOf<Uri?>(null) }
-    val appareilFiche = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok) uriNouvellePhoto?.let(vm::remplacerPhoto)
-    }
-    val galerieFiche = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let(vm::remplacerPhoto)
-    }
+    val nouvellePhoto = rememberPrisePhoto(vm::remplacerPhoto)
     // Relancer l'identification : nouvelle photo, photo de la galerie, ou relecture du texte déjà lu.
-    var uriReidentif by remember { mutableStateOf<Uri?>(null) }
-    val appareilReidentif = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok) uriReidentif?.let { vm.reidentifier(fiche, it) }
-    }
-    val galerieReidentif = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let { vm.reidentifier(fiche, it) }
-    }
+    val photoReidentif = rememberPrisePhoto { vm.reidentifier(fiche, it) }
     var menuReidentif by remember { mutableStateOf(false) }
     val reidentification by vm.reidentification.collectAsStateWithLifecycle()
     val reidentificationEnCours by vm.reidentificationEnCours.collectAsStateWithLifecycle()
@@ -739,13 +691,23 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     val couleurVin = couleurPerso ?: appellation?.couleur
 
     val annee = millesime.toIntOrNull()?.takeIf { it in 1900..vm.anneeCourante }
+    /** La bouteille telle qu'elle est saisie à l'écran (sert à l'enregistrement et au calcul de garde). */
+    fun aEnregistrer() = fiche.bouteille.copy(
+        producteur = producteur.trim(), appellationId = appellation?.id,
+        millesime = annee, quantite = quantite, note = note.trim(),
+        cepagesPerso = cepagesPerso.trim(), vinification = vinification.trim(),
+        recompenses = recompenses.trim(), degre = degre.trim(), contenance = contenance.trim(),
+        notesDomaine = notesDomaine.trim(), couleurPerso = couleurPerso, texteLu = texteLu,
+        secondVin = secondVin,
+        boireDes = boireDes.toIntOrNull()?.takeIf { it in 1900..2200 },
+        boireAvant = boireAvant.toIntOrNull()?.takeIf { it in 1900..2200 },
+    )
     val photoChoisie by vm.photoChoisie.collectAsStateWithLifecycle()
     val photoInternet by vm.photoInternet.collectAsStateWithLifecycle()
     val infoPhoto by vm.infoPhoto.collectAsStateWithLifecycle()
-    val photo = remember(fiche, photoChoisie) {
-        photoChoisie?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
-            ?: fiche.jpeg?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
-            ?: fiche.bouteille.photo?.let { Photos.miniature(it, 900) }
+    // Photos décodées hors du fil d'affichage : l'écran ne se fige pas à l'ouverture de la fiche.
+    val photo by produceState<Bitmap?>(null, fiche, photoChoisie) {
+        value = withContext(Dispatchers.IO) { Photos.charger(photoChoisie ?: fiche.jpeg, fiche.bouteille.photo, 900) }
     }
 
     Column(
@@ -764,10 +726,8 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         }
         if (zoomOuvert) {
             // En plein écran, on recharge la photo en pleine résolution.
-            val grande = remember(fiche, photoChoisie) {
-                photoChoisie?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
-                    ?: fiche.jpeg?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
-                    ?: fiche.bouteille.photo?.let { android.graphics.BitmapFactory.decodeFile(it) }
+            val grande by produceState<Bitmap?>(null, fiche, photoChoisie) {
+                value = withContext(Dispatchers.IO) { Photos.charger(photoChoisie ?: fiche.jpeg, fiche.bouteille.photo, 1600) }
             }
             grande?.let { PhotoZoomable(it) { zoomOuvert = false } }
         }
@@ -789,9 +749,9 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             }
             Text("Photo", fontWeight = FontWeight.Bold)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                AssistChip(onClick = { Photos.nouvelleUri(contexteFiche).also { uriNouvellePhoto = it; appareilFiche.launch(it) } },
+                AssistChip(onClick = nouvellePhoto.appareil,
                     label = { Text("📷 Reprendre") })
-                AssistChip(onClick = { galerieFiche.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                AssistChip(onClick = nouvellePhoto.galerie,
                     label = { Text("🖼 Galerie") })
                 AssistChip(onClick = { vm.chercherPhoto(fiche.codeBarres, producteur, appellation?.nom) },
                     label = { Text("🌐 Internet") })
@@ -825,11 +785,11 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                                 style = MaterialTheme.typography.bodySmall)
                             Button(onClick = {
                                 menuReidentif = false
-                                Photos.nouvelleUri(contexteFiche).also { uriReidentif = it; appareilReidentif.launch(it) }
+                                photoReidentif.appareil()
                             }, modifier = Modifier.fillMaxWidth()) { Text("📷  Nouvelle photo de l'étiquette") }
                             OutlinedButton(onClick = {
                                 menuReidentif = false
-                                galerieReidentif.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                photoReidentif.galerie()
                             }, modifier = Modifier.fillMaxWidth()) { Text("🖼  Depuis une photo") }
                             OutlinedButton(onClick = { menuReidentif = false; vm.reidentifier(fiche, null) },
                                 modifier = Modifier.fillMaxWidth()) { Text("↻  Relire l'étiquette déjà scannée") }
@@ -915,14 +875,11 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         }
         }
 
-        val facteur = Garde.facteurContenance(contenance)
-        val des = boireDes.toIntOrNull()?.takeIf { it in 1900..2200 }
-        val avant = boireAvant.toIntOrNull()?.takeIf { it in 1900..2200 }
-        // Même calcul que dans la cave : fenêtre perso si elle est remplie, sinon garde type de l'appellation.
-        val conseilBouteille = if (des != null && avant != null) Garde.conseilFenetre(des, avant, vm.anneeCourante)
-            else appellation?.let { Garde.conseil(it, annee, vm.anneeCourante, facteur * (if (secondVin) Garde.FACTEUR_SECOND_VIN else 1.0)) }
+        // Exactement le calcul de la cave (BouteilleCave.conseil), appliqué à la fiche telle qu'elle est saisie.
+        val enCours = aEnregistrer()
+        val conseilBouteille = enCours.conseil(vm.anneeCourante)
         conseilBouteille?.let { ResumeGarde(it) }
-        conseilBouteille?.let { c -> CourbeApogee(c, annee ?: des ?: vm.anneeCourante, vm.anneeCourante) }
+        conseilBouteille?.let { c -> CourbeApogee(c, annee ?: enCours.boireDes ?: vm.anneeCourante, vm.anneeCourante) }
 
         // ---- Rubriques repliables, sur le modèle des fiches de vin des guides.
         val ap = appellation
@@ -1021,7 +978,8 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 onClick = {
                     val url = "https://www.google.com/search?q=" +
                         java.net.URLEncoder.encode("site:larvf.com $recherche", "UTF-8")
-                    contexte.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                    // runCatching : pas de plantage si aucun navigateur n'est installé.
+                    runCatching { contexte.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
                 },
                 enabled = recherche.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
@@ -1046,18 +1004,6 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             }
         }
         var doublon by remember { mutableStateOf<BouteilleCave?>(null) }
-        val aEnregistrer = {
-            fiche.bouteille.copy(
-                        producteur = producteur.trim(), appellationId = appellation?.id,
-                        millesime = annee, quantite = quantite, note = note.trim(),
-                        cepagesPerso = cepagesPerso.trim(), vinification = vinification.trim(),
-                        recompenses = recompenses.trim(), degre = degre.trim(), contenance = contenance.trim(),
-                        notesDomaine = notesDomaine.trim(), couleurPerso = couleurPerso, texteLu = texteLu,
-                        secondVin = secondVin,
-                        boireDes = boireDes.toIntOrNull()?.takeIf { it in 1900..2200 },
-                        boireAvant = boireAvant.toIntOrNull()?.takeIf { it in 1900..2200 },
-)
-        }
         doublon?.let { d ->
             AlertDialog(
                 onDismissRequest = { doublon = null },

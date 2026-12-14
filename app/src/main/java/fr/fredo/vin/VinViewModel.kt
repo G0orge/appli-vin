@@ -4,10 +4,14 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.fredo.vin.core.BouteilleCave
+import fr.fredo.vin.core.Garde
+import fr.fredo.vin.core.Identification
+import fr.fredo.vin.core.Producteurs
 import fr.fredo.vin.core.Reconnaissance
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,16 +49,18 @@ sealed interface Ecran {
 
 class VinViewModel(app: Application) : AndroidViewModel(app) {
     private val depot = DepotCave(app)
+    /** Une seule écriture à la fois, dans l'ordre des modifications : la dernière version de la cave gagne toujours. */
+    private val ecriture = Dispatchers.IO.limitedParallelism(1)
     val anneeCourante: Int = Year.now().value
 
     private val _cave = MutableStateFlow<List<BouteilleCave>>(emptyList())
     val cave: StateFlow<List<BouteilleCave>> = _cave
 
     /** Action du bouton 💾 de la barre du haut (fiche en mode édition), null s'il n'y a rien à enregistrer. */
-    var actionEnregistrer by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+    var actionEnregistrer by mutableStateOf<(() -> Unit)?>(null)
 
     /** Action du bouton ✏️ Modifier de la barre du haut (fiche verrouillée). */
-    var actionModifier by androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null)
+    var actionModifier by mutableStateOf<(() -> Unit)?>(null)
 
     private val _ecran = MutableStateFlow<Ecran>(Ecran.Cave)
     val ecran: StateFlow<Ecran> = _ecran
@@ -99,7 +105,13 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     init {
         verifierMiseAJour(manuel = false)
         viewModelScope.launch {
-            _cave.value = withContext(Dispatchers.IO) { runCatching { depot.charger() }.getOrDefault(emptyList()) }
+            withContext(Dispatchers.IO) { Photos.nettoyerPrises(getApplication()) }
+            _cave.value = withContext(Dispatchers.IO) {
+                runCatching { depot.charger() }.getOrElse {
+                    _infoMaj.value = "La cave n'a pas pu être lue. Une copie du fichier a été mise de côté (cave-illisible)."
+                    emptyList()
+                }
+            }
         }
     }
 
@@ -178,7 +190,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                     millesime = id.millesime,
                     texteLu = id.texteLu,
                     degre = id.degre.orEmpty(),
-                    secondVin = fr.fredo.vin.core.Garde.estSecondVin(id.producteur + " " + id.texteLu),
+                    secondVin = Garde.estSecondVin(id.producteur + " " + id.texteLu),
                     contenance = id.contenance ?: "75 cl",
                 )
                 val fiche = Ecran.Fiche(brouillon, nouvelle = true, jpeg = premiere.jpeg,
@@ -193,9 +205,9 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------ Relancer l'identification depuis la fiche
 
-    private val _reidentification = MutableStateFlow<fr.fredo.vin.core.Identification?>(null)
+    private val _reidentification = MutableStateFlow<Identification?>(null)
     /** Résultat d'une nouvelle identification, à reporter dans la fiche en cours d'édition. */
-    val reidentification: StateFlow<fr.fredo.vin.core.Identification?> = _reidentification
+    val reidentification: StateFlow<Identification?> = _reidentification
     private val _reidentificationEnCours = MutableStateFlow(false)
     val reidentificationEnCours: StateFlow<Boolean> = _reidentificationEnCours
 
@@ -215,10 +227,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     fiche.bouteille.texteLu.lines().filter { it.isNotBlank() }.ifEmpty {
                         val octets = _photoChoisie.value ?: fiche.jpeg
-                        val image = withContext(Dispatchers.IO) {
-                            octets?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
-                                ?: fiche.bouteille.photo?.let { android.graphics.BitmapFactory.decodeFile(it) }
-                        }
+                        val image = withContext(Dispatchers.IO) { Photos.charger(octets, fiche.bouteille.photo, 1600) }
                         image?.let { LecteurEtiquette.lire(it).lignes } ?: emptyList()
                     }
                 }
@@ -240,7 +249,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     fun reidentificationAppliquee() { _reidentification.value = null }
 
     /** Domaines connus + noms déjà saisis dans la cave : servent à corriger les fautes de lecture. */
-    private fun nomsConnus(): List<String> = fr.fredo.vin.core.Producteurs.connus + _cave.value.map { it.producteur }
+    private fun nomsConnus(): List<String> = Producteurs.connus + _cave.value.map { it.producteur }
 
     private fun erreurLecture(e: Exception) {
         _ecran.value = Ecran.Erreur("Je n'ai pas réussi à lire la photo (${e.message ?: e.javaClass.simpleName}). Réessaie avec l'étiquette bien à plat et éclairée.")
@@ -349,7 +358,9 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun mettreAJour(nouvelle: List<BouteilleCave>) {
         _cave.value = nouvelle
-        viewModelScope.launch(Dispatchers.IO) { depot.sauver(nouvelle) }
+        viewModelScope.launch(ecriture) {
+            runCatching { depot.sauver(nouvelle) }.onFailure { _infoMaj.value = "Enregistrement impossible : ${it.message}" }
+        }
     }
 
     private fun nouvelleBouteille() = BouteilleCave(
