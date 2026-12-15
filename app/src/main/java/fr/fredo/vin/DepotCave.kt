@@ -54,6 +54,7 @@ class DepotCave(context: Context) {
                 // Anciennes fiches : on repère les seconds vins connus d'après leur nom.
                 secondVin = if (o.has("secondVin")) o.getBoolean("secondVin")
                     else Garde.estSecondVin(o.optString("producteur")),
+                noteSur100 = if (o.has("noteSur100")) o.getInt("noteSur100") else null,
             )
         }
     }
@@ -94,6 +95,7 @@ class DepotCave(context: Context) {
                 b.boireDes?.let { put("boireDes", it) }
                 b.boireAvant?.let { put("boireAvant", it) }
                 put("secondVin", b.secondVin)
+                b.noteSur100?.let { put("noteSur100", it) }
             })
         }
         return tableau.toString(1)

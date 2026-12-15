@@ -387,7 +387,10 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
                                 style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Encre)
                         }
                     }
-                    conseil?.let { Box(Modifier.padding(top = 4.dp)) { Pastille(it.statut, it.anneesAAttendre) } }
+                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        conseil?.let { Pastille(it.statut, it.anneesAAttendre) }
+                        b.noteSur100?.let { NoteSur100(it) }
+                    }
                 }
                 // Compteur en colonne étroite (+ / nombre / −) pour laisser la place au nom du vin.
                 Column(
@@ -430,6 +433,20 @@ private fun Pastille(statut: StatutGarde, attendre: Int) {
     Surface(color = couleurStatut(statut), shape = CircleShape) {
         Text(texte, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(10.dp, 3.dp))
+    }
+}
+
+/** Ma note sur 100, en pastille sobre : fond encre, chiffre or. */
+@Composable
+private fun NoteSur100(note: Int, grande: Boolean = false) {
+    Surface(color = Encre, shape = CircleShape) {
+        Row(Modifier.padding(horizontal = if (grande) 12.dp else 9.dp, vertical = if (grande) 5.dp else 3.dp),
+            verticalAlignment = Alignment.Bottom) {
+            Text("$note", color = Or, fontWeight = FontWeight.ExtraBold,
+                style = if (grande) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelMedium)
+            Text("/100", color = Color.White.copy(alpha = 0.8f),
+                style = if (grande) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelSmall)
+        }
     }
 }
 
@@ -591,7 +608,10 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
                             Text(b.titre, fontWeight = FontWeight.Bold)
                             Text(listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall)
-                            c?.let { Pastille(it.statut, it.anneesAAttendre) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                c?.let { Pastille(it.statut, it.anneesAAttendre) }
+                                b.noteSur100?.let { NoteSur100(it) }
+                            }
                         }
                         Text("× ${b.quantite}", style = MaterialTheme.typography.titleMedium)
                     }
@@ -674,6 +694,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     var degre by remember(fiche) { mutableStateOf(fiche.bouteille.degre) }
     var contenance by remember(fiche) { mutableStateOf(fiche.bouteille.contenance) }
     var secondVin by remember(fiche) { mutableStateOf(fiche.bouteille.secondVin) }
+    var noteSur100 by remember(fiche) { mutableStateOf(fiche.bouteille.noteSur100?.toString().orEmpty()) }
     var boireDes by remember(fiche) { mutableStateOf(fiche.bouteille.boireDes?.toString().orEmpty()) }
     var boireAvant by remember(fiche) { mutableStateOf(fiche.bouteille.boireAvant?.toString().orEmpty()) }
     var notesDomaine by remember(fiche) { mutableStateOf(fiche.bouteille.notesDomaine) }
@@ -711,6 +732,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         recompenses = recompenses.trim(), degre = degre.trim(), contenance = contenance.trim(),
         notesDomaine = notesDomaine.trim(), couleurPerso = couleurPerso, texteLu = texteLu,
         secondVin = secondVin,
+        noteSur100 = noteSur100.toIntOrNull()?.coerceIn(0, 100),
         boireDes = boireDes.toIntOrNull()?.takeIf { it in 1900..2200 },
         boireAvant = boireAvant.toIntOrNull()?.takeIf { it in 1900..2200 },
     )
@@ -752,6 +774,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                     Text(listOfNotNull(appellation?.libelle, annee?.toString()).joinToString(" · "))
                     Text("$quantite bouteille${if (quantite > 1) "s" else ""} en cave", style = MaterialTheme.typography.bodySmall)
                 }
+                noteSur100.toIntOrNull()?.let { NoteSur100(it, grande = true) }
             }
         } else {
             // ---- Mode édition
@@ -868,6 +891,13 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             label = { Text(if (secondVin) "✓ Second vin du château (garde plus courte)" else "Second vin du château ?") },
             shape = CircleShape,
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Encre, selectedLabelColor = Color.White),
+        )
+        OutlinedTextField(
+            noteSur100, { s -> noteSur100 = s.filter(Char::isDigit).take(3).let { t -> if ((t.toIntOrNull() ?: 0) > 100) "100" else t } },
+            Modifier.fillMaxWidth(), singleLine = true,
+            label = { Text("Ma note (sur 100)") },
+            supportingText = { Text("Les vins bien notés sont proposés en premier dans Mets & vins.") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
         Text("Contenant", fontWeight = FontWeight.Bold)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

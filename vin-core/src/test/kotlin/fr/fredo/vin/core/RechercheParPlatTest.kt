@@ -68,4 +68,28 @@ class RechercheParPlatTest {
         val magnum = Garde.conseil(ap, 2015, 2026, Garde.facteurContenance("150 cl"))
         assertTrue(magnum.boireAvant!! > normal.boireAvant!!)
     }
+
+    @Test
+    fun `a maturite egale le vin le mieux note est propose en premier`() {
+        val cave = listOf(
+            BouteilleCave("sans-note", 0, null, "A", ap("Pauillac").id, 2012, 1),
+            BouteilleCave("moyen", 0, null, "B", ap("Pauillac").id, 2012, 1, noteSur100 = 84),
+            BouteilleCave("top", 0, null, "C", ap("Pauillac").id, 2012, 1, noteSur100 = 95),
+            BouteilleCave("jeune-top", 0, null, "D", ap("Pauillac").id, 2023, 1, noteSur100 = 99),
+        )
+        val r = RechercheParPlat.chercher("gigot d'agneau", cave, 2026)
+        assertEquals(listOf("top", "moyen", "sans-note", "jeune-top"), r.dansLaCave.map { it.id })
+    }
+
+    @Test
+    fun `classement par note`() {
+        val cave = listOf(
+            BouteilleCave("a", 0, null, "A", ap("Pauillac").id, 2012, 1, noteSur100 = 91),
+            BouteilleCave("b", 0, null, "B", ap("Pauillac").id, 2012, 1),
+            BouteilleCave("c", 0, null, "C", ap("Pauillac").id, 2012, 1, noteSur100 = 96),
+        )
+        val g = Cave.grouper(cave, Cave.Classement.NOTE, 2026)
+        assertEquals(listOf("c", "a", "b"), g.flatMap { it.second }.map { it.id })
+        assertTrue(g.first().first.startsWith("Exceptionnel"))
+    }
 }

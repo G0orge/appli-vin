@@ -26,6 +26,8 @@ data class BouteilleCave(
     val boireAvant: Int? = null,
     /** Second vin d'un château : garde plus courte que celle du grand vin. */
     val secondVin: Boolean = false,
+    /** Ma note de dégustation, sur 100 (null : pas encore noté). Les vins bien notés sont proposés en premier. */
+    val noteSur100: Int? = null,
 ) {
     val appellation: Appellation? get() = appellationId?.let(BaseAppellations::parId)
 
@@ -59,7 +61,7 @@ object Cave {
         )
 
     enum class Classement(val libelle: String) {
-        URGENCE("À boire d'abord"), APPELLATION("Appellation"), COULEUR("Couleur"), MILLESIME("Millésime"),
+        URGENCE("À boire d'abord"), NOTE("Mieux notés"), APPELLATION("Appellation"), COULEUR("Couleur"), MILLESIME("Millésime"),
     }
 
     /** Groupes (titre, bouteilles) pour l'affichage ; dans chaque groupe, les plus urgentes d'abord. */
@@ -82,6 +84,10 @@ object Cave {
                 .groupBy { it.conseil(anneeCourante)?.statut ?: StatutGarde.INCONNU }
                 .entries.sortedBy { ordre.indexOf(it.key) }
                 .map { (st, l) -> st.libelle to l }
+            Classement.NOTE -> filtree
+                .sortedWith(compareByDescending<BouteilleCave> { it.noteSur100 ?: -1 }.thenBy { it.titre })
+                .groupBy { trancheNote(it.noteSur100) }.entries
+                .map { (t, l) -> t to l }
             Classement.APPELLATION -> par({ it.appellation?.nom }, { it }, "Appellation inconnue")
             Classement.COULEUR -> par({ it.couleur }, { it.libelle }, "Couleur inconnue")
             Classement.MILLESIME -> par({ it.millesime }, { it.toString() }, "Sans millésime", decroissant = true)
@@ -90,6 +96,16 @@ object Cave {
             val n = totalBouteilles(l)
             "$titre · $n bouteille${if (n > 1) "s" else ""}" to l
         }
+    }
+
+    /** Tranches de notes pour le classement « Mieux notés ». */
+    fun trancheNote(note: Int?): String = when {
+        note == null -> "Pas encore noté"
+        note >= 95 -> "Exceptionnel · 95 et plus"
+        note >= 90 -> "Excellent · 90 à 94"
+        note >= 85 -> "Très bon · 85 à 89"
+        note >= 80 -> "Bon · 80 à 84"
+        else -> "Moins de 80"
     }
 
     fun totalBouteilles(cave: List<BouteilleCave>): Int = cave.sumOf { it.quantite }
@@ -105,6 +121,7 @@ object Cave {
             } ?: "garde inconnue"
             listOf(b.titre, listOfNotNull(b.appellation?.nom, b.couleur?.libelle?.lowercase()).joinToString(" "),
                 b.millesime?.toString() ?: "sans millésime", "${b.quantite} × ${b.contenance}", garde)
+                .plus(listOfNotNull(b.noteSur100?.let { "ma note $it/100" }))
                 .joinToString(" | ")
         }
 

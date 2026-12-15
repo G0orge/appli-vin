@@ -190,7 +190,10 @@ object RechercheParPlat {
                         StatutGarde.PASSE, StatutGarde.INCONNU -> 1
                         else -> 2 // trop jeune : en dernier
                     }
-                }.thenBy { rangStyle[it.appellation!!.style] }
+                }
+                    // À maturité égale, mes vins les mieux notés passent devant.
+                    .thenByDescending { it.noteSur100 ?: -1 }
+                    .thenBy { rangStyle[it.appellation!!.style] }
                     .thenBy { it.conseil(anneeCourante)?.boireAvant ?: Int.MAX_VALUE },
             )
         return ResultatPlat(trouvees, dansLaCave, styles)
