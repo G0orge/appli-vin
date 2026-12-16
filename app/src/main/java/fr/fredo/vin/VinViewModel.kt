@@ -76,7 +76,20 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     private val _infoMaj = MutableStateFlow<String?>(null)
     val infoMaj: StateFlow<String?> = _infoMaj
 
+    /** Téléchargement de la nouvelle version en cours (le bouton « Mettre à jour » affiche l'attente). */
+    private val _telechargementMaj = MutableStateFlow(false)
+    val telechargementMaj: StateFlow<Boolean> = _telechargementMaj
+    private var derniereVerification = 0L
+
+    /** À chaque retour dans l'appli : nouvelle vérification, au plus toutes les 10 minutes. */
+    fun verifierAuRetour() {
+        val maintenant = System.currentTimeMillis()
+        if (_maj.value != null || maintenant - derniereVerification < 10 * 60 * 1000) return
+        verifierMiseAJour(manuel = false)
+    }
+
     fun verifierMiseAJour(manuel: Boolean) {
+        derniereVerification = System.currentTimeMillis()
         viewModelScope.launch {
             if (manuel) _infoMaj.value = "Recherche d'une mise à jour…"
             try {
@@ -91,14 +104,19 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     fun installerMiseAJour() {
         val v = _maj.value ?: return
+        if (_telechargementMaj.value) return
         viewModelScope.launch {
-            _infoMaj.value = "Téléchargement de la version ${v.numero}…"
+            _telechargementMaj.value = true
+            annoncer("Téléchargement de la version ${v.numero}…")
             try {
                 val apk = withContext(Dispatchers.IO) { MiseAJour.telecharger(getApplication(), v) }
                 _infoMaj.value = null
                 MiseAJour.installer(getApplication(), apk)
             } catch (e: Exception) {
                 _infoMaj.value = "Téléchargement impossible : ${e.message}"
+                annoncer(_infoMaj.value)
+            } finally {
+                _telechargementMaj.value = false
             }
         }
     }
@@ -155,7 +173,6 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
-        verifierMiseAJour(manuel = false)
         viewModelScope.launch {
             withContext(Dispatchers.IO) { Photos.nettoyerPrises(getApplication()) }
             _cave.value = withContext(Dispatchers.IO) {
