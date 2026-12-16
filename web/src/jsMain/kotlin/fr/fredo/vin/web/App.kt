@@ -102,18 +102,21 @@ object App {
             else -> "Ma cave"
         })
         val actions = barre.add("div", "actions")
+        // Nouvelle version : un bouton doré bien visible, en un seul geste.
+        if (e.estOnglet) majDisponible?.let { installer ->
+            actions.add("button", "btn-maj") {
+                setAttribute("type", "button")
+                innerHTML = Icones.MAJ
+                add("span", null, " Mettre à jour")
+                clic { textContent = "Mise à jour…"; installer() }
+            }
+        }
         if (e.estOnglet) menuPrincipal(actions)
         if (e is Ecran.Fiche) {
             if (e.etat.edition) actions.bouton("💾 Enregistrer", "btn plein petit") { e.etat.enregistrer() }
             else actions.bouton("✏️ Modifier", "btn plein petit") { e.etat.edition = true; rafraichir() }
         }
         val contenu = racine.add("main", if (e.estOnglet) "contenu avec-onglets" else "contenu")
-        majDisponible?.let { installer ->
-            contenu.add("div", "bandeau-maj") {
-                add("span", null, "Nouvelle version disponible")
-                bouton("Installer", "btn plein petit") { installer() }
-            }
-        }
         when (e) {
             Ecran.Cave -> ecranCave(contenu)
             Ecran.Accords -> ecranAccords(contenu)

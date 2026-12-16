@@ -277,3 +277,8 @@ h4 { margin: 12px 0 4px; font-size: 15px; }
 .ligne-sortie-texte { flex: 1; min-width: 0; }
 .petit-lien { min-height: 36px; padding: 4px 0; font-size: 14px; color: var(--gris); justify-content: flex-start; }
 .vin-corps.centre-v { align-items: center; }
+.btn-maj {
+  display: inline-flex; align-items: center; height: 36px; padding: 0 12px; border: 0; border-radius: 18px;
+  background: var(--or); color: var(--encre); font-weight: 700; font-size: 14px; white-space: nowrap;
+}
+.btn-maj svg { width: 18px; height: 18px; }

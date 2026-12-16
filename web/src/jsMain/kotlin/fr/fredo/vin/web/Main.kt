@@ -30,8 +30,15 @@ private fun enregistrerServiceWorker() {
                 if (nouveau.state == "installed" && sw.controller != null) proposer(nouveau)
             })
         })
-        // Vérifie s'il y a du nouveau à chaque retour dans l'appli.
-        window.document.addEventListener("visibilitychange", { if (window.document.asDynamic().visibilityState == "visible") reg.update() })
+        // Vérifie s'il y a du nouveau à chaque retour dans l'appli, au plus toutes les 10 minutes.
+        var derniere = kotlin.js.Date.now()
+        window.document.addEventListener("visibilitychange", {
+            val maintenant = kotlin.js.Date.now()
+            if (window.document.asDynamic().visibilityState == "visible" && App.majDisponible == null && maintenant - derniere >= 10 * 60 * 1000) {
+                derniere = maintenant
+                reg.update()
+            }
+        })
     }, { _: dynamic -> })
     var recharge = false
     sw.addEventListener("controllerchange", {
