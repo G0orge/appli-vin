@@ -1,0 +1,42 @@
+name: Appli iPhone (web)
+
+# Construit l'appli web installable (iPhone) et la publie gratuitement sur GitHub Pages :
+# https://g0orge.github.io/appli-vin/
+on:
+  push:
+    branches: [sans-cle-et-cave, claude/project-thread-9pekq0]
+    paths: ['web/**', 'vin-core/src/**', '.github/workflows/web.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: appli-web
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests du coeur, version web (mêmes tests qu'Android)
+        run: ./gradlew -p web jsNodeTest
+      - name: Construire l'appli web
+        run: web/assembler.sh "${GITHUB_SHA::7}"
+      - name: Publier sur GitHub Pages (branche gh-pages)
+        run: |
+          cd web/site
+          touch .nojekyll
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" \
+            commit -q -m "Appli web ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages

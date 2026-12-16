@@ -1,0 +1,396 @@
+package fr.fredo.vin.web
+
+import fr.fredo.vin.core.BouteilleCave
+import fr.fredo.vin.core.Cave
+import fr.fredo.vin.core.Couleur
+import fr.fredo.vin.core.Garde
+import fr.fredo.vin.core.Identification
+import fr.fredo.vin.core.Producteurs
+import fr.fredo.vin.core.Reconnaissance
+import kotlinx.browser.document
+import kotlinx.browser.window
+import kotlinx.coroutines.launch
+import org.w3c.dom.HTMLCanvasElement
+import org.w3c.dom.HTMLElement
+import org.w3c.dom.HTMLInputElement
+import org.w3c.dom.url.URL
+import org.w3c.files.Blob
+import org.w3c.files.File
+import org.w3c.files.get
+import kotlin.js.Date
+
+sealed class Ecran {
+    object Cave : Ecran()
+    object Accords : Ecran()
+    object Stats : Ecran()
+    class Lecture(val apercu: String, var message: String) : Ecran()
+    /** Après la 1re photo : 2 = autre côté de l'étiquette, 3 = contre-étiquette. */
+    class PhotoSuivante(
+        val apercu: String, val jpeg: Blob, val lignes: List<String>, val numero: Int, val parPhoto: List<List<String>>,
+    ) : Ecran()
+    class Fiche(val etat: EtatFiche) : Ecran()
+    class Erreur(val message: String) : Ecran()
+
+    val estOnglet get() = this is Cave || this is Accords || this is Stats
+}
+
+object App {
+    val annee: Int = Date().getFullYear()
+    var cave: List<BouteilleCave> = emptyList()
+    var ecran: Ecran = Ecran.Cave
+    private var origine: Ecran? = null
+    var majDisponible: (() -> Unit)? = null
+
+    // État de l'écran Ma cave
+    var classement = Cave.Classement.URGENCE
+    var couleurFiltre: Couleur? = null
+    var ongletBus = false
+    var recherche = ""
+    var afficherTri = false
+    // État de Mets & vins
+    var plat = ""
+
+    private lateinit var racine: HTMLElement
+
+    fun demarrer() {
+        racine = document.getElementById("app") as HTMLElement
+        afficher()
+        portee.launch {
+            cave = runCatching { Stockage.chargerCave() }.getOrElse {
+                annoncer("La cave n'a pas pu être lue : ${it.message}")
+                emptyList()
+            }
+            afficher()
+        }
+    }
+
+    // ------------------------------------------------ Navigation
+
+    fun aller(e: Ecran, garderDefilement: Boolean = false) {
+        val memeEcran = e::class == ecran::class
+        ecran = e
+        val y = window.scrollY
+        afficher()
+        window.scrollTo(0.0, if (garderDefilement && memeEcran) y else 0.0)
+    }
+
+    fun rafraichir() = aller(ecran, garderDefilement = true)
+
+    fun allerALaCave() { origine = null; aller(Ecran.Cave) }
+    fun ouvrir(b: BouteilleCave, depuis: Ecran? = null) {
+        origine = depuis
+        aller(Ecran.Fiche(EtatFiche(b, nouvelle = false)))
+    }
+
+    fun retour() {
+        val o = origine
+        origine = null
+        if (ecran is Ecran.Fiche && o != null) aller(o) else allerALaCave()
+    }
+
+    fun afficher() {
+        racine.vider()
+        val e = ecran
+        val barre = racine.add("header", "barre")
+        if (!e.estOnglet) barre.bouton("‹ Retour", "lien-retour") { retour() }
+        barre.add("h1", null, when (e) {
+            is Ecran.Fiche -> if (e.etat.nouvelle) "Nouvelle bouteille" else "Ma bouteille"
+            Ecran.Accords -> "Mets & vins"
+            Ecran.Stats -> "Statistiques"
+            is Ecran.Lecture, is Ecran.PhotoSuivante -> "Scanner une étiquette"
+            else -> "Ma cave"
+        })
+        val actions = barre.add("div", "actions")
+        if (e.estOnglet) menuPrincipal(actions)
+        if (e is Ecran.Fiche) {
+            if (e.etat.edition) actions.bouton("💾 Enregistrer", "btn plein petit") { e.etat.enregistrer() }
+            else actions.bouton("✏️ Modifier", "btn plein petit") { e.etat.edition = true; rafraichir() }
+        }
+        val contenu = racine.add("main", if (e.estOnglet) "contenu avec-onglets" else "contenu")
+        majDisponible?.let { installer ->
+            contenu.add("div", "bandeau-maj") {
+                add("span", null, "Nouvelle version disponible")
+                bouton("Installer", "btn plein petit") { installer() }
+            }
+        }
+        when (e) {
+            Ecran.Cave -> ecranCave(contenu)
+            Ecran.Accords -> ecranAccords(contenu)
+            Ecran.Stats -> ecranStats(contenu)
+            is Ecran.Lecture -> ecranLecture(contenu, e)
+            is Ecran.PhotoSuivante -> ecranPhotoSuivante(contenu, e)
+            is Ecran.Fiche -> ecranFiche(contenu, e.etat)
+            is Ecran.Erreur -> contenu.add("div", "centre") {
+                add("p", null, e.message)
+                bouton("Retour à la cave", "btn plein") { allerALaCave() }
+            }
+        }
+        if (e.estOnglet) barreOnglets(racine, e)
+    }
+
+    private fun barreOnglets(parent: HTMLElement, e: Ecran) {
+        val nav = parent.add("nav", "onglets")
+        fun onglet(libelle: String, icone: String, cible: Ecran) {
+            nav.add("button", if (e == cible) "onglet actif" else "onglet") {
+                setAttribute("type", "button")
+                innerHTML = icone
+                add("span", null, libelle)
+                clic { if (e != cible) { origine = null; aller(cible) } }
+            }
+        }
+        onglet("Ma cave", Icones.VERRE, Ecran.Cave)
+        onglet("Mets & vins", Icones.COUVERTS, Ecran.Accords)
+        onglet("Statistiques", Icones.STATS, Ecran.Stats)
+    }
+
+    private fun menuPrincipal(parent: HTMLElement) {
+        val ancre = parent.add("div", "menu-ancre")
+        ancre.add("button", "icone-btn") {
+            setAttribute("type", "button"); setAttribute("aria-label", "Menu")
+            innerHTML = Icones.MENU
+            clic {
+                document.querySelector(".menu")?.let { it.remove(); return@clic }
+                val menu = ancre.add("div", "menu")
+                fun ligne(texte: String, action: () -> Unit) = menu.add("button", "menu-ligne", texte) {
+                    setAttribute("type", "button"); clic { menu.remove(); action() }
+                }
+                ligne("Sauvegarder ma cave") { sauvegarder() }
+                ligne("Restaurer une sauvegarde") { restaurer() }
+                ligne("Partager la liste de ma cave") { partagerListe() }
+                ligne("Installer sur l'iPhone") { aideInstallation() }
+                document.addEventListener("click", { menu.remove() }, js("({ once: true })"))
+            }
+        }
+    }
+
+    // ------------------------------------------------ Cave : modifications
+
+    fun mettreAJour(nouvelle: List<BouteilleCave>) {
+        cave = nouvelle
+        portee.launch {
+            runCatching { Stockage.sauverCave(nouvelle) }.onFailure { annoncer("Enregistrement impossible : ${it.message}") }
+        }
+    }
+
+    fun changerQuantite(id: String, delta: Int) {
+        mettreAJour(cave.map { if (it.id == id) it.copy(quantite = maxOf(0, it.quantite + delta)) else it })
+        rafraichir()
+    }
+
+    fun supprimer(b: BouteilleCave) {
+        portee.launch {
+            Stockage.supprimerPhoto(b.photo)
+            Photos.oublier(b.photo)
+            mettreAJour(cave.filterNot { it.id == b.id })
+            allerALaCave()
+        }
+    }
+
+    /** Domaines connus + noms déjà saisis dans la cave : servent à corriger les fautes de lecture. */
+    fun nomsConnus(): List<String> = Producteurs.connus + cave.map { it.producteur }
+
+    fun nouvelleBouteille() = BouteilleCave(
+        id = nouvelId(), ajouteeLe = Date.now().toLong(), photo = null,
+        producteur = "", appellationId = null, millesime = null, quantite = 1,
+    )
+
+    private fun nouvelId(): String =
+        runCatching { window.asDynamic().crypto.randomUUID() as String }.getOrNull()
+            ?: (Date.now().toLong().toString(36) + kotlin.random.Random.nextLong().toString(36))
+
+    // ------------------------------------------------ Photos
+
+    /** Ouvre l'appareil photo (ou la photothèque) de l'iPhone. */
+    fun choisirPhoto(appareil: Boolean, suite: (File) -> Unit) {
+        val input = document.createElement("input") as HTMLInputElement
+        input.type = "file"
+        input.accept = "image/*"
+        if (appareil) input.setAttribute("capture", "environment")
+        input.style.display = "none"
+        input.addEventListener("change", {
+            input.files?.get(0)?.let(suite)
+            input.remove()
+        })
+        document.body!!.appendChild(input)
+        input.click()
+    }
+
+    fun menuAjout() {
+        dialogue("Ajouter une bouteille") { fermer ->
+            bouton("📷  Scanner une étiquette", "btn plein large") { fermer(); choisirPhoto(true) { analyser(it) } }
+            bouton("🖼  Depuis une photo", "btn large") { fermer(); choisirPhoto(false) { analyser(it) } }
+            bouton("✏️  Saisir à la main", "btn large") { fermer(); aller(Ecran.Fiche(EtatFiche(nouvelleBouteille(), nouvelle = true))) }
+            bouton("Annuler", "btn texte") { fermer() }
+        }
+    }
+
+    private suspend fun lirePhoto(fichier: Blob, apercu: String?): Triple<HTMLCanvasElement, Blob, List<String>> {
+        val toile = Photos.preparer(fichier)
+        val jpeg = Photos.jpeg(toile)
+        val lecture = Ecran.Lecture(apercu ?: URL.createObjectURL(jpeg), "Lecture de l'étiquette…")
+        aller(lecture)
+        val lignes = Lecteur.lire(toile) { m ->
+            lecture.message = m
+            document.querySelector(".lecture-message")?.textContent = m
+        }
+        return Triple(toile, jpeg, lignes)
+    }
+
+    /** 1re photo (étiquette) : on la lit, puis on propose l'autre côté et la contre-étiquette. */
+    fun analyser(fichier: File) {
+        portee.launch {
+            try {
+                val (_, jpeg, lignes) = lirePhoto(fichier, null)
+                aller(Ecran.PhotoSuivante(URL.createObjectURL(jpeg), jpeg, lignes, 2, listOf(lignes)))
+            } catch (e: Throwable) {
+                erreurLecture(e)
+            }
+        }
+    }
+
+    /** Photo suivante ; fichier nul = continuer sans elle. */
+    fun completer(etape: Ecran.PhotoSuivante, fichier: File?) {
+        portee.launch {
+            try {
+                var e = etape
+                if (fichier != null) {
+                    val (_, _, l2) = lirePhoto(fichier, etape.apercu)
+                    e = Ecran.PhotoSuivante(etape.apercu, etape.jpeg, etape.lignes + l2, etape.numero + 1, etape.parPhoto + listOf(l2))
+                    if (etape.numero == 2) { aller(e); return@launch }
+                }
+                // Nom coupé en deux sur une bouteille ronde : on recolle les deux côtés, en tête de lecture.
+                val recolles = if (e.parPhoto.size >= 2) Reconnaissance.recollerPhotos(e.parPhoto[0], e.parPhoto[1]) else emptyList()
+                val id = Reconnaissance.identifier(recolles + e.lignes, annee, nomsConnus())
+                val brouillon = nouvelleBouteille().copy(
+                    producteur = id.producteur,
+                    appellationId = id.appellation?.id,
+                    millesime = id.millesime,
+                    texteLu = id.texteLu,
+                    degre = id.degre.orEmpty(),
+                    secondVin = Garde.estSecondVin(id.producteur + " " + id.texteLu),
+                    contenance = id.contenance ?: "75 cl",
+                )
+                aller(Ecran.Fiche(EtatFiche(brouillon, nouvelle = true, jpeg = e.jpeg, autresNoms = id.autresNoms)))
+            } catch (ex: Throwable) {
+                erreurLecture(ex)
+            }
+        }
+    }
+
+    /** Relit une photo (nouvelle) ou le texte déjà lu, pour la fiche en cours d'édition. */
+    suspend fun reidentifier(texteLu: String, fichier: File?, nouvellePhoto: (Blob) -> Unit): Identification? {
+        val lignes = if (fichier != null) {
+            val toile = Photos.preparer(fichier)
+            nouvellePhoto(Photos.jpeg(toile))
+            Lecteur.lire(toile)
+        } else texteLu.lines().filter { it.isNotBlank() }
+        if (lignes.isEmpty()) return null
+        return Reconnaissance.identifier(lignes, annee, nomsConnus())
+    }
+
+    private fun erreurLecture(e: Throwable) {
+        aller(Ecran.Erreur("Je n'ai pas réussi à lire la photo (${e.message ?: "erreur inconnue"}). " +
+            "Réessaie avec l'étiquette bien à plat et éclairée."))
+    }
+
+    // ------------------------------------------------ Sauvegarde, restauration, partage
+
+    fun sauvegardeAncienne(): Boolean {
+        val d = Reglages.derniereSauvegarde ?: return true
+        return Date.now() - d > 30.0 * 24 * 3600 * 1000
+    }
+
+    fun sauvegarder() {
+        if (cave.isEmpty()) { annoncer("La cave est vide : rien à sauvegarder."); return }
+        annoncer("Préparation de la sauvegarde…")
+        portee.launch {
+            try {
+                val zip = Sauvegarde.exporter(cave)
+                val nom = Sauvegarde.nomFichier()
+                val fichier = File(arrayOf(zip), nom, js("({ type: 'application/zip' })"))
+                val donnees: dynamic = js("({})")
+                donnees.files = arrayOf(fichier)
+                val partageFichiers = window.navigator.asDynamic().canShare?.let { window.navigator.asDynamic().canShare(donnees) as Boolean } ?: false
+                dialogue("Sauvegarde prête",
+                    "${cave.size} ${pluriel(cave.size, "vin")} avec leurs photos. Choisis « Enregistrer dans Fichiers », " +
+                        "Google Drive ou iCloud Drive. Ce fichier se restaure aussi dans l'appli Android.") { fermer ->
+                    if (partageFichiers) bouton("Enregistrer le fichier…", "btn plein large") {
+                        // Le partage doit partir directement du toucher : le fichier est donc préparé avant.
+                        window.navigator.asDynamic().share(donnees).then({ _: dynamic ->
+                            Reglages.derniereSauvegarde = Date.now(); fermer(); annoncer("Cave sauvegardée."); rafraichir()
+                        }, { _: dynamic -> })
+                    }
+                    bouton(if (partageFichiers) "Télécharger" else "Télécharger le fichier", if (partageFichiers) "btn large" else "btn plein large") {
+                        val a = document.createElement("a") as HTMLElement
+                        val url = URL.createObjectURL(zip)
+                        a.setAttribute("href", url)
+                        a.setAttribute("download", nom)
+                        document.body!!.appendChild(a)
+                        a.click()
+                        a.remove()
+                        window.setTimeout({ URL.revokeObjectURL(url) }, 60000)
+                        Reglages.derniereSauvegarde = Date.now()
+                        fermer(); rafraichir()
+                    }
+                    bouton("Annuler", "btn texte") { fermer() }
+                }
+            } catch (e: Throwable) {
+                annoncer("Sauvegarde impossible : ${e.message}")
+            }
+        }
+    }
+
+    fun restaurer() {
+        val input = document.createElement("input") as HTMLInputElement
+        input.type = "file"
+        input.accept = ".zip,application/zip"
+        input.style.display = "none"
+        input.addEventListener("change", {
+            val f = input.files?.get(0)
+            input.remove()
+            if (f != null) portee.launch {
+                try {
+                    val (nouvelle, photos) = Sauvegarde.importer(f)
+                    dialogue("Remplacer ta cave ?",
+                        "La sauvegarde contient ${nouvelle.size} ${pluriel(nouvelle.size, "vin")}. Elle remplacera les ${cave.size} vins actuels.") { fermer ->
+                        bouton("Restaurer", "btn plein large") {
+                            fermer()
+                            portee.launch {
+                                photos.forEach { (nom, blob) -> Stockage.enregistrerPhoto(nom, blob); Photos.oublier(nom) }
+                                mettreAJour(nouvelle.map { b -> if (b.photo != null && b.photo !in photos) b.copy(photo = null) else b })
+                                annoncer("Cave restaurée : ${nouvelle.size} ${pluriel(nouvelle.size, "vin")}.")
+                                allerALaCave()
+                            }
+                        }
+                        bouton("Annuler", "btn texte") { fermer() }
+                    }
+                } catch (e: Throwable) {
+                    annoncer("Restauration impossible : ${e.message}. Ta cave n'a pas été modifiée.")
+                }
+            }
+        })
+        document.body!!.appendChild(input)
+        input.click()
+    }
+
+    fun partagerListe() {
+        val texte = Cave.exporter(cave, annee)
+        val nav = window.navigator.asDynamic()
+        if (nav.share != null) {
+            val d: dynamic = js("({})")
+            d.title = "Ma cave"; d.text = texte
+            nav.share(d).catch { _: dynamic -> }
+        } else {
+            nav.clipboard?.writeText(texte)
+            annoncer("Liste copiée : colle-la dans un message.")
+        }
+    }
+
+    fun aideInstallation() {
+        dialogue("Installer l'appli sur l'iPhone",
+            "Dans Safari, touche le bouton Partager (carré avec une flèche), puis « Sur l'écran d'accueil ». " +
+                "L'appli s'ouvre ensuite en plein écran, fonctionne sans Internet et garde ta cave sur le téléphone.") { fermer ->
+            bouton("OK", "btn plein") { fermer() }
+        }
+    }
+}
