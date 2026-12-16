@@ -82,9 +82,12 @@ private fun resultats(zone: HTMLElement, input: HTMLInputElement) {
         }
     }
     zone.add("h3", "section", "Dans ta cave")
-    if (r.dansLaCave.isEmpty()) {
-        zone.add("p", null, "Aucune bouteille de ta cave ne correspond. Voici quoi acheter :")
-    } else r.dansLaCave.forEach { b ->
+    // Pas de vin idéal : à défaut, les bouteilles de la cave les plus proches des styles conseillés.
+    val proposees = r.dansLaCave.ifEmpty { r.aDefaut }
+    if (r.dansLaCave.isEmpty()) zone.add("p", null,
+        if (r.aDefaut.isNotEmpty()) "Aucune bouteille de ta cave n'est idéale. À défaut, voici celles qui s'en rapprochent le plus :"
+        else "Aucune bouteille de ta cave ne correspond. Voici quoi acheter :")
+    proposees.forEach { b ->
         val c = b.conseil(annee)
         zone.add("article", "vin-court") {
             style.background = fondCouleurVin(b.couleur)
