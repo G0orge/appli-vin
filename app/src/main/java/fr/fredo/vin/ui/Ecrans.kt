@@ -630,7 +630,17 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
             return@LazyColumn
         }
         if (resultat.familles.isNotEmpty()) {
-            item { Text("Compris : ${resultat.familles.joinToString(", ") { it.nom }}", style = MaterialTheme.typography.bodySmall) }
+            // Le principe de l'accord, comme l'expliquerait un sommelier.
+            items(resultat.familles.filter { it.conseil.isNotBlank() }, key = { "conseil-" + it.nom }) { fam ->
+                Column(
+                    Modifier.fillMaxWidth().background(Color.White, MaterialTheme.shapes.large).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(Modifier.width(28.dp).height(2.dp).background(Or))
+                    Text(fam.nom, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Text(fam.conseil, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
         }
         item {
             Text("Dans ta cave", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
@@ -668,7 +678,12 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
             Carte(sc.style.nom) {
                 Text(sc.pourquoi, style = MaterialTheme.typography.bodySmall)
                 Text("Par exemple : " + sc.appellations.joinToString(", ") { it.nom }, style = MaterialTheme.typography.bodyMedium)
-                Text("Service : ${sc.style.temperature} °C", style = MaterialTheme.typography.bodySmall)
+                Text("Service : ${sc.style.temperature} °C · ${sc.style.carafage}", style = MaterialTheme.typography.bodySmall)
+                val autres = sc.style.accords.map { it.plat }.filter { it !in sc.pourquoi }.take(4)
+                if (autres.isNotEmpty()) {
+                    Text("Ce vin va aussi avec : ${autres.joinToString(" · ")}", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }

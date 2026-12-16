@@ -29,7 +29,7 @@ class RechercheParPlatTest {
 
     @Test
     fun `pluriels et accents`() {
-        assertEquals("Fruits de mer", RechercheParPlat.familles("Huîtres").first().nom)
+        assertEquals("Huîtres et coquillages", RechercheParPlat.familles("Huîtres").first().nom)
         assertEquals("Chocolat", RechercheParPlat.familles("fondant au chocolat").last().nom)
         assertEquals(Styles.LIQUOREUX, RechercheParPlat.chercher("Roquefort", emptyList(), 2026).styles.first().style)
     }
@@ -91,5 +91,29 @@ class RechercheParPlatTest {
         val g = Cave.grouper(cave, Cave.Classement.NOTE, 2026)
         assertEquals(listOf("c", "a", "b"), g.flatMap { it.second }.map { it.id })
         assertTrue(g.first().first.startsWith("Exceptionnel"))
+    }
+
+    @Test
+    fun `les expressions l emportent sur les mots seuls`() {
+        fun noms(plat: String) = RechercheParPlat.familles(plat).map { it.nom }
+        assertEquals(listOf("Desserts crémeux et pâtisseries"), noms("crème brûlée"))
+        assertEquals(listOf("Desserts aux agrumes"), noms("tarte au citron"))
+        assertEquals(listOf("Soupe de poisson"), noms("soupe de poisson"))
+        assertEquals(listOf("Poisson fumé et caviar"), noms("saumon fumé"))
+        assertTrue("Plats à la crème" in noms("poulet à la crème"))
+    }
+
+    @Test
+    fun `nouveaux plats reconnus avec un conseil`() {
+        listOf("rognons", "sushi", "curry", "tiramisu", "asperges", "omelette", "lapin", "tapas", "fraises", "risotto", "escargots").forEach { p ->
+            val f = RechercheParPlat.familles(p)
+            assertTrue(f.isNotEmpty(), p)
+            assertTrue(f.all { it.conseil.isNotBlank() }, p)
+        }
+    }
+
+    @Test
+    fun `chaque style a au moins 8 accords`() {
+        Styles.tous.forEach { assertTrue(it.accords.size >= 8, it.nom) }
     }
 }
