@@ -92,3 +92,32 @@ fun carteHistorique(parent: HTMLElement) {
         }
     }
 }
+
+private val mois = listOf("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+    "septembre", "octobre", "novembre", "décembre")
+
+/** « 2026-12-16 » → « décembre 2026 ». */
+fun moisLisible(iso: String): String {
+    val p = iso.split("-")
+    val m = p.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..12 } ?: return iso
+    return "${mois[m - 1]} ${p[0]}"
+}
+
+/** Une bouteille sortie de la cave, dans l'onglet « Bus ». */
+fun ligneBue(parent: HTMLElement, b: BouteilleCave, sortie: SortieCave) {
+    val carte = parent.add("article", "vin") { style.background = fondCouleurVin(b.couleur) }
+    carte.clic { App.ouvrir(b) }
+    carte.add("div", "vin-bandeau") { style.background = couleurForteVin(b.couleur) }
+    val corps = carte.add("div", "vin-corps centre-v")
+    corps.miniature(b.photo, emojiVin(b.couleur))
+    corps.add("div", "vin-texte") {
+        if (b.producteur.isNotBlank()) add("div", "vin-domaine", b.producteur)
+        add("div", "vin-titre", listOfNotNull(
+            b.appellation?.let { "${it.nom} ${b.couleur?.libelle?.lowercase().orEmpty()}".trim() } ?: b.titre,
+            b.millesime?.toString()).joinToString(" · "))
+        add("div", "vin-apogee", "${sortie.motif.libelle} le ${dateLisible(sortie.date)}")
+        if (sortie.commentaire.isNotBlank()) add("div", "petit", sortie.commentaire)
+        add("div", "vin-region", if (b.quantite > 0) "Encore ${b.quantite} en cave" else "Épuisé")
+    }
+    sortie.noteSur100?.let { corps.noteSur100(it) }
+}

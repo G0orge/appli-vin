@@ -81,22 +81,35 @@ private fun listeCave(zone: HTMLElement) {
     val annee = App.annee
     val trouves = Cave.rechercher(App.cave, App.recherche)
     val enCave = trouves.filter { it.quantite > 0 }
-    val bus = trouves.filter { it.quantite == 0 }
-    val affiches = if (App.ongletBus) bus else enCave
+    val epuises = trouves.filter { it.quantite == 0 }
+    val bues = Cave.historique(trouves)
+    val ongletBus = App.onglet == 1
+    val affiches = if (App.onglet == 2) epuises else enCave
     if (App.recherche.isNotBlank() && trouves.isEmpty()) {
         zone.add("p", "discret", "Aucun vin ne correspond à « ${App.recherche} ».")
     }
+    // Onglets : les vins en stock, chaque bouteille bue (avec sa date), et les vins épuisés (quantité 0).
     zone.add("div", "tabs") {
-        add("button", if (!App.ongletBus) "tab actif" else "tab", "En cave (${enCave.size})") {
-            setAttribute("type", "button"); clic { App.ongletBus = false; App.rafraichir() }
-        }
-        add("button", if (App.ongletBus) "tab actif" else "tab", "Bus / épuisés (${bus.size})") {
-            setAttribute("type", "button"); clic { App.ongletBus = true; App.rafraichir() }
+        listOf("En cave (${enCave.size})", "Bus (${bues.size})", "Épuisés (${epuises.size})").forEachIndexed { i, t ->
+            add("button", if (App.onglet == i) "tab actif" else "tab", t) {
+                setAttribute("type", "button"); clic { App.onglet = i; App.rafraichir() }
+            }
         }
     }
-    if (App.ongletBus && bus.isEmpty()) {
-        zone.add("p", "discret", "Aucune bouteille bue pour l'instant. Quand une quantité passe à 0, le vin arrive ici : " +
+    if (ongletBus && bues.isEmpty()) {
+        zone.add("p", "discret", "Aucune bouteille sortie pour l'instant. Touche « − » sur un vin quand tu en bois une : " +
+            "elle arrive ici avec sa date, même s'il t'en reste d'autres en cave.")
+    }
+    if (App.onglet == 2 && epuises.isEmpty()) {
+        zone.add("p", "discret", "Aucun vin épuisé. Quand tu sors la dernière bouteille d'un vin, il arrive ici : " +
             "tu gardes sa fiche et tes notes, et tu peux le racheter avec +.")
+    }
+    if (ongletBus) {
+        bues.groupBy { moisLisible(it.second.date) }.forEach { (mois, lignes) ->
+            zone.add("h2", "groupe", mois.uppercase())
+            lignes.forEach { (b, sortie) -> ligneBue(zone, b, sortie) }
+        }
+        return
     }
     if (App.afficherTri) {
         zone.add("p", "etiquette", "Classer par · ${affiches.size} ${pluriel(affiches.size, "vin")}")

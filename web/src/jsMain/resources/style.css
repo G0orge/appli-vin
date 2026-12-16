@@ -82,7 +82,7 @@ h4 { margin: 12px 0 4px; font-size: 15px; }
 .recherche-icone svg { width: 18px; height: 18px; }
 .recherche input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 16px; }
 .recherche.blanche { border: 0; height: 46px; border-radius: 23px; margin-top: 6px; }
-.trier {
+.trier { flex: none;
   display: flex; align-items: center; height: 40px; padding: 0 12px; border-radius: 20px;
   border: 1px solid var(--bord); background: #fff; color: var(--encre); font-weight: 600; font-size: 14.5px;
 }
@@ -276,3 +276,4 @@ h4 { margin: 12px 0 4px; font-size: 15px; }
 .ligne-sortie.cliquable { cursor: pointer; }
 .ligne-sortie-texte { flex: 1; min-width: 0; }
 .petit-lien { min-height: 36px; padding: 4px 0; font-size: 14px; color: var(--gris); justify-content: flex-start; }
+.vin-corps.centre-v { align-items: center; }
