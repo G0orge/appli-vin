@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
@@ -336,20 +337,20 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
 
 /** Champ de recherche compact (38 dp de haut), arrondi, loupe à gauche et croix pour effacer. */
 @Composable
-private fun ChampRecherche(valeur: String, onChange: (String) -> Unit, modifier: Modifier) {
+private fun ChampRecherche(valeur: String, onChange: (String) -> Unit, modifier: Modifier, indication: String = "Chercher un vin, un domaine…", haut: Int = 38) {
     androidx.compose.foundation.text.BasicTextField(
         valeur, onChange, modifier, singleLine = true,
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = Encre),
         decorationBox = { champ ->
             Row(
-                Modifier.height(38.dp).background(Color.White, CircleShape)
+                Modifier.height(haut.dp).background(Color.White, CircleShape)
                     .border(1.dp, Color(0xFFE2D9D2), CircleShape).padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Outlined.Search, contentDescription = null, tint = Encre.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Box(Modifier.weight(1f)) {
-                    if (valeur.isEmpty()) Text("Chercher un vin, un domaine…", style = MaterialTheme.typography.bodyMedium,
+                    if (valeur.isEmpty()) Text(indication, style = MaterialTheme.typography.bodyMedium,
                         color = Encre.copy(alpha = 0.45f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     champ()
                 }
@@ -556,23 +557,31 @@ private fun TuileCategorie(cat: RechercheParPlat.CategoriePlat, index: Int, anne
         RechercheParPlat.chercher(cat.terme, emptyList(), anneeCourante).styles
             .flatMap { it.appellations }.map { it.nom }.distinct().take(2).joinToString(" · ")
     }
+    val photo = photoPlat(cat.terme)
     Box(
-        modifier.height(124.dp).clip(MaterialTheme.shapes.medium)
+        modifier.height(190.dp).clip(RoundedCornerShape(20.dp))
             .background(Brush.linearGradient(degrades[index % degrades.size]))
             .clickable(onClick = onClick),
     ) {
-        // Grande initiale en filigrane
-        Text(
-            cat.libelle.first().toString(), color = Color.White.copy(alpha = 0.10f),
-            fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 96.sp,
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 10.dp),
-        )
-        Column(Modifier.align(Alignment.BottomStart).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Box(Modifier.width(28.dp).height(2.dp).background(Or))
+        if (photo != null) {
+            Image(photo, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            // Sans photo : grande initiale en filigrane sur fond profond.
+            Text(
+                cat.libelle.first().toString(), color = Color.White.copy(alpha = 0.10f),
+                fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, fontSize = 110.sp,
+                modifier = Modifier.align(Alignment.TopEnd).padding(end = 10.dp),
+            )
+        }
+        // Voile sombre en bas pour lire le titre sur la photo.
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.78f))))
+        Column(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Box(Modifier.width(22.dp).height(2.dp).background(Or))
             Text(cat.libelle, color = Color.White, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium)
+                style = MaterialTheme.typography.titleMedium, lineHeight = 19.sp)
             if (conseil.isNotBlank()) {
-                Text(conseil, color = Or, style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                Text(conseil, color = Or, style = MaterialTheme.typography.labelSmall, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
             }
         }
@@ -591,36 +600,31 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {
-            Column(
-                Modifier.fillMaxWidth().background(DegradeVin, MaterialTheme.shapes.large).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text("Le bon vin", color = Or, style = MaterialTheme.typography.titleMedium, fontFamily = FontFamily.Serif)
-                Text("pour chaque plat", color = Color.White, style = MaterialTheme.typography.headlineSmall,
-                    fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-                TextField(
-                    plat, { plat = it }, Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text("🔍  Rechercher un plat (gigot, huîtres, raclette…)") },
-                    shape = CircleShape,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.White, unfocusedContainerColor = Color.White,
-                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                    ),
-                    trailingIcon = { if (plat.isNotEmpty()) TextButton(onClick = { plat = "" }) { Text("✕") } },
-                )
+            // En-tête épuré : grand titre à empattements, filet doré, recherche arrondie.
+            Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.width(32.dp).height(2.dp).background(Or))
+                Text("Quel vin pour votre plat ?", color = Encre, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineSmall)
+                ChampRecherche(plat, { plat = it }, Modifier.fillMaxWidth(), "Un plat, un ingrédient : gigot, huîtres…", haut = 46)
             }
         }
         if (resultat == null) {
-            item {
-                Text("Ou choisis une catégorie", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(top = 4.dp))
-            }
-            items(RechercheParPlat.categories.chunked(2), key = { "cat-" + it.first().terme }) { ligne ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ligne.forEach { cat ->
-                        TuileCategorie(cat, RechercheParPlat.categories.indexOf(cat), vm.anneeCourante, Modifier.weight(1f)) { plat = cat.terme }
+            RechercheParPlat.categories.groupBy { it.groupe }.forEach { (groupe, cats) ->
+                item(key = "groupe-$groupe") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
+                        Text(groupe, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, color = Encre,
+                            style = MaterialTheme.typography.titleLarge)
+                        // Carrousel horizontal de grandes tuiles photo.
+                        androidx.compose.foundation.lazy.LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            items(cats, key = { "cat-" + it.terme }) { cat ->
+                                TuileCategorie(cat, RechercheParPlat.categories.indexOf(cat), vm.anneeCourante,
+                                    Modifier.width(150.dp)) { plat = cat.terme }
+                            }
+                        }
                     }
-                    if (ligne.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
             return@LazyColumn
@@ -1296,5 +1300,21 @@ private fun EcranErreur(message: String, retour: () -> Unit) {
     ) {
         Text(message)
         Button(onClick = retour) { Text("Retour à la cave") }
+    }
+}
+
+/**
+ * Photo d'une catégorie de plat, intégrée à l'appli (dossier assets/plats, nom = terme sans espaces),
+ * ou null s'il n'y en a pas encore : la tuile garde alors son fond profond.
+ */
+@Composable
+private fun photoPlat(terme: String): androidx.compose.ui.graphics.ImageBitmap? {
+    val context = LocalContext.current
+    return remember(terme) {
+        runCatching {
+            context.assets.open("plats/${terme.replace(' ', '_')}.jpg").use {
+                android.graphics.BitmapFactory.decodeStream(it)?.asImageBitmap()
+            }
+        }.getOrNull()
     }
 }
