@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -170,36 +171,13 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
     var afficherTri by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        // Recherche toujours visible en haut de la cave.
-        if (cave.isNotEmpty()) {
-            TextField(
-                recherche, { recherche = it },
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp), singleLine = true,
-                placeholder = { Text("Chercher un vin, un domaine, un millésime…") },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = Encre.copy(alpha = 0.6f)) },
-                trailingIcon = {
-                    if (recherche.isNotEmpty()) IconButton(onClick = { recherche = "" }) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Effacer", tint = Encre)
-                    }
-                },
-                shape = CircleShape,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.White, unfocusedContainerColor = Color.White,
-                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                ),
-            )
-        }
-        // Chiffres clés en petites pastilles (touche = statistiques) et bouton Trier.
+        // Ligne compacte : recherche (toujours visible) + bouton Trier, puis les chiffres clés.
         if (cave.isNotEmpty()) Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ChiffreCle("$total", "btl", vm::ouvrirStats)
-                ChiffreCle("$pretes", "à boire", vm::ouvrirStats)
-                ChiffreCle("$aGarder", "à garder", vm::ouvrirStats)
-            }
+            ChampRecherche(recherche, { recherche = it }, Modifier.weight(1f))
             val filtreActif = classement != Cave.Classement.URGENCE || couleur != null
             Surface(
                 onClick = { afficherTri = !afficherTri }, shape = CircleShape,
@@ -207,12 +185,20 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2D9D2)),
             ) {
                 val teinte = if (afficherTri || filtreActif) Color.White else Encre
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.height(38.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Tune, contentDescription = null, tint = teinte, modifier = Modifier.size(16.dp))
                     Text(if (filtreActif) " Trier •" else " Trier", color = teinte,
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
             }
+        }
+        if (cave.isNotEmpty()) Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ChiffreCle("$total", "btl", vm::ouvrirStats)
+            ChiffreCle("$pretes", "à boire", vm::ouvrirStats)
+            ChiffreCle("$aGarder", "à garder", vm::ouvrirStats)
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             maj?.let { v ->
@@ -346,6 +332,33 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
             text = { Text("Ajouter", fontWeight = FontWeight.Bold) },
         )
     }
+}
+
+/** Champ de recherche compact (38 dp de haut), arrondi, loupe à gauche et croix pour effacer. */
+@Composable
+private fun ChampRecherche(valeur: String, onChange: (String) -> Unit, modifier: Modifier) {
+    androidx.compose.foundation.text.BasicTextField(
+        valeur, onChange, modifier, singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = Encre),
+        decorationBox = { champ ->
+            Row(
+                Modifier.height(38.dp).background(Color.White, CircleShape)
+                    .border(1.dp, Color(0xFFE2D9D2), CircleShape).padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Search, contentDescription = null, tint = Encre.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f)) {
+                    if (valeur.isEmpty()) Text("Chercher un vin, un domaine…", style = MaterialTheme.typography.bodyMedium,
+                        color = Encre.copy(alpha = 0.45f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    champ()
+                }
+                if (valeur.isNotEmpty()) IconButton(onClick = { onChange("") }, Modifier.size(32.dp)) {
+                    Icon(Icons.Outlined.Close, contentDescription = "Effacer", tint = Encre, modifier = Modifier.size(18.dp))
+                }
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
