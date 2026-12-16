@@ -40,6 +40,8 @@ data class ResultatPlat(
     /** Bouteilles de la cave qui conviennent : prêtes à boire d'abord. */
     val dansLaCave: List<BouteilleCave>,
     val styles: List<StyleConseille>,
+    /** Quand rien dans la cave ne convient vraiment : les bouteilles qui s'en rapprochent le plus (3 au plus). */
+    val aDefaut: List<BouteilleCave> = emptyList(),
 )
 
 /** Recherche inversée : à partir d'un plat, quels vins servir ? Tout est calculé sur le téléphone. */
@@ -372,6 +374,58 @@ object RechercheParPlat {
                     .thenBy { rangStyle[it.appellation!!.style] }
                     .thenBy { it.conseil(anneeCourante)?.boireAvant ?: Int.MAX_VALUE },
             )
-        return ResultatPlat(trouvees, dansLaCave, styles)
+        val aDefaut = if (dansLaCave.isNotEmpty() || classement.isEmpty()) emptyList() else {
+            val cibles = classement
+            fun distance(b: BouteilleCave): Double {
+                val st = b.appellation!!.style
+                return cibles.withIndex().minOf { (i, c) -> Proximite.distance(st, c) + i * 0.3 }
+            }
+            cave.filter { it.quantite > 0 && it.appellation != null }
+                .map { it to distance(it) }
+                .filter { it.second <= 4.0 }
+                .sortedWith(compareBy<Pair<BouteilleCave, Double>> { it.second }
+                    .thenBy { if (it.first.conseil(anneeCourante)?.statut in pret) 0 else 1 }
+                    .thenByDescending { it.first.noteSur100 ?: -1 })
+                .map { it.first }.take(3)
+        }
+        return ResultatPlat(trouvees, dansLaCave, styles, aDefaut)
+    }
+}
+
+/** Ressemblance entre deux styles de vin : sorte (bulles, blanc, rosé, rouge, doux) et corps (1 léger à 5 puissant). */
+internal object Proximite {
+    private enum class Sorte { BULLES, BLANC, ROSE, ROUGE, DOUX }
+    private data class Profil(val sorte: Sorte, val corps: Int)
+
+    private val profils: Map<Style, Profil> = with(Styles) {
+        mapOf(
+            EFFERVESCENT to Profil(Sorte.BULLES, 2),
+            BLANC_MINERAL to Profil(Sorte.BLANC, 1), BLANC_ALSACE_SEC to Profil(Sorte.BLANC, 2), BLANC_SUD to Profil(Sorte.BLANC, 2),
+            BLANC_BORDEAUX to Profil(Sorte.BLANC, 2), BLANC_AROMATIQUE to Profil(Sorte.BLANC, 3), BLANC_LOIRE_CHENIN to Profil(Sorte.BLANC, 3),
+            BLANC_BOURGOGNE to Profil(Sorte.BLANC, 3), BLANC_RHONE to Profil(Sorte.BLANC, 4),
+            ROSE to Profil(Sorte.ROSE, 1), ROSE_GASTRO to Profil(Sorte.ROSE, 2),
+            ROUGE_PINOT_LEGER to Profil(Sorte.ROUGE, 1), ROUGE_LOIRE to Profil(Sorte.ROUGE, 2), ROUGE_BORDEAUX_SIMPLE to Profil(Sorte.ROUGE, 2),
+            ROUGE_BOURGOGNE_GARDE to Profil(Sorte.ROUGE, 3), ROUGE_LANGUEDOC to Profil(Sorte.ROUGE, 3), ROUGE_RHONE_SUD to Profil(Sorte.ROUGE, 4),
+            ROUGE_RHONE_NORD to Profil(Sorte.ROUGE, 3), ROUGE_BORDEAUX_MERLOT to Profil(Sorte.ROUGE, 3), ROUGE_ESPAGNE to Profil(Sorte.ROUGE, 4),
+            ROUGE_SUD_OUEST to Profil(Sorte.ROUGE, 4), ROUGE_NOUVEAU_MONDE to Profil(Sorte.ROUGE, 4), ROUGE_ITALIE_GARDE to Profil(Sorte.ROUGE, 4),
+            ROUGE_BORDEAUX_GARDE to Profil(Sorte.ROUGE, 5),
+            LIQUOREUX to Profil(Sorte.DOUX, 4), MUTE to Profil(Sorte.DOUX, 5),
+        )
+    }
+
+    private fun ecartSorte(a: Sorte, b: Sorte): Double = when {
+        a == b -> 0.0
+        a == Sorte.DOUX || b == Sorte.DOUX -> 6.0
+        setOf(a, b) == setOf(Sorte.BULLES, Sorte.BLANC) -> 0.5
+        setOf(a, b) == setOf(Sorte.BLANC, Sorte.ROSE) || setOf(a, b) == setOf(Sorte.ROSE, Sorte.ROUGE) -> 1.0
+        setOf(a, b) == setOf(Sorte.BULLES, Sorte.ROSE) -> 1.0
+        else -> 2.0
+    }
+
+    fun distance(a: Style, b: Style): Double {
+        if (a == b) return 0.0
+        val pa = profils[a] ?: return 9.0
+        val pb = profils[b] ?: return 9.0
+        return ecartSorte(pa.sorte, pb.sorte) + kotlin.math.abs(pa.corps - pb.corps) * 0.75
     }
 }

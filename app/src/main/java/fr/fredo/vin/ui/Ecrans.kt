@@ -721,9 +721,17 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
                 color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
         }
         if (resultat.dansLaCave.isEmpty()) {
-            item { Text("Aucune bouteille de ta cave ne correspond. Voici quoi acheter :", style = MaterialTheme.typography.bodyMedium) }
-        } else {
-            itemsIndexed(resultat.dansLaCave, key = { _, b -> "cave-" + b.id }) { i, b ->
+            item {
+                Text(
+                    if (resultat.aDefaut.isEmpty()) "Aucune bouteille de ta cave ne convient vraiment. Voici quoi acheter :"
+                    else "Aucune bouteille de ta cave n'est idéale. À défaut, voici celle${if (resultat.aDefaut.size > 1) "s" else ""} qui s'en rapproche${if (resultat.aDefaut.size > 1) "nt" else ""} le plus :",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        run {
+            val liste = resultat.dansLaCave.ifEmpty { resultat.aDefaut }
+            itemsIndexed(liste, key = { _, b -> "cave-" + b.id }) { i, b ->
                 val c = b.conseil(vm.anneeCourante)
                 Card(Modifier.fillMaxWidth().clickable { vm.ouvrirDepuisAccords(b) },
                     colors = CardDefaults.cardColors(containerColor = fondCouleurVin(b.couleur))) {
