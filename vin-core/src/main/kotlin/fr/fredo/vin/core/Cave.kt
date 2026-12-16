@@ -108,6 +108,27 @@ object Cave {
         else -> "Moins de 80"
     }
 
+    /**
+     * Recherche dans la cave : chaque mot tapé doit se retrouver dans la fiche (domaine, appellation, région,
+     * pays, couleur, millésime, cépages, notes…). Sans accents ni majuscules, avec une faute de frappe tolérée
+     * sur les mots de 5 lettres ou plus (« chateauneuf » trouve « Châteauneuf-du-Pape », « giscour » trouve « Giscours »).
+     */
+    fun rechercher(cave: List<BouteilleCave>, saisie: String): List<BouteilleCave> {
+        val mots = Texte.normaliser(saisie).split(' ').filter { it.isNotEmpty() }
+        if (mots.isEmpty()) return cave
+        return cave.filter { b ->
+            val texte = Texte.normaliser(listOfNotNull(
+                b.producteur, b.appellation?.nom, b.appellation?.region, b.appellation?.pays, b.couleur?.libelle,
+                b.millesime?.toString(), b.cepagesPerso, b.appellation?.cepages?.joinToString(" "),
+                b.note, b.notesDomaine, b.recompenses, b.vinification,
+            ).joinToString(" "))
+            val motsFiche = texte.split(' ')
+            mots.all { m ->
+                m in texte || (m.length >= 5 && motsFiche.any { kotlin.math.abs(it.length - m.length) <= 1 && Texte.distance(it, m, 1) <= 1 })
+            }
+        }
+    }
+
     fun totalBouteilles(cave: List<BouteilleCave>): Int = cave.sumOf { it.quantite }
 
     /** Liste texte de la cave (à partager par message ou mail), avec la garde calculée pour chaque vin. */

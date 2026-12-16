@@ -103,4 +103,22 @@ class GardeEtCaveTest {
         val champ = BaseAppellations.toutes.first { it.nom == "Champagne" }
         kotlin.test.assertEquals(StatutGarde.BUVABLE, Garde.conseil(champ, null, 2026).statut)
     }
+
+    @Test
+    fun `recherche dans la cave`() {
+        fun ap(nom: String) = BaseAppellations.toutes.first { it.nom == nom }
+        val cave = listOf(
+            BouteilleCave("cdp", 0, null, "Domaine du Vieux Télégraphe", ap("Châteauneuf-du-Pape").id, 2016, 2),
+            BouteilleCave("gis", 0, null, "Château Giscours", ap("Margaux").id, 2015, 1, note = "casier 3"),
+            BouteilleCave("cha", 0, null, "William Fèvre", ap("Chablis").id, 2020, 3),
+        )
+        fun ids(q: String) = Cave.rechercher(cave, q).map { it.id }
+        assertEquals(listOf("cdp"), ids("telegraphe"))
+        assertEquals(listOf("cdp"), ids("chateauneuf 2016"))
+        assertEquals(listOf("gis"), ids("giscour"))      // faute de frappe
+        assertEquals(listOf("gis"), ids("casier"))       // note perso
+        assertEquals(listOf("cha"), ids("Bourgogne"))   // région
+        assertEquals(3, ids("").size)
+        assertEquals(0, ids("riesling").size)
+    }
 }
