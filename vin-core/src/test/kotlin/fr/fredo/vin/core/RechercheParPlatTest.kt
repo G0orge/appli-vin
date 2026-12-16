@@ -116,4 +116,23 @@ class RechercheParPlatTest {
     fun `chaque style a au moins 8 accords`() {
         Styles.tous.forEach { assertTrue(it.accords.size >= 8, it.nom) }
     }
+
+    @Test
+    fun sushisEtBurgersOntLeurFamille() {
+        assertEquals(listOf("Sushis et cuisine japonaise"), RechercheParPlat.familles("Sushis").map { it.nom })
+        assertEquals(listOf("Burgers"), RechercheParPlat.familles("hamburger").map { it.nom })
+        // Un côtes-du-rhône rouge de la cave est proposé pour un burger.
+        val cdr = BaseAppellations.toutes.first { it.nom == "Côtes du Rhône" && it.couleur == Couleur.ROUGE }
+        val cave = listOf(BouteilleCave("c", 0, null, "X", cdr.id, 2021, 2))
+        assertEquals(listOf("c"), RechercheParPlat.chercher("burger", cave, 2026).dansLaCave.map { it.id })
+    }
+
+    @Test
+    fun cuisinesAsiatiquesDistinctes() {
+        assertEquals(listOf("Cuisine chinoise"), RechercheParPlat.familles("canard laqué").map { it.nom })
+        assertEquals(listOf("Cuisine thaïe et vietnamienne"), RechercheParPlat.familles("pad thaï").map { it.nom })
+        assertEquals(listOf("Cuisine coréenne"), RechercheParPlat.familles("bibimbap").map { it.nom })
+        assertEquals(listOf("Ramen et soupes de nouilles"), RechercheParPlat.familles("ramen").map { it.nom })
+        RechercheParPlat.categories.forEach { assertTrue(RechercheParPlat.familles(it.terme).isNotEmpty(), it.terme) }
+    }
 }
