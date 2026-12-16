@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.CircleShape
@@ -73,6 +74,10 @@ fun EcranPrincipal(vm: VinViewModel) {
     val cave by vm.cave.collectAsStateWithLifecycle()
 
     BackHandler(enabled = ecran !is Ecran.Cave) { vm.retour() }
+    // Au lancement et à chaque retour dans l'appli : y a-t-il une nouvelle version ?
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.verifierAuRetour() }
+    val maj by vm.maj.collectAsStateWithLifecycle()
+    val telechargement by vm.telechargementMaj.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
@@ -93,6 +98,18 @@ fun EcranPrincipal(vm: VinViewModel) {
                     if (!ecran.estOnglet()) TextButton(onClick = vm::retour) { Text("‹ Retour", color = Encre, fontWeight = FontWeight.SemiBold) }
                 },
                 actions = {
+                    // Nouvelle version : un bouton bien visible, en un seul geste.
+                    if (maj != null && ecran.estOnglet()) {
+                        Button(
+                            onClick = vm::installerMiseAJour, enabled = !telechargement,
+                            colors = ButtonDefaults.buttonColors(containerColor = Or, contentColor = Encre,
+                                disabledContainerColor = Or.copy(alpha = 0.6f), disabledContentColor = Encre),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                        ) {
+                            Icon(Icons.Outlined.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text(if (telechargement) " Téléchargement…" else " Mettre à jour", fontWeight = FontWeight.Bold)
+                        }
+                    }
                     if (ecran.estOnglet()) MenuPrincipal(vm, cave)
                     val modifier = vm.actionModifier
                     if (ecran is Ecran.Fiche && modifier != null) {
@@ -209,7 +226,7 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Nouvelle version disponible (${v.numero})", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                        Button(onClick = vm::installerMiseAJour) { Text("Installer") }
+                        Button(onClick = vm::installerMiseAJour) { Text("Mettre à jour") }
                     }
                 }
             }
