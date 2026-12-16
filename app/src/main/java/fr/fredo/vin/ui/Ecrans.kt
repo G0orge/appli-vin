@@ -379,6 +379,10 @@ private fun ChiffreCle(valeur: String, libelle: String, onClick: () -> Unit) {
 private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
     val conseil = b.conseil(vm.anneeCourante)
     val type = b.couleur
+    // « − » : on sort une bouteille (bue, offerte…) ; une simple correction du nombre reste possible.
+    var sortie by remember { mutableStateOf(false) }
+    if (sortie) DialogueSortie(b, fermer = { sortie = false },
+        valider = { m, c, n -> vm.sortir(b.id, m, c, n) }, corriger = { vm.changerQuantite(b.id, -1) })
     Card(
         Modifier.fillMaxWidth().clickable { vm.ouvrir(b) }.alpha(if (b.quantite == 0) 0.5f else 1f),
         shape = MaterialTheme.shapes.large,
@@ -444,7 +448,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
                         Text("+", style = MaterialTheme.typography.titleLarge, color = Encre)
                     }
                     Text("${b.quantite}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                    TextButton(onClick = { vm.changerQuantite(b.id, -1) }, Modifier.size(40.dp), enabled = b.quantite > 0,
+                    TextButton(onClick = { sortie = true }, Modifier.size(40.dp), enabled = b.quantite > 0,
                         contentPadding = PaddingValues(0.dp)) {
                         Text("−", style = MaterialTheme.typography.titleLarge, color = Encre)
                     }
@@ -837,6 +841,15 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 }
                 noteSur100.toIntOrNull()?.let { NoteSur100(it, grande = true) }
             }
+            var sortie by remember { mutableStateOf(false) }
+            if (fiche.bouteille.quantite > 0) {
+                Button(onClick = { sortie = true }, Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Encre)) {
+                    Text("Sortir une bouteille de la cave")
+                }
+            }
+            if (sortie) DialogueSortie(fiche.bouteille, fermer = { sortie = false },
+                valider = { m, c, n -> vm.sortir(fiche.bouteille.id, m, c, n) })
         } else {
             // ---- Mode édition
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
@@ -983,6 +996,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         val conseilBouteille = enCours.conseil(vm.anneeCourante)
         conseilBouteille?.let { ResumeGarde(it) }
         conseilBouteille?.let { c -> CourbeApogee(c, annee ?: enCours.boireDes ?: vm.anneeCourante, vm.anneeCourante) }
+        if (!edition) CarteDegustations(fiche.bouteille) { vm.annulerDerniereSortie(fiche.bouteille.id) }
 
         // ---- Rubriques repliables, sur le modèle des fiches de vin des guides.
         val ap = appellation

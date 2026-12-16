@@ -121,4 +121,22 @@ class GardeEtCaveTest {
         assertEquals(3, ids("").size)
         assertEquals(0, ids("riesling").size)
     }
+
+    @Test
+    fun sortirUneBouteilleGardeLeVinEnCaveTantQuIlEnReste() {
+        val b = BouteilleCave("x", 0, null, "Château X", pauillac.id, 2015, 2, noteSur100 = 90)
+        val une = Cave.sortir(b, SortieCave("2026-12-16", MotifSortie.BUE, " Superbe ", 94))
+        assertEquals(1, une.quantite)
+        assertEquals(94, une.noteSur100)               // la note de dégustation devient la note du vin
+        assertEquals("Superbe", une.sorties.single().commentaire)
+        val deux = Cave.sortir(une, SortieCave("2026-12-20", MotifSortie.OFFERTE))
+        assertEquals(0, deux.quantite)                  // dernière bouteille : passe dans « Bus »
+        assertEquals(94, deux.noteSur100)               // pas de note : on garde l'ancienne
+        assertEquals(deux, Cave.sortir(deux, SortieCave("2026-12-21")))  // rien à sortir
+        assertEquals(listOf("2026-12-20", "2026-12-16"), Cave.historique(listOf(deux)).map { it.second.date })
+        assertEquals(1, Cave.buesEn(listOf(deux), 2026))
+        val annule = Cave.annulerDerniereSortie(deux)
+        assertEquals(1, annule.quantite)
+        assertEquals(1, annule.sorties.size)
+    }
 }
