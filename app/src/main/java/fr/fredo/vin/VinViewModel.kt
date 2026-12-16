@@ -9,6 +9,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.fredo.vin.core.BouteilleCave
+import fr.fredo.vin.core.Cave
+import fr.fredo.vin.core.MotifSortie
+import fr.fredo.vin.core.SortieCave
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.Identification
 import fr.fredo.vin.core.Producteurs
@@ -395,6 +398,23 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     fun changerQuantite(id: String, delta: Int) {
         mettreAJour(_cave.value.map { if (it.id == id) it.copy(quantite = maxOf(0, it.quantite + delta)) else it })
+    }
+
+    /** Sort une bouteille (bue, offerte, abîmée) : stock −1 et ligne d'historique. Reste sur la fiche si elle est ouverte. */
+    fun sortir(id: String, motif: MotifSortie, commentaire: String, note: Int?) {
+        val sortie = SortieCave(java.time.LocalDate.now().toString(), motif, commentaire, note)
+        remplacer(id) { Cave.sortir(it, sortie) }
+    }
+
+    fun annulerDerniereSortie(id: String) = remplacer(id, Cave::annulerDerniereSortie)
+
+    private fun remplacer(id: String, changement: (BouteilleCave) -> BouteilleCave) {
+        val nouvelle = _cave.value.map { if (it.id == id) changement(it) else it }
+        mettreAJour(nouvelle)
+        val e = _ecran.value
+        if (e is Ecran.Fiche && e.bouteille.id == id && !e.nouvelle) {
+            nouvelle.firstOrNull { it.id == id }?.let { _ecran.value = e.copy(bouteille = it) }
+        }
     }
 
     fun supprimer(b: BouteilleCave) {

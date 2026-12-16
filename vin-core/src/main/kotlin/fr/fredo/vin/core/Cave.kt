@@ -28,6 +28,8 @@ data class BouteilleCave(
     val secondVin: Boolean = false,
     /** Ma note de dégustation, sur 100 (null : pas encore noté). Les vins bien notés sont proposés en premier. */
     val noteSur100: Int? = null,
+    /** Bouteilles sorties de la cave (bues, offertes, cassées), de la plus ancienne à la plus récente. */
+    val sorties: List<SortieCave> = emptyList(),
 ) {
     val appellation: Appellation? get() = appellationId?.let(BaseAppellations::parId)
 
@@ -45,7 +47,49 @@ data class BouteilleCave(
         get() = producteur.ifBlank { appellation?.nom ?: "Vin sans nom" }
 }
 
+/** Pourquoi une bouteille a quitté la cave. */
+enum class MotifSortie(val libelle: String, val passe: String) {
+    BUE("Bue", "bue"),
+    OFFERTE("Offerte", "offerte"),
+    ABIMEE("Bouchonnée ou cassée", "bouchonnée ou cassée"),
+}
+
+/** Une bouteille sortie de la cave. [date] au format AAAA-MM-JJ. */
+data class SortieCave(
+    val date: String,
+    val motif: MotifSortie = MotifSortie.BUE,
+    val commentaire: String = "",
+    val noteSur100: Int? = null,
+)
+
 object Cave {
+    /**
+     * Sort une bouteille de la cave : une de moins en stock, et la sortie est notée dans l'historique.
+     * Le vin passe dans « Bus » seulement quand la dernière bouteille est sortie.
+     * Une note donnée à la dégustation devient la note du vin.
+     */
+    fun sortir(b: BouteilleCave, sortie: SortieCave): BouteilleCave {
+        if (b.quantite <= 0) return b
+        val note = sortie.noteSur100?.coerceIn(0, 100)
+        return b.copy(
+            quantite = b.quantite - 1,
+            sorties = b.sorties + sortie.copy(commentaire = sortie.commentaire.trim(), noteSur100 = note),
+            noteSur100 = note ?: b.noteSur100,
+        )
+    }
+
+    /** Annule la dernière sortie (erreur de manipulation) : la bouteille revient en cave. */
+    fun annulerDerniereSortie(b: BouteilleCave): BouteilleCave =
+        if (b.sorties.isEmpty()) b else b.copy(quantite = b.quantite + 1, sorties = b.sorties.dropLast(1))
+
+    /** Toutes les sorties de la cave, les plus récentes d'abord. */
+    fun historique(cave: List<BouteilleCave>): List<Pair<BouteilleCave, SortieCave>> =
+        cave.flatMap { b -> b.sorties.map { b to it } }.sortedByDescending { it.second.date }
+
+    /** Nombre de bouteilles bues pendant l'année donnée. */
+    fun buesEn(cave: List<BouteilleCave>, annee: Int): Int =
+        cave.sumOf { b -> b.sorties.count { it.motif == MotifSortie.BUE && it.date.startsWith("$annee-") } }
+
     private val ordre = listOf(
         StatutGarde.PASSE, StatutGarde.DECLIN, StatutGarde.APOGEE, StatutGarde.BUVABLE,
         StatutGarde.INCONNU, StatutGarde.TROP_JEUNE,

@@ -3,6 +3,8 @@ package fr.fredo.vin
 import android.content.Context
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Couleur
+import fr.fredo.vin.core.MotifSortie
+import fr.fredo.vin.core.SortieCave
 import fr.fredo.vin.core.Garde
 import org.json.JSONArray
 import org.json.JSONObject
@@ -55,6 +57,17 @@ class DepotCave(context: Context) {
                 secondVin = if (o.has("secondVin")) o.getBoolean("secondVin")
                     else Garde.estSecondVin(o.optString("producteur")),
                 noteSur100 = if (o.has("noteSur100")) o.getInt("noteSur100") else null,
+                sorties = o.optJSONArray("sorties")?.let { t ->
+                    (0 until t.length()).map { j ->
+                        val s = t.getJSONObject(j)
+                        SortieCave(
+                            date = s.getString("date"),
+                            motif = MotifSortie.entries.firstOrNull { it.name == s.optString("motif") } ?: MotifSortie.BUE,
+                            commentaire = s.optString("commentaire"),
+                            noteSur100 = if (s.has("noteSur100")) s.getInt("noteSur100") else null,
+                        )
+                    }
+                }.orEmpty(),
             )
         }
     }
@@ -96,6 +109,16 @@ class DepotCave(context: Context) {
                 b.boireAvant?.let { put("boireAvant", it) }
                 put("secondVin", b.secondVin)
                 b.noteSur100?.let { put("noteSur100", it) }
+                if (b.sorties.isNotEmpty()) put("sorties", JSONArray().apply {
+                    b.sorties.forEach { s ->
+                        put(JSONObject().apply {
+                            put("date", s.date)
+                            put("motif", s.motif.name)
+                            if (s.commentaire.isNotBlank()) put("commentaire", s.commentaire)
+                            s.noteSur100?.let { put("noteSur100", it) }
+                        })
+                    }
+                })
             })
         }
         return tableau.toString(1)

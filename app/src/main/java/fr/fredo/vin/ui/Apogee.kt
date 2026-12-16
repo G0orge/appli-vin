@@ -258,6 +258,7 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
             ) { Text("📤  Partager la liste de ma cave") }
         }
         item { CarteSauvegarde(vm) }
+        item { CarteHistorique(vm, cave) }
         item {
             // Carte vedette : combien de bouteilles sont à leur apogée.
             Column(
