@@ -3,6 +3,8 @@ package fr.fredo.vin.web
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Garde
+import fr.fredo.vin.core.MotifSortie
+import fr.fredo.vin.core.SortieCave
 import kotlinx.browser.window
 import kotlinx.coroutines.await
 import org.w3c.files.Blob
@@ -91,6 +93,14 @@ object Stockage {
                 boireAvant = entier("boireAvant"),
                 secondVin = (o["secondVin"] as Boolean?) ?: Garde.estSecondVin(texte("producteur")),
                 noteSur100 = entier("noteSur100"),
+                sorties = (o["sorties"] as Array<dynamic>?)?.map { x ->
+                    SortieCave(
+                        date = x.date as String,
+                        motif = MotifSortie.entries.firstOrNull { it.name == (x.motif as String?) } ?: MotifSortie.BUE,
+                        commentaire = (x.commentaire as String?) ?: "",
+                        noteSur100 = (x.noteSur100 as Number?)?.toInt(),
+                    )
+                }.orEmpty(),
             )
         }
     }
@@ -118,6 +128,14 @@ object Stockage {
             b.boireAvant?.let { o.boireAvant = it }
             o.secondVin = b.secondVin
             b.noteSur100?.let { o.noteSur100 = it }
+            if (b.sorties.isNotEmpty()) o.sorties = b.sorties.map { x ->
+                val j: dynamic = js("({})")
+                j.date = x.date
+                j.motif = x.motif.name
+                if (x.commentaire.isNotBlank()) j.commentaire = x.commentaire
+                x.noteSur100?.let { j.noteSur100 = it }
+                j
+            }.toTypedArray()
             o
         }.toTypedArray()
         return js("JSON.stringify")(tableau, null, 1) as String

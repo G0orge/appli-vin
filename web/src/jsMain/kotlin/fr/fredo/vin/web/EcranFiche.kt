@@ -126,6 +126,7 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
             }
             f.noteSur100.toIntOrNull()?.let { noteSur100(it, grande = true) }
         }
+        if (f.bouteille.quantite > 0) contenu.bouton("Sortir une bouteille de la cave", "btn plein large") { dialogueSortie(f.bouteille) }
     } else {
         edition(contenu, f)
     }
@@ -135,6 +136,8 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
     val conseil = enCours.conseil(annee)
     conseil?.let { resumeGarde(contenu, it) }
     conseil?.let { courbeApogee(contenu, it, f.annee ?: enCours.boireDes ?: annee, annee) }
+
+    if (!f.edition) carteDegustations(contenu, f.bouteille)
 
     // ---- Rubriques repliables, sur le modèle des fiches de vin des guides.
     val ap = f.appellation

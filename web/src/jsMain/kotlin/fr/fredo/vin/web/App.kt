@@ -177,6 +177,30 @@ object App {
         rafraichir()
     }
 
+    /** Sort une bouteille (bue, offerte, abîmée) : stock −1 et ligne d'historique ; la fiche ouverte est mise à jour. */
+    fun sortir(id: String, motif: fr.fredo.vin.core.MotifSortie, commentaire: String, note: Int?) {
+        val sortie = fr.fredo.vin.core.SortieCave(dateLocale(), motif, commentaire, note)
+        remplacer(id) { Cave.sortir(it, sortie) }
+    }
+
+    fun annulerDerniereSortie(id: String) = remplacer(id, Cave::annulerDerniereSortie)
+
+    private fun remplacer(id: String, changement: (BouteilleCave) -> BouteilleCave) {
+        mettreAJour(cave.map { if (it.id == id) changement(it) else it })
+        val e = ecran
+        if (e is Ecran.Fiche && e.etat.bouteille.id == id && !e.etat.nouvelle) {
+            cave.firstOrNull { it.id == id }?.let { ecran = Ecran.Fiche(EtatFiche(it, nouvelle = false)) }
+        }
+        rafraichir()
+    }
+
+    /** Date du jour (heure du téléphone) au format AAAA-MM-JJ. */
+    private fun dateLocale(): String {
+        val d = Date()
+        fun deux(n: Int) = n.toString().padStart(2, '0')
+        return "${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}"
+    }
+
     fun supprimer(b: BouteilleCave) {
         portee.launch {
             Stockage.supprimerPhoto(b.photo)

@@ -148,6 +148,7 @@ fun ecranStats(contenu: HTMLElement) {
 
     contenu.bouton("📤  Partager la liste de ma cave", "btn large") { App.partagerListe() }
     carteSauvegarde(contenu)
+    carteHistorique(contenu)
 
     contenu.add("div", "vedette") {
         val n = parPhase[Phase.APOGEE] ?: 0

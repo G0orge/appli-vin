@@ -270,3 +270,9 @@ h4 { margin: 12px 0 4px; font-size: 15px; }
 .zoom-fermer { position: absolute; top: calc(var(--haut) + 10px); right: 10px; border: 0; background: rgba(0, 0, 0, .4); color: #fff; padding: 10px 14px; border-radius: 18px; font-size: 15px; }
 .zoom-aide { position: absolute; bottom: calc(var(--bas) + 20px); left: 0; right: 0; text-align: center; color: rgba(255, 255, 255, .7); font-size: 13px; }
 .lien-retour + h1 { font-size: 18px; }
+.sortie { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.ligne-sortie { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #F2ECE8; }
+.ligne-sortie:last-of-type { border-bottom: 0; }
+.ligne-sortie.cliquable { cursor: pointer; }
+.ligne-sortie-texte { flex: 1; min-width: 0; }
+.petit-lien { min-height: 36px; padding: 4px 0; font-size: 14px; color: var(--gris); justify-content: flex-start; }

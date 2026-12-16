@@ -162,7 +162,8 @@ private fun ligneCave(parent: HTMLElement, b: BouteilleCave) {
         add("button", "compteur-btn", "−") {
             setAttribute("type", "button")
             if (b.quantite == 0) setAttribute("disabled", "")
-            clic { App.changerQuantite(b.id, -1) }
+            // « − » : on sort une bouteille (bue, offerte…) ; une simple correction du nombre reste possible.
+            clic { dialogueSortie(b, corriger = { App.changerQuantite(b.id, -1) }) }
         }
     }
 }
