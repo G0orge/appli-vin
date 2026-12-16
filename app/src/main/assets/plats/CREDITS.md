@@ -19,7 +19,7 @@ Photos Unsplash (licence Unsplash : usage libre, y compris commercial, sans attr
 - pizza.jpg : https://unsplash.com/photos/photo-1579751626657-72bc17010498
 - barbecue.jpg : https://unsplash.com/photos/photo-1534797258760-1bd2cc95a5bd
 - epice.jpg : https://unsplash.com/photos/photo-1603894584373-5ac82b2ae398
-- asiatique.jpg : https://unsplash.com/photos/photo-1579871494447-9811cf80d66c
+- sushi.jpg : https://unsplash.com/photos/photo-1579871494447-9811cf80d66c
 - champignons.jpg : https://unsplash.com/photos/photo-1476124369491-e7addf5db371
 - aperitif.jpg : https://unsplash.com/photos/photo-1506280754576-f6fa8a873550
 - tarte_aux_fruits.jpg : https://unsplash.com/photos/photo-1508736375612-66c03035c629
@@ -36,3 +36,8 @@ Photos Unsplash (licence Unsplash : usage libre, y compris commercial, sans attr
 - couscous.jpg : https://unsplash.com/photos/photo-1582576163090-09d3b6f8a969
 - fraises.jpg : https://unsplash.com/photos/photo-1464965911861-746a04b4bca6
 - creme_brulee.jpg : https://unsplash.com/photos/photo-1761637604927-e3656dc81383
+- thai.jpg : https://unsplash.com/photos/photo-1559314809-0d155014e29e
+- coreen.jpg : https://unsplash.com/photos/photo-1590301157890-4810ed352733
+- ramen.jpg : https://unsplash.com/photos/photo-1617421753170-46511a8d73fc
+- chinois.jpg : https://unsplash.com/photos/photo-1563245372-f21724e3856d
+- burger.jpg : https://unsplash.com/photos/photo-1568901346375-23c9450c58cd
