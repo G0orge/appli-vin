@@ -102,6 +102,11 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     fun effacerInfoMaj() { _infoMaj.value = null }
 
+    /** Message bref à l'écran, visible quel que soit l'onglet ouvert (sauvegarde lancée depuis le menu ⋮). */
+    private fun annoncer(texte: String?) {
+        texte?.let { android.widget.Toast.makeText(getApplication(), it, android.widget.Toast.LENGTH_LONG).show() }
+    }
+
     // ------------------------------------------------ Sauvegarde de la cave (fichier .zip choisi par l'utilisateur)
 
     private val preferences = app.getSharedPreferences("reglages", android.content.Context.MODE_PRIVATE)
@@ -118,8 +123,10 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                 preferences.edit().putLong("derniereSauvegarde", maintenant).apply()
                 _derniereSauvegarde.value = maintenant
                 _infoMaj.value = "Cave sauvegardée : $n vin${if (n > 1) "s" else ""} avec leurs photos."
+                annoncer(_infoMaj.value)
             } catch (e: Exception) {
                 _infoMaj.value = "Sauvegarde impossible : ${e.message ?: e.javaClass.simpleName}"
+                annoncer(_infoMaj.value)
             }
         }
     }
@@ -136,8 +143,10 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 mettreAJour(cave)
                 _infoMaj.value = "Cave restaurée : ${cave.size} vin${if (cave.size > 1) "s" else ""}."
+                annoncer(_infoMaj.value)
             } catch (e: Exception) {
                 _infoMaj.value = "Restauration impossible : ${e.message ?: e.javaClass.simpleName}. Ta cave n'a pas été modifiée."
+                annoncer(_infoMaj.value)
             }
         }
     }

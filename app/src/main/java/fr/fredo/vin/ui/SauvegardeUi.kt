@@ -27,13 +27,7 @@ fun sauvegardeAncienne(derniere: Long?): Boolean =
 fun CarteSauvegarde(vm: VinViewModel) {
     val derniere by vm.derniereSauvegarde.collectAsStateWithLifecycle()
     val info by vm.infoMaj.collectAsStateWithLifecycle()
-    var confirmer by remember { mutableStateOf<android.net.Uri?>(null) }
-    val enregistrer = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        uri?.let(vm::sauvegarder)
-    }
-    val ouvrir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        confirmer = uri
-    }
+    val sauvegarde = rememberSauvegarde(vm)
 
     Card(
         Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
@@ -55,18 +49,31 @@ fun CarteSauvegarde(vm: VinViewModel) {
                 color = if (sauvegardeAncienne(derniere)) MaterialTheme.colorScheme.error else Encre,
             )
             Button(
-                onClick = { enregistrer.launch(Sauvegarde.nomFichier()) },
+                onClick = sauvegarde.sauvegarder,
                 colors = ButtonDefaults.buttonColors(containerColor = Encre, contentColor = Color.White),
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("💾  Sauvegarder ma cave", fontWeight = FontWeight.Bold) }
             OutlinedButton(
-                onClick = { ouvrir.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                onClick = sauvegarde.restaurer,
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Restaurer une sauvegarde") }
             info?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
+}
 
+/** Les deux gestes de la sauvegarde, utilisables depuis la carte des Statistiques comme depuis le menu ⋮. */
+class GestesSauvegarde(val sauvegarder: () -> Unit, val restaurer: () -> Unit)
+
+@Composable
+fun rememberSauvegarde(vm: VinViewModel): GestesSauvegarde {
+    var confirmer by remember { mutableStateOf<android.net.Uri?>(null) }
+    val enregistrer = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let(vm::sauvegarder)
+    }
+    val ouvrir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        confirmer = uri
+    }
     confirmer?.let { uri ->
         AlertDialog(
             onDismissRequest = { confirmer = null },
@@ -79,4 +86,8 @@ fun CarteSauvegarde(vm: VinViewModel) {
             dismissButton = { TextButton(onClick = { confirmer = null }) { Text("Annuler") } },
         )
     }
+    return GestesSauvegarde(
+        sauvegarder = { enregistrer.launch(Sauvegarde.nomFichier()) },
+        restaurer = { ouvrir.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+    )
 }

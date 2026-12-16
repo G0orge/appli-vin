@@ -253,14 +253,7 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
         item {
             // Partage de la liste de la cave (message, mail…) : utile pour faire vérifier les gardes.
             OutlinedButton(
-                onClick = {
-                    val envoi = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(android.content.Intent.EXTRA_SUBJECT, "Ma cave")
-                        putExtra(android.content.Intent.EXTRA_TEXT, fr.fredo.vin.core.Cave.exporter(cave, annee))
-                    }
-                    contexte.startActivity(android.content.Intent.createChooser(envoi, "Partager ma cave"))
-                },
+                onClick = { partagerCave(contexte, cave, annee) },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("📤  Partager la liste de ma cave") }
         }
@@ -387,4 +380,14 @@ private fun Barre(libelle: String, n: Int, total: Int, couleur: Color) {
             Box(Modifier.fillMaxWidth(n / total.coerceAtLeast(1).toFloat()).fillMaxHeight().background(couleur, CircleShape))
         }
     }
+}
+
+/** Envoie la liste texte de la cave (message, mail…). */
+fun partagerCave(contexte: android.content.Context, cave: List<BouteilleCave>, annee: Int) {
+    val envoi = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_SUBJECT, "Ma cave")
+        putExtra(android.content.Intent.EXTRA_TEXT, fr.fredo.vin.core.Cave.exporter(cave, annee))
+    }
+    contexte.startActivity(android.content.Intent.createChooser(envoi, "Partager ma cave"))
 }

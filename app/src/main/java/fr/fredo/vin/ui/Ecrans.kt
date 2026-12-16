@@ -22,7 +22,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusRequester
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.style.TextAlign
@@ -82,20 +86,11 @@ fun EcranPrincipal(vm: VinViewModel) {
                     )
                 },
                 navigationIcon = {
-                    if (ecran !is Ecran.Cave) TextButton(onClick = vm::retour) { Text("‹ Retour", color = Encre, fontWeight = FontWeight.SemiBold) }
+                    // Les 3 écrans principaux sont des onglets (barre du bas) : pas de « Retour » sur eux.
+                    if (!ecran.estOnglet()) TextButton(onClick = vm::retour) { Text("‹ Retour", color = Encre, fontWeight = FontWeight.SemiBold) }
                 },
                 actions = {
-                    if (ecran is Ecran.Cave) {
-                        TextButton(onClick = vm::ouvrirAccords, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                            Text("🍽 Mets & vins", color = Encre, fontWeight = FontWeight.SemiBold)
-                        }
-                        TextButton(onClick = vm::ouvrirStats, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                            Text("📊", style = MaterialTheme.typography.titleMedium)
-                        }
-                        TextButton(onClick = { vm.verifierMiseAJour(manuel = true) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                            Text("⟳", color = Encre.copy(alpha = 0.7f), style = MaterialTheme.typography.titleLarge)
-                        }
-                    }
+                    if (ecran.estOnglet()) MenuPrincipal(vm, cave)
                     val modifier = vm.actionModifier
                     if (ecran is Ecran.Fiche && modifier != null) {
                         Button(
@@ -123,6 +118,7 @@ fun EcranPrincipal(vm: VinViewModel) {
                 ),
             )
         },
+        bottomBar = { if (ecran.estOnglet()) BarreOnglets(ecran, vm) },
     ) { marges ->
         Box(Modifier.padding(marges).fillMaxSize()) {
             when (val e = ecran) {
@@ -148,7 +144,6 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
     // Onglets : les vins en cave d'un côté, les vins bus (quantité 0) de l'autre.
     var ongletBus by rememberSaveable { mutableStateOf(false) }
     // Recherche : domaine, appellation, millésime, région, notes… (tolérante aux fautes de frappe).
-    var rechercheOuverte by rememberSaveable { mutableStateOf(false) }
     var recherche by rememberSaveable { mutableStateOf("") }
     val trouves = remember(cave, recherche) { Cave.rechercher(cave, recherche) }
     val enCave = remember(trouves) { trouves.filter { it.quantite > 0 } }
@@ -175,7 +170,26 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
     var afficherTri by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        // En-tête compact : chiffres clés en petites pastilles (touche = statistiques) et bouton Trier.
+        // Recherche toujours visible en haut de la cave.
+        if (cave.isNotEmpty()) {
+            TextField(
+                recherche, { recherche = it },
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp), singleLine = true,
+                placeholder = { Text("Chercher un vin, un domaine, un millésime…") },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = Encre.copy(alpha = 0.6f)) },
+                trailingIcon = {
+                    if (recherche.isNotEmpty()) IconButton(onClick = { recherche = "" }) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Effacer", tint = Encre)
+                    }
+                },
+                shape = CircleShape,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.White, unfocusedContainerColor = Color.White,
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                ),
+            )
+        }
+        // Chiffres clés en petites pastilles (touche = statistiques) et bouton Trier.
         if (cave.isNotEmpty()) Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -186,25 +200,18 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                 ChiffreCle("$pretes", "à boire", vm::ouvrirStats)
                 ChiffreCle("$aGarder", "à garder", vm::ouvrirStats)
             }
-            Surface(
-                onClick = { rechercheOuverte = !rechercheOuverte; if (!rechercheOuverte) recherche = "" }, shape = CircleShape,
-                color = if (rechercheOuverte) Encre else Color.White,
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2D9D2)),
-            ) {
-                Text("🔍 Chercher", color = if (rechercheOuverte) Color.White else Encre,
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-            }
             val filtreActif = classement != Cave.Classement.URGENCE || couleur != null
             Surface(
                 onClick = { afficherTri = !afficherTri }, shape = CircleShape,
                 color = if (afficherTri || filtreActif) Encre else Color.White,
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2D9D2)),
             ) {
-                Text(if (filtreActif) "⚙ Trier •" else "⚙ Trier",
-                    color = if (afficherTri || filtreActif) Color.White else Encre,
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                val teinte = if (afficherTri || filtreActif) Color.White else Encre
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Tune, contentDescription = null, tint = teinte, modifier = Modifier.size(16.dp))
+                    Text(if (filtreActif) " Trier •" else " Trier", color = teinte,
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -263,19 +270,7 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                 Text("Ta cave est vide. Scanne une première étiquette !", style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
-            if (cave.isNotEmpty() && rechercheOuverte) {
-                val focus = remember { androidx.compose.ui.focus.FocusRequester() }
-                LaunchedEffect(Unit) { focus.requestFocus() }
-                TextField(
-                    recherche, { recherche = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true,
-                    placeholder = { Text("Domaine, appellation, millésime, région…") },
-                    shape = CircleShape,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.White, unfocusedContainerColor = Color.White,
-                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                    ),
-                    trailingIcon = { if (recherche.isNotEmpty()) TextButton(onClick = { recherche = "" }) { Text("✕", color = Encre) } },
-                )
+            if (cave.isNotEmpty()) {
                 if (recherche.isNotBlank() && trouves.isEmpty()) {
                     Text("Aucun vin ne correspond à « $recherche ».", style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -347,7 +342,9 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             containerColor = Encre, contentColor = Color.White,
             shape = MaterialTheme.shapes.large,
-        ) { Text("➕  Ajouter", fontWeight = FontWeight.Bold) }
+            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+            text = { Text("Ajouter", fontWeight = FontWeight.Bold) },
+        )
     }
 }
 
