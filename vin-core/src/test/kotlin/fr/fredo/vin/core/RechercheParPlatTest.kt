@@ -135,4 +135,18 @@ class RechercheParPlatTest {
         assertEquals(listOf("Ramen et soupes de nouilles"), RechercheParPlat.familles("ramen").map { it.nom })
         RechercheParPlat.categories.forEach { assertTrue(RechercheParPlat.familles(it.terme).isNotEmpty(), it.terme) }
     }
+
+    @Test
+    fun caveSansVinIdealProposeLePlusProche() {
+        // Cave de rouges seulement : pour des sushis, le rouge le plus léger est proposé à défaut, jamais le plus puissant.
+        val ap = { nom: String -> BaseAppellations.toutes.first { it.nom == nom && it.couleur == Couleur.ROUGE }.id }
+        val cave = listOf(
+            BouteilleCave("pauillac", 0, null, "A", ap("Pauillac"), 2005, 1),
+            BouteilleCave("cdr", 0, null, "B", ap("Côtes du Rhône"), 2022, 1),
+        )
+        val r = RechercheParPlat.chercher("sushis", cave, 2026)
+        assertTrue(r.dansLaCave.isEmpty())
+        assertEquals(listOf("cdr"), r.aDefaut.map { it.id })
+        assertTrue(r.aDefaut.none { it.id == "pauillac" })
+    }
 }
