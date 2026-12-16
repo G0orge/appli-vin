@@ -5,7 +5,7 @@ name: Appli iPhone (web)
 on:
   push:
     branches: [sans-cle-et-cave, claude/project-thread-9pekq0]
-    paths: ['web/**', 'vin-core/src/**', '.github/workflows/web.yml']
+    paths: ['web/**', 'vin-core/src/**', 'app/src/main/assets/plats/**', '.github/workflows/web.yml']
   workflow_dispatch:
 
 concurrency:

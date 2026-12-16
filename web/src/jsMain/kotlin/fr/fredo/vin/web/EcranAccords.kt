@@ -15,14 +15,15 @@ private val degrades = listOf(
 )
 
 fun ecranAccords(contenu: HTMLElement) {
-    val tete = contenu.add("div", "vedette")
-    tete.add("p", "vedette-sur", "Le bon vin")
-    tete.add("p", "vedette-titre", "pour chaque plat")
-    val boite = tete.add("label", "recherche blanche")
+    // En-tête épuré : grand titre à empattements, filet doré, recherche arrondie (comme sur Android).
+    val tete = contenu.add("div", "tete-accords")
+    tete.add("span", "filet")
+    tete.add("h2", "serif titre-accords", "Quel vin pour votre plat ?")
+    val boite = tete.add("label", "recherche haute")
     boite.add("span", "recherche-icone") { innerHTML = Icones.LOUPE }
     val input = document.createElement("input") as HTMLInputElement
     input.type = "search"
-    input.placeholder = "Rechercher un plat (gigot, huîtres, raclette…)"
+    input.placeholder = "Un plat, un ingrédient : gigot, huîtres…"
     input.value = App.plat
     boite.appendChild(input)
     val zone = contenu.add("div")
@@ -34,23 +35,34 @@ fun ecranAccords(contenu: HTMLElement) {
 private fun resultats(zone: HTMLElement, input: HTMLInputElement) {
     val annee = App.annee
     if (App.plat.isBlank()) {
-        zone.add("h3", "section", "Ou choisis une catégorie")
-        val grille = zone.add("div", "grille")
-        RechercheParPlat.categories.forEachIndexed { i, cat ->
-            val (a, b) = degrades[i % degrades.size]
-            val conseil = RechercheParPlat.chercher(cat.terme, emptyList(), annee).styles
-                .flatMap { it.appellations }.map { it.nom }.distinct().take(2).joinToString(" · ")
-            grille.add("button", "tuile") {
-                setAttribute("type", "button")
-                style.background = "linear-gradient(135deg, $a, $b)"
-                add("span", "tuile-initiale", cat.libelle.take(1))
-                add("span", "filet")
-                add("span", "tuile-titre", cat.libelle)
-                if (conseil.isNotBlank()) add("span", "tuile-conseil", conseil)
-                clic {
-                    App.plat = cat.terme
-                    input.value = cat.terme
-                    zone.vider(); resultats(zone, input)
+        // Un carrousel horizontal de grandes tuiles photo par famille de plats.
+        RechercheParPlat.categories.groupBy { it.groupe }.forEach { (groupe, cats) ->
+            zone.add("h3", "serif groupe-plats", groupe)
+            val rang = zone.add("div", "carrousel")
+            cats.forEach { cat ->
+                val i = RechercheParPlat.categories.indexOf(cat)
+                val (a, b) = degrades[i % degrades.size]
+                val conseil = RechercheParPlat.chercher(cat.terme, emptyList(), annee).styles
+                    .flatMap { it.appellations }.map { it.nom }.distinct().take(2).joinToString(" · ")
+                rang.add("button", "tuile") {
+                    setAttribute("type", "button")
+                    style.background = "linear-gradient(135deg, $a, $b)"
+                    add("span", "tuile-initiale", cat.libelle.take(1))
+                    // Photo du plat (dossier plats/, même nom que sur Android) ; sans photo, le fond profond reste.
+                    add("img", "tuile-photo") {
+                        setAttribute("src", "plats/${cat.terme.replace(' ', '_')}.jpg")
+                        setAttribute("alt", ""); setAttribute("loading", "lazy")
+                        addEventListener("error", { remove() })
+                    }
+                    add("span", "tuile-voile")
+                    add("span", "filet")
+                    add("span", "tuile-titre", cat.libelle)
+                    if (conseil.isNotBlank()) add("span", "tuile-conseil", conseil)
+                    clic {
+                        App.plat = cat.terme
+                        input.value = cat.terme
+                        zone.vider(); resultats(zone, input)
+                    }
                 }
             }
         }

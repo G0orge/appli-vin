@@ -7,7 +7,7 @@ const FICHIERS = [
   'icones/icone-180.png', 'icones/icone-192.png', 'icones/icone-512.png',
   'vendor/tesseract.min.js', 'vendor/worker.min.js', 'vendor/fra.traineddata.gz', 'vendor/jszip.min.js',
 ];
-// Le moteur de lecture existe en 3 variantes selon le téléphone : celle utilisée est gardée dès la première lecture.
+// Le moteur de lecture (3 variantes selon le téléphone) et les photos des plats sont gardés dès leur premier affichage.
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)));
@@ -29,7 +29,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request).then((rep) => {
-      if (rep.ok && new URL(e.request.url).pathname.includes('/vendor/')) {
+      if (rep.ok && new URL(e.request.url).pathname.match(/\/(vendor|plats)\//)) {
         const copie = rep.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copie));
       }

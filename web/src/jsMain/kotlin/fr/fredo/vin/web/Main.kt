@@ -13,9 +13,12 @@ fun main() {
  */
 private fun enregistrerServiceWorker() {
     val sw = window.navigator.asDynamic().serviceWorker ?: return
+    // On recharge seulement quand l'utilisateur a touché « Installer » (pas lors de la toute première installation).
+    var accepte = false
     sw.register("sw.js").then({ reg: dynamic ->
         fun proposer(travailleur: dynamic) {
             App.majDisponible = {
+                accepte = true
                 travailleur.postMessage("activer")
             }
             App.rafraichir()
@@ -32,6 +35,6 @@ private fun enregistrerServiceWorker() {
     }, { _: dynamic -> })
     var recharge = false
     sw.addEventListener("controllerchange", {
-        if (!recharge) { recharge = true; window.location.reload() }
+        if (accepte && !recharge) { recharge = true; window.location.reload() }
     })
 }
