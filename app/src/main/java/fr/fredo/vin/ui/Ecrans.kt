@@ -59,6 +59,7 @@ import fr.fredo.vin.core.ConseilGarde
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.RechercheParPlat
+import fr.fredo.vin.core.SortieCave
 import fr.fredo.vin.core.gout
 import fr.fredo.vin.core.robeAttendue
 import fr.fredo.vin.core.StatutGarde
@@ -143,14 +144,16 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
     val photo = rememberPrisePhoto(vm::analyser)
     var classement by rememberSaveable { mutableStateOf(Cave.Classement.URGENCE) }
     var couleur by rememberSaveable { mutableStateOf<Couleur?>(null) }
-    // Onglets : les vins en cave d'un côté, les vins bus (quantité 0) de l'autre.
-    var ongletBus by rememberSaveable { mutableStateOf(false) }
+    // Onglets : les vins en stock, chaque bouteille bue (avec sa date), et les vins épuisés (quantité 0).
+    var onglet by rememberSaveable { mutableIntStateOf(0) }
+    val ongletBus = onglet == 1
     // Recherche : domaine, appellation, millésime, région, notes… (tolérante aux fautes de frappe).
     var recherche by rememberSaveable { mutableStateOf("") }
     val trouves = remember(cave, recherche) { Cave.rechercher(cave, recherche) }
     val enCave = remember(trouves) { trouves.filter { it.quantite > 0 } }
-    val bus = remember(trouves) { trouves.filter { it.quantite == 0 } }
-    val affiches = if (ongletBus) bus else enCave
+    val epuises = remember(trouves) { trouves.filter { it.quantite == 0 } }
+    val bues = remember(trouves) { Cave.historique(trouves) }
+    val affiches = if (onglet == 2) epuises else enCave
     val groupes = remember(affiches, classement, couleur) { Cave.grouper(affiches, classement, vm.anneeCourante, couleur) }
     val total = Cave.totalBouteilles(cave)
     val maj by vm.maj.collectAsStateWithLifecycle()
@@ -265,20 +268,25 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
             }
             if (cave.isNotEmpty()) {
                 TabRow(
-                    selectedTabIndex = if (ongletBus) 1 else 0,
+                    selectedTabIndex = onglet,
                     containerColor = Color.Transparent, contentColor = Encre,
                 ) {
-                    Tab(selected = !ongletBus, onClick = { ongletBus = false },
-                        text = { Text("En cave (${enCave.size})", fontWeight = FontWeight.Bold) })
-                    Tab(selected = ongletBus, onClick = { ongletBus = true },
-                        text = { Text("Bus / épuisés (${bus.size})", fontWeight = FontWeight.Bold) })
+                    listOf("En cave (${enCave.size})", "Bus (${bues.size})", "Épuisés (${epuises.size})").forEachIndexed { i, t ->
+                        Tab(selected = onglet == i, onClick = { onglet = i },
+                            text = { Text(t, fontWeight = FontWeight.Bold, maxLines = 1) })
+                    }
                 }
-                if (ongletBus && bus.isEmpty()) {
-                    Text("Aucune bouteille bue pour l'instant. Quand une quantité passe à 0, le vin arrive ici : " +
+                if (onglet == 1 && bues.isEmpty()) {
+                    Text("Aucune bouteille sortie pour l'instant. Touche « − » sur un vin quand tu en bois une : " +
+                        "elle arrive ici avec sa date, même s'il t'en reste d'autres en cave.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (onglet == 2 && epuises.isEmpty()) {
+                    Text("Aucun vin épuisé. Quand tu sors la dernière bouteille d'un vin, il arrive ici : " +
                         "tu gardes sa fiche et tes notes, et tu peux le racheter avec +.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (afficherTri) {
+                if (afficherTri && !ongletBus) {
                 Text("Classer par · ${affiches.size} vin${if (affiches.size > 1) "s" else ""}", style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -314,7 +322,15 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
             contentPadding = PaddingValues(16.dp, 0.dp, 16.dp, 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            groupes.forEach { (titre, bouteilles) ->
+            if (ongletBus) {
+                bues.groupBy { moisLisible(it.second.date) }.forEach { (mois, lignes) ->
+                    item(key = "mois-$mois") {
+                        Text(mois.uppercase(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
+                    }
+                    items(lignes.size) { i -> val (b, sortie) = lignes[i]; LigneBue(vm, b, sortie) }
+                }
+            } else groupes.forEach { (titre, bouteilles) ->
                 item(key = "titre-$titre") {
                     Text(titre.uppercase(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.2.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
@@ -453,6 +469,39 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
                         Text("−", style = MaterialTheme.typography.titleLarge, color = Encre)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Une bouteille sortie de la cave, dans l'onglet « Bus ». */
+@Composable
+private fun LigneBue(vm: VinViewModel, b: BouteilleCave, sortie: SortieCave) {
+    Card(
+        Modifier.fillMaxWidth().clickable { vm.ouvrir(b) },
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = fondCouleurVin(b.couleur)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    ) {
+        Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(8.dp).fillMaxHeight().background(couleurForteVin(b.couleur)))
+            Row(Modifier.padding(12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Miniature(b.photo, emojiVin(b.couleur))
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (b.producteur.isNotBlank()) {
+                        Text(b.producteur, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(listOfNotNull(b.appellation?.let { "${it.nom} ${b.couleur?.libelle?.lowercase().orEmpty()}".trim() } ?: b.titre,
+                        b.millesime?.toString()).joinToString(" · "),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                    Text("${sortie.motif.libelle} le ${dateLisible(sortie.date)}", style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold, color = Encre)
+                    if (sortie.commentaire.isNotBlank()) Text(sortie.commentaire, style = MaterialTheme.typography.bodySmall)
+                    Text(if (b.quantite > 0) "Encore ${b.quantite} en cave" else "Épuisé",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                sortie.noteSur100?.let { NoteSur100(it) }
             }
         }
     }
