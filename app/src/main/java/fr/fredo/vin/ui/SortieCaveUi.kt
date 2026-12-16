@@ -23,6 +23,16 @@ import fr.fredo.vin.core.SortieCave
 /** « 2026-12-16 » → « 16/12/2026 ». */
 fun dateLisible(iso: String): String = iso.split("-").takeIf { it.size == 3 }?.reversed()?.joinToString("/") ?: iso
 
+private val mois = listOf("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+    "septembre", "octobre", "novembre", "décembre")
+
+/** « 2026-12-16 » → « décembre 2026 ». */
+fun moisLisible(iso: String): String {
+    val p = iso.split("-")
+    val m = p.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..12 } ?: return iso
+    return "${mois[m - 1]} ${p[0]}"
+}
+
 /**
  * Fenêtre « Sortir une bouteille » : bue, offerte ou abîmée, avec un mot et une note facultatifs.
  * [corriger] (facultatif) retire une bouteille sans rien noter dans l'historique (erreur de stock).
