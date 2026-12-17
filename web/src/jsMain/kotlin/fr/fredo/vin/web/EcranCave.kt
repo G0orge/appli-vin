@@ -90,7 +90,7 @@ private fun listeCave(zone: HTMLElement) {
     }
     // Onglets : les vins en stock, chaque bouteille bue (avec sa date), et les vins épuisés (quantité 0).
     zone.add("div", "tabs") {
-        listOf("En cave (${enCave.size})", "Bus (${bues.size})", "Épuisés (${epuises.size})").forEachIndexed { i, t ->
+        listOf("En cave (${enCave.size})", "Bues (${bues.size})", "Épuisés (${epuises.size})").forEachIndexed { i, t ->
             add("button", if (App.onglet == i) "tab actif" else "tab", t) {
                 setAttribute("type", "button"); clic { App.onglet = i; App.rafraichir() }
             }

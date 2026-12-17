@@ -44,7 +44,7 @@ object App {
     // État de l'écran Ma cave
     var classement = Cave.Classement.URGENCE
     var couleurFiltre: Couleur? = null
-    /** 0 = En cave, 1 = Bus (chaque bouteille sortie, datée), 2 = Épuisés. */
+    /** 0 = En cave, 1 = Bues (chaque bouteille sortie, datée), 2 = Épuisés. */
     var onglet = 0
     var recherche = ""
     var afficherTri = false
