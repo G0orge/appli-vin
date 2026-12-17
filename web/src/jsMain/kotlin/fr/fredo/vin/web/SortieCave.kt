@@ -36,7 +36,7 @@ fun dialogueSortie(b: BouteilleCave, corriger: (() -> Unit)? = null) {
                 zone.add("p", "petit discret", "Elle remplace la note du vin.")
             }
             val reste = b.quantite - 1
-            zone.add("p", "petit discret", if (reste > 0) "Il en restera $reste en cave." else "C'était la dernière : le vin passera dans « Épuisés ».")
+            zone.add("p", "petit discret", if (reste > 0) "Il en restera $reste en cave." else "C'était la dernière : la bouteille passera dans « Épuisées ».")
         }
         remplir()
         bouton("Sortir de la cave", "btn plein large") {
@@ -103,7 +103,7 @@ fun moisLisible(iso: String): String {
     return "${mois[m - 1]} ${p[0]}"
 }
 
-/** Une bouteille sortie de la cave, dans l'onglet « Bues ». */
+/** Une bouteille sortie de la cave, dans l'onglet « Consommées ». */
 fun ligneBue(parent: HTMLElement, b: BouteilleCave, sortie: SortieCave) {
     val carte = parent.add("article", "vin") { style.background = fondCouleurVin(b.couleur) }
     carte.clic { App.ouvrir(b) }
@@ -117,7 +117,7 @@ fun ligneBue(parent: HTMLElement, b: BouteilleCave, sortie: SortieCave) {
             b.millesime?.toString()).joinToString(" · "))
         add("div", "vin-apogee", "${sortie.motif.libelle} le ${dateLisible(sortie.date)}")
         if (sortie.commentaire.isNotBlank()) add("div", "petit", sortie.commentaire)
-        add("div", "vin-region", if (b.quantite > 0) "Encore ${b.quantite} en cave" else "Épuisé")
+        add("div", "vin-region", if (b.quantite > 0) "Encore ${b.quantite} en cave" else "Plus aucune en cave")
     }
     sortie.noteSur100?.let { corps.noteSur100(it) }
 }
