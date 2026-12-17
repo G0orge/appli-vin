@@ -65,7 +65,7 @@ data class SortieCave(
 object Cave {
     /**
      * Sort une bouteille de la cave : une de moins en stock, et la sortie est notée dans l'historique.
-     * Le vin passe dans « Épuisés » seulement quand la dernière bouteille est sortie.
+     * Le vin passe dans « Épuisées » seulement quand la dernière bouteille est sortie.
      * Une note donnée à la dégustation devient la note du vin.
      */
     fun sortir(b: BouteilleCave, sortie: SortieCave): BouteilleCave {
