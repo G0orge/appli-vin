@@ -288,9 +288,9 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                     selectedTabIndex = onglet,
                     containerColor = Color.Transparent, contentColor = Encre,
                 ) {
-                    listOf("En cave (${enCave.size})", "Bues (${bues.size})", "Épuisés (${epuises.size})").forEachIndexed { i, t ->
+                    listOf("En cave (${enCave.size})", "Consommées (${bues.size})", "Épuisées (${epuises.size})").forEachIndexed { i, t ->
                         Tab(selected = onglet == i, onClick = { onglet = i },
-                            text = { Text(t, fontWeight = FontWeight.Bold, maxLines = 1) })
+                            text = { Text(t, fontWeight = FontWeight.Bold, maxLines = 1, style = MaterialTheme.typography.labelLarge) })
                     }
                 }
                 if (onglet == 1 && bues.isEmpty()) {
@@ -299,7 +299,7 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (onglet == 2 && epuises.isEmpty()) {
-                    Text("Aucun vin épuisé. Quand tu sors la dernière bouteille d'un vin, il arrive ici : " +
+                    Text("Aucune bouteille épuisée. Quand tu sors la dernière bouteille d'un vin, elle arrive ici : " +
                         "tu gardes sa fiche et tes notes, et tu peux le racheter avec +.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -491,7 +491,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
     }
 }
 
-/** Une bouteille sortie de la cave, dans l'onglet « Bues ». */
+/** Une bouteille sortie de la cave, dans l'onglet « Consommées ». */
 @Composable
 private fun LigneBue(vm: VinViewModel, b: BouteilleCave, sortie: SortieCave) {
     Card(
@@ -515,7 +515,7 @@ private fun LigneBue(vm: VinViewModel, b: BouteilleCave, sortie: SortieCave) {
                     Text("${sortie.motif.libelle} le ${dateLisible(sortie.date)}", style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold, color = Encre)
                     if (sortie.commentaire.isNotBlank()) Text(sortie.commentaire, style = MaterialTheme.typography.bodySmall)
-                    Text(if (b.quantite > 0) "Encore ${b.quantite} en cave" else "Épuisé",
+                    Text(if (b.quantite > 0) "Encore ${b.quantite} en cave" else "Plus aucune en cave",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 sortie.noteSur100?.let { NoteSur100(it) }
