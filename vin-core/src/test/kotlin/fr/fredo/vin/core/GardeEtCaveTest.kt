@@ -130,7 +130,7 @@ class GardeEtCaveTest {
         assertEquals(94, une.noteSur100)               // la note de dégustation devient la note du vin
         assertEquals("Superbe", une.sorties.single().commentaire)
         val deux = Cave.sortir(une, SortieCave("2026-12-20", MotifSortie.OFFERTE))
-        assertEquals(0, deux.quantite)                  // dernière bouteille : passe dans « Bus »
+        assertEquals(0, deux.quantite)                  // dernière bouteille : passe dans « Épuisés »
         assertEquals(94, deux.noteSur100)               // pas de note : on garde l'ancienne
         assertEquals(deux, Cave.sortir(deux, SortieCave("2026-12-21")))  // rien à sortir
         assertEquals(listOf("2026-12-20", "2026-12-16"), Cave.historique(listOf(deux)).map { it.second.date })

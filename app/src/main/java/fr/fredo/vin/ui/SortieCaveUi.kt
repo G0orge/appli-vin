@@ -74,7 +74,7 @@ fun DialogueSortie(
                     )
                 }
                 Text(
-                    if (reste > 0) "Il en restera $reste en cave." else "C'était la dernière : le vin passera dans « Bus ».",
+                    if (reste > 0) "Il en restera $reste en cave." else "C'était la dernière : le vin passera dans « Épuisés ».",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 corriger?.let {

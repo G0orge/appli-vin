@@ -288,7 +288,7 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                     selectedTabIndex = onglet,
                     containerColor = Color.Transparent, contentColor = Encre,
                 ) {
-                    listOf("En cave (${enCave.size})", "Bus (${bues.size})", "Épuisés (${epuises.size})").forEachIndexed { i, t ->
+                    listOf("En cave (${enCave.size})", "Bues (${bues.size})", "Épuisés (${epuises.size})").forEachIndexed { i, t ->
                         Tab(selected = onglet == i, onClick = { onglet = i },
                             text = { Text(t, fontWeight = FontWeight.Bold, maxLines = 1) })
                     }
@@ -491,7 +491,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
     }
 }
 
-/** Une bouteille sortie de la cave, dans l'onglet « Bus ». */
+/** Une bouteille sortie de la cave, dans l'onglet « Bues ». */
 @Composable
 private fun LigneBue(vm: VinViewModel, b: BouteilleCave, sortie: SortieCave) {
     Card(
