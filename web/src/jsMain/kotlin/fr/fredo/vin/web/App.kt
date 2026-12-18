@@ -48,6 +48,17 @@ object App {
     var onglet = 0
     var recherche = ""
     var afficherTri = false
+    /** Filtre posé depuis les Statistiques (« À boire », une couleur, une région…) et affiché dans Ma cave. */
+    class FiltreCave(val libelle: String, val garder: (BouteilleCave) -> Boolean)
+    var filtre: FiltreCave? = null
+
+    /** Ouvre Ma cave (onglet En cave) avec seulement les bouteilles choisies ([garder] null : toute la cave). */
+    fun voirDansLaCave(libelle: String, garder: ((BouteilleCave) -> Boolean)?) {
+        filtre = garder?.let { FiltreCave(libelle, it) }
+        onglet = 0
+        allerALaCave()
+    }
+
     // État de Mets & vins
     var plat = ""
 

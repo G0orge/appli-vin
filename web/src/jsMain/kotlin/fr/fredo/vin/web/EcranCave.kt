@@ -36,6 +36,12 @@ fun ecranCave(contenu: HTMLElement) {
                 setAttribute("type", "button"); clic { App.sauvegarder() }
             }
         }
+        // Filtre venu des Statistiques : pastille sombre, la toucher l'enlève.
+        App.filtre?.let { f ->
+            contenu.add("button", "pastille-filtre", "${f.libelle}  ✕") {
+                setAttribute("type", "button"); clic { App.filtre = null; App.rafraichir() }
+            }
+        }
         val zone = contenu.add("div")
         fun remplir() {
             zone.vider()
@@ -61,7 +67,7 @@ fun ecranCave(contenu: HTMLElement) {
 
 private fun listeCave(zone: HTMLElement) {
     val annee = App.annee
-    val trouves = Cave.rechercher(App.cave, App.recherche)
+    val trouves = Cave.rechercher(App.cave, App.recherche).filter { App.filtre?.garder?.invoke(it) ?: true }
     val enCave = trouves.filter { it.quantite > 0 }
     val epuises = trouves.filter { it.quantite == 0 }
     val bues = Cave.historique(trouves)

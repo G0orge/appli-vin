@@ -150,8 +150,13 @@ fun ecranStats(contenu: HTMLElement) {
     val pretes = (parPhase[Phase.APOGEE] ?: 0) + (parPhase[Phase.DECLIN] ?: 0) + (parPhase[Phase.MATURITE] ?: 0)
     val aGarder = parPhase[Phase.JEUNESSE] ?: 0
     contenu.add("div", "chiffres-cles") {
-        listOf("$total" to "bouteilles", "$pretes" to "à boire", "$aGarder" to "à garder").forEach { (v, l) ->
-            add("div") { add("b", null, v); add("span", null, l) }
+        val pretesStatuts = setOf(StatutGarde.BUVABLE, StatutGarde.APOGEE, StatutGarde.DECLIN, StatutGarde.PASSE)
+        listOf(
+            Triple("$total", "bouteilles") { App.voirDansLaCave("Toute la cave", null) },
+            Triple("$pretes", "à boire") { App.voirDansLaCave("À boire") { it.conseil(annee)?.statut in pretesStatuts } },
+            Triple("$aGarder", "à garder") { App.voirDansLaCave("À garder") { it.conseil(annee)?.statut == StatutGarde.TROP_JEUNE } },
+        ).forEach { (v, l, action) ->
+            add("button") { setAttribute("type", "button"); add("b", null, v); add("span", null, l); clic(action) }
         }
     }
     contenu.bouton("📤  Partager la liste de ma cave", "btn large") { App.partagerListe() }
@@ -178,7 +183,9 @@ fun ecranStats(contenu: HTMLElement) {
         // « À garder » regroupe tout ce qui n'a pas encore atteint son apogée.
         Phase.entries.filter { it != Phase.MATURITE }.forEach { p ->
             val n = parPhase[p] ?: 0
-            add("div", "tuile-phase") {
+            add("button", "tuile-phase") {
+                setAttribute("type", "button")
+                clic { App.voirDansLaCave(p.libelle) { phaseDe(it.conseil(annee)?.statut) == p } }
                 add("div", "petit") {
                     add("span", "point") { style.background = p.couleur }
                     add("span", null, " ${p.libelle} ${p.emoji}")
@@ -200,9 +207,11 @@ fun ecranStats(contenu: HTMLElement) {
     }
     if (total > 0) {
         contenu.add("h3", "section", "Couleurs")
-        parCouleur.forEach { (c, n) -> barre(contenu, "${emojiVin(c)} ${c?.libelle ?: "Inconnue"}", n, total, couleurForteVin(c)) }
+        parCouleur.forEach { (c, n) -> barre(contenu, "${emojiVin(c)} ${c?.libelle ?: "Inconnue"}", n, total, couleurForteVin(c)) {
+            App.voirDansLaCave(c?.libelle ?: "Couleur inconnue") { it.couleur == c }
+        } }
         contenu.add("h3", "section", "Régions")
-        parRegion.forEach { (r, n) -> barre(contenu, r, n, total, ENCRE) }
+        parRegion.forEach { (r, n) -> barre(contenu, r, n, total, ENCRE) { App.voirDansLaCave(r) { (it.appellation?.region ?: "Inconnue") == r } } }
     } else {
         contenu.add("p", "centre-texte", "Ajoute des bouteilles pour voir tes statistiques.")
     }
@@ -221,11 +230,13 @@ private fun ligneStat(parent: HTMLElement, b: BouteilleCave, c: ConseilGarde) {
     }
 }
 
-private fun barre(parent: HTMLElement, libelle: String, n: Int, total: Int, couleur: String) {
-    parent.add("div", "barre-stat") {
+private fun barre(parent: HTMLElement, libelle: String, n: Int, total: Int, couleur: String, action: () -> Unit) {
+    parent.add("button", "barre-stat") {
+        setAttribute("type", "button")
+        clic(action)
         add("div", "barre-ligne") {
             add("span", null, libelle)
-            add("b", null, "$n · ${n * 100 / total.coerceAtLeast(1)} %")
+            add("b", null, "$n · ${n * 100 / total.coerceAtLeast(1)} %  ›")
         }
         add("div", "barre-fond") {
             add("div", "barre-plein") { style.width = "${n * 100.0 / total.coerceAtLeast(1)}%"; style.background = couleur }
