@@ -1,5 +1,5 @@
 // Garde l'appli dans le téléphone pour qu'elle s'ouvre sans Internet.
-// VERSION est remplacée à chaque publication : le changement déclenche le bandeau « Nouvelle version disponible ».
+// VERSION est remplacée à chaque publication : le changement fait apparaître le bouton « Mettre à jour ».
 const VERSION = '__VERSION__';
 const CACHE = 'appli-vin-' + VERSION;
 const FICHIERS = [

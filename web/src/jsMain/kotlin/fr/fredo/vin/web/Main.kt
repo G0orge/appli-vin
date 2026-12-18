@@ -9,7 +9,7 @@ fun main() {
 
 /**
  * Le « service worker » garde l'appli et le lecteur d'étiquettes dans le téléphone : elle s'ouvre sans Internet.
- * Quand une nouvelle version est publiée, un bandeau propose de l'installer.
+ * Quand une nouvelle version est publiée, le bouton doré « Mettre à jour » apparaît en haut.
  */
 private fun enregistrerServiceWorker() {
     val sw = window.navigator.asDynamic().serviceWorker ?: return
