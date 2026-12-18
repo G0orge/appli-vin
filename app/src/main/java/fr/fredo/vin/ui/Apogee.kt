@@ -251,6 +251,19 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
+            // Les chiffres clés de la cave (retirés de l'écran principal, plus épuré).
+            val pretes = (parPhase[Phase.APOGEE] ?: 0) + (parPhase[Phase.DECLIN] ?: 0) + (parPhase[Phase.MATURITE] ?: 0)
+            val aGarder = parPhase[Phase.JEUNESSE] ?: 0
+            Row(Modifier.fillMaxWidth().background(Color.White, MaterialTheme.shapes.large).padding(vertical = 14.dp)) {
+                listOf("$total" to "bouteilles", "$pretes" to "à boire", "$aGarder" to "à garder").forEach { (v, l) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(v, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = Encre)
+                        Text(l, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        item {
             // Partage de la liste de la cave (message, mail…) : utile pour faire vérifier les gardes.
             OutlinedButton(
                 onClick = { partagerCave(contexte, cave, annee) },

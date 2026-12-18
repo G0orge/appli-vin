@@ -172,27 +172,14 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
     val bues = remember(trouves) { Cave.historique(trouves) }
     val affiches = if (onglet == 2) epuises else enCave
     val groupes = remember(affiches, classement, couleur) { Cave.grouper(affiches, classement, vm.anneeCourante, couleur) }
-    val total = Cave.totalBouteilles(cave)
-    val maj by vm.maj.collectAsStateWithLifecycle()
     val infoMaj by vm.infoMaj.collectAsStateWithLifecycle()
 
-    val pretes = remember(cave) {
-        cave.sumOf { b ->
-            when (b.conseil(vm.anneeCourante)?.statut) {
-                StatutGarde.BUVABLE, StatutGarde.APOGEE, StatutGarde.DECLIN, StatutGarde.PASSE -> b.quantite
-                else -> 0
-            }
-        }
-    }
-    val aGarder = remember(cave) {
-        cave.sumOf { b -> if (b.conseil(vm.anneeCourante)?.statut == StatutGarde.TROP_JEUNE) b.quantite else 0 }
-    }
     var menuAjout by remember { mutableStateOf(false) }
 
     var afficherTri by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
-        // Ligne compacte : recherche (toujours visible) + bouton Trier, puis les chiffres clés.
+        // Ligne compacte : recherche (toujours visible) + bouton Trier. Les chiffres sont dans Statistiques.
         if (cave.isNotEmpty()) Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -213,23 +200,7 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                 }
             }
         }
-        if (cave.isNotEmpty()) Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 6.dp).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            ChiffreCle("$total", "btl", vm::ouvrirStats)
-            ChiffreCle("$pretes", "à boire", vm::ouvrirStats)
-            ChiffreCle("$aGarder", "à garder", vm::ouvrirStats)
-        }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            maj?.let { v ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Nouvelle version disponible (${v.numero})", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                        Button(onClick = vm::installerMiseAJour) { Text("Mettre à jour") }
-                    }
-                }
-            }
             // Rappel discret quand la cave n'a pas été sauvegardée depuis un mois.
             val derniereSauvegarde by vm.derniereSauvegarde.collectAsStateWithLifecycle()
             if (cave.isNotEmpty() && sauvegardeAncienne(derniereSauvegarde)) {
@@ -393,18 +364,6 @@ private fun ChampRecherche(valeur: String, onChange: (String) -> Unit, modifier:
             }
         },
     )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ChiffreCle(valeur: String, libelle: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE2D9D2))) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(valeur, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = Encre)
-            Text(" $libelle", style = MaterialTheme.typography.labelLarge, color = Encre)
-        }
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
