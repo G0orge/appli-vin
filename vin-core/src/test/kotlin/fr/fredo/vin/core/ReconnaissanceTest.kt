@@ -218,4 +218,18 @@ class ReconnaissanceTest {
         assertEquals("150 cl", Reconnaissance.trouverContenance(listOf("MAGNUM 1,5 L")))
         assertEquals("14 %", Reconnaissance.trouverDegre(listOf("14% vol")))
     }
+
+    @Test
+    fun vinDePaysDeLHerault() {
+        val annee = 2026
+        val id = Reconnaissance.identifier(listOf("Domaine de la Grange", "VIN DE PAYS DE L'HÉRAULT", "Rouge", "2021"), annee)
+        assertEquals("Pays d'Hérault", id.appellation?.nom)
+        assertEquals(Couleur.ROUGE, id.appellation?.couleur)
+        val igp = Reconnaissance.identifier(listOf("IGP Pays d'Hérault", "blanc", "2023"), annee)
+        assertEquals("Pays d'Hérault", igp.appellation?.nom)
+        assertEquals(Couleur.BLANC, igp.appellation?.couleur)
+        // Une appellation précise l'emporte sur la mention « Vin de France » ou « Ardèche ».
+        val cdr = Reconnaissance.identifier(listOf("Côtes du Rhône", "Appellation Côtes du Rhône Contrôlée", "Produit de France", "Ardèche"), annee)
+        assertEquals("Côtes du Rhône", cdr.appellation?.nom)
+    }
 }
