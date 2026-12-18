@@ -110,7 +110,7 @@ object App {
             Ecran.Accords -> "Mets & vins"
             Ecran.Stats -> "Statistiques"
             is Ecran.Lecture, is Ecran.PhotoSuivante -> "Scanner une étiquette"
-            else -> "Ma cave (${Cave.totalBouteilles(cave)})"
+            else -> Cave.totalBouteilles(cave).let { n -> if (n > 0) "Ma cave ($n)" else "Ma cave" }
         })
         val actions = barre.add("div", "actions")
         // Nouvelle version : un bouton doré bien visible, en un seul geste.
