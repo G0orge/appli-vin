@@ -255,8 +255,13 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
             val pretes = (parPhase[Phase.APOGEE] ?: 0) + (parPhase[Phase.DECLIN] ?: 0) + (parPhase[Phase.MATURITE] ?: 0)
             val aGarder = parPhase[Phase.JEUNESSE] ?: 0
             Row(Modifier.fillMaxWidth().background(Color.White, MaterialTheme.shapes.large).padding(vertical = 14.dp)) {
-                listOf("$total" to "bouteilles", "$pretes" to "à boire", "$aGarder" to "à garder").forEach { (v, l) ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                val pretesStatuts = setOf(StatutGarde.BUVABLE, StatutGarde.APOGEE, StatutGarde.DECLIN, StatutGarde.PASSE)
+                listOf(
+                    Triple("$total", "bouteilles") { vm.voirDansLaCave("Toute la cave", null) },
+                    Triple("$pretes", "à boire") { vm.voirDansLaCave("À boire") { it.conseil(annee)?.statut in pretesStatuts } },
+                    Triple("$aGarder", "à garder") { vm.voirDansLaCave("À garder") { it.conseil(annee)?.statut == StatutGarde.TROP_JEUNE } },
+                ).forEach { (v, l, clic) ->
+                    Column(Modifier.weight(1f).clickable(onClick = clic), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(v, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = Encre)
                         Text(l, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -301,7 +306,11 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
                 // « À garder » regroupe tout ce qui n'a pas encore atteint son apogée.
                 Phase.entries.filter { it != Phase.MATURITE }.chunked(2).forEach { ligne ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ligne.forEach { p -> TuilePhase(p, parPhase[p] ?: 0, Modifier.weight(1f)) }
+                        ligne.forEach { p ->
+                            TuilePhase(p, parPhase[p] ?: 0, Modifier.weight(1f)) {
+                                vm.voirDansLaCave(p.libelle) { phaseDe(it.conseil(annee)?.statut) == p }
+                            }
+                        }
                     }
                 }
             }
@@ -344,7 +353,9 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
                 Spacer(Modifier.height(6.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     parCouleur.forEach { (c, n) ->
-                        Barre("${emojiVin(c)} ${c?.libelle ?: "Inconnue"}", n, total, couleurForteVin(c))
+                        Barre("${emojiVin(c)} ${c?.libelle ?: "Inconnue"}", n, total, couleurForteVin(c)) {
+                            vm.voirDansLaCave(c?.libelle ?: "Couleur inconnue") { it.couleur == c }
+                        }
                     }
                 }
             }
@@ -352,7 +363,9 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
                 Text("Régions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(6.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    parRegion.forEach { (r, n) -> Barre(r, n, total, Encre) }
+                    parRegion.forEach { (r, n) ->
+                        Barre(r, n, total, Encre) { vm.voirDansLaCave(r) { (it.appellation?.region ?: "Inconnue") == r } }
+                    }
                 }
             }
         } else {
@@ -362,9 +375,9 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
 }
 
 @Composable
-private fun TuilePhase(p: Phase, n: Int, modifier: Modifier) {
+private fun TuilePhase(p: Phase, n: Int, modifier: Modifier, onClick: () -> Unit) {
     Card(
-        modifier, shape = MaterialTheme.shapes.medium,
+        onClick = onClick, modifier = modifier, shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
@@ -384,11 +397,11 @@ private fun TuilePhase(p: Phase, n: Int, modifier: Modifier) {
 }
 
 @Composable
-private fun Barre(libelle: String, n: Int, total: Int, couleur: Color) {
-    Column {
+private fun Barre(libelle: String, n: Int, total: Int, couleur: Color, onClick: () -> Unit) {
+    Column(Modifier.clickable(onClick = onClick).padding(vertical = 2.dp)) {
         Row {
             Text(libelle, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text("$n · ${n * 100 / total.coerceAtLeast(1)} %", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+            Text("$n · ${n * 100 / total.coerceAtLeast(1)} %  ›", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
         Box(Modifier.fillMaxWidth().height(10.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)) {
             Box(Modifier.fillMaxWidth(n / total.coerceAtLeast(1).toFloat()).fillMaxHeight().background(couleur, CircleShape))

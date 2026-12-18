@@ -166,7 +166,10 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
     val ongletBus = onglet == 1
     // Recherche : domaine, appellation, millésime, région, notes… (tolérante aux fautes de frappe).
     var recherche by rememberSaveable { mutableStateOf("") }
-    val trouves = remember(cave, recherche) { Cave.rechercher(cave, recherche) }
+    val filtre by vm.filtre.collectAsStateWithLifecycle()
+    // Filtre venu des Statistiques : on affiche l'onglet « En cave ».
+    LaunchedEffect(filtre) { if (filtre != null) onglet = 0 }
+    val trouves = remember(cave, recherche, filtre) { Cave.rechercher(cave, recherche).filter { filtre?.garder?.invoke(it) ?: true } }
     val enCave = remember(trouves) { trouves.filter { it.quantite > 0 } }
     val epuises = remember(trouves) { trouves.filter { it.quantite == 0 } }
     val bues = remember(trouves) { Cave.historique(trouves) }
@@ -198,6 +201,15 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                     Text(if (filtreActif) " Trier •" else " Trier", color = teinte,
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
+            }
+        }
+        filtre?.let { f ->
+            Surface(
+                onClick = vm::effacerFiltre, shape = CircleShape, color = Encre,
+                modifier = Modifier.padding(start = 16.dp, top = 6.dp),
+            ) {
+                Text("${f.libelle}   ✕", color = Color.White, style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
             }
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
