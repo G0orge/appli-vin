@@ -199,6 +199,19 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     fun ouvrirStats() { _ecran.value = Ecran.Stats }
 
+    /** Filtre posé depuis les Statistiques (« À boire », une couleur, une région…) et affiché dans Ma cave. */
+    class FiltreCave(val libelle: String, val garder: (BouteilleCave) -> Boolean)
+    private val _filtre = MutableStateFlow<FiltreCave?>(null)
+    val filtre: StateFlow<FiltreCave?> = _filtre
+
+    /** Ouvre Ma cave avec seulement les bouteilles choisies ([garder] null : toute la cave). */
+    fun voirDansLaCave(libelle: String, garder: ((BouteilleCave) -> Boolean)?) {
+        _filtre.value = garder?.let { FiltreCave(libelle, it) }
+        allerALaCave()
+    }
+
+    fun effacerFiltre() { _filtre.value = null }
+
     fun retour() {
         val o = origine
         origine = null
