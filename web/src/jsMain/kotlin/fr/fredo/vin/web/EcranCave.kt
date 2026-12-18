@@ -11,9 +11,8 @@ import org.w3c.dom.HTMLInputElement
 
 fun ecranCave(contenu: HTMLElement) {
     val cave = App.cave
-    val annee = App.annee
     if (cave.isNotEmpty()) {
-        // Ligne compacte : recherche (toujours visible) + bouton Trier, puis les chiffres clés.
+        // Ligne compacte : recherche (toujours visible) + bouton Trier. Les chiffres sont dans Statistiques (écran épuré).
         val ligne = contenu.add("div", "ligne-recherche")
         val boite = ligne.add("label", "recherche")
         boite.add("span", "recherche-icone") { innerHTML = Icones.LOUPE }
@@ -30,23 +29,6 @@ fun ecranCave(contenu: HTMLElement) {
             clic { App.afficherTri = !App.afficherTri; App.rafraichir() }
         }
 
-        val total = Cave.totalBouteilles(cave)
-        val pretes = cave.sumOf { b ->
-            when (b.conseil(annee)?.statut) {
-                StatutGarde.BUVABLE, StatutGarde.APOGEE, StatutGarde.DECLIN, StatutGarde.PASSE -> b.quantite
-                else -> 0
-            }
-        }
-        val aGarder = cave.sumOf { b -> if (b.conseil(annee)?.statut == StatutGarde.TROP_JEUNE) b.quantite else 0 }
-        contenu.add("div", "chiffres") {
-            listOf("$total" to "btl", "$pretes" to "à boire", "$aGarder" to "à garder").forEach { (v, l) ->
-                add("button", "chiffre") {
-                    setAttribute("type", "button")
-                    add("b", null, v); add("span", null, " $l")
-                    clic { App.aller(Ecran.Stats) }
-                }
-            }
-        }
         if (App.sauvegardeAncienne()) {
             contenu.add("button", "rappel", if (fr.fredo.vin.web.Reglages.derniereSauvegarde == null)
                 "💾 Ta cave n'est sauvegardée nulle part. Touche ici pour la sauvegarder."
