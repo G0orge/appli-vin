@@ -26,6 +26,8 @@ object Reconnaissance {
         "BORDEAUX", "BORDEAUX SUPERIEUR", "COTES DE BORDEAUX", "BOURGOGNE", "LANGUEDOC", "PAYS D OC",
         "COTES DU RHONE", "CHAMPAGNE", "RIESLING", "PINOT GRIS", "PINOT BLANC", "GEWURZTRAMINER", "SYLVANER",
         "SAVOIE", "CORSE", "MOSEL", "PORT", "RIOJA",
+        // IGP et vins sans appellation : choisis seulement si rien de plus précis n'est lu.
+        "VIN DE FRANCE", "VIN DE TABLE", "VAR", "AUDE", "ATLANTIQUE", "MEDITERRANEE", "ARDECHE", "PERIGORD", "CEVENNES",
     )
 
     private val motsProducteur = Regex(
