@@ -88,7 +88,7 @@ fun EcranPrincipal(vm: VinViewModel) {
                             is Ecran.Fiche -> if (e.nouvelle) "Nouvelle bouteille" else "Ma bouteille"
                             Ecran.Accords -> "Mets & vins"
                             Ecran.Stats -> "Statistiques"
-                            else -> "Ma cave"
+                            else -> Cave.totalBouteilles(cave).let { n -> if (n > 0) "Ma cave ($n)" else "Ma cave" }
                         },
                         fontWeight = FontWeight.ExtraBold,
                     )
