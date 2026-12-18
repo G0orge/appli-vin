@@ -146,6 +146,14 @@ fun ecranStats(contenu: HTMLElement) {
         .sortedBy { (_, c) -> c.boireAvant ?: Int.MAX_VALUE }
         .take(6)
 
+    // Les chiffres clés de la cave (retirés de l'écran principal, plus épuré).
+    val pretes = (parPhase[Phase.APOGEE] ?: 0) + (parPhase[Phase.DECLIN] ?: 0) + (parPhase[Phase.MATURITE] ?: 0)
+    val aGarder = parPhase[Phase.JEUNESSE] ?: 0
+    contenu.add("div", "chiffres-cles") {
+        listOf("$total" to "bouteilles", "$pretes" to "à boire", "$aGarder" to "à garder").forEach { (v, l) ->
+            add("div") { add("b", null, v); add("span", null, l) }
+        }
+    }
     contenu.bouton("📤  Partager la liste de ma cave", "btn large") { App.partagerListe() }
     carteSauvegarde(contenu)
     carteHistorique(contenu)
