@@ -486,8 +486,9 @@ private fun LigneBue(vm: VinViewModel, b: BouteilleCave, sortie: SortieCave) {
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(5.dp).fillMaxHeight().background(couleurForteVin(b.couleur)))
-            Row(Modifier.padding(12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp).width(8.dp).fillMaxHeight()
+                .background(couleurForteVin(b.couleur), RoundedCornerShape(4.dp)))
+            Row(Modifier.padding(start = 10.dp, top = 12.dp, end = 12.dp, bottom = 12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Miniature(b.photo, b.couleur)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
