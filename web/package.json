@@ -1,0 +1,11 @@
+{
+  "name": "appli-vin-web-vendor",
+  "private": true,
+  "description": "Bibliothèques libres fournies avec l'appli web (lecture d'étiquettes hors ligne, fichiers zip). Copiées dans vendor/ à la compilation.",
+  "dependencies": {
+    "@tesseract.js-data/fra": "1.0.0",
+    "jszip": "3.10.2",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
+  }
+}
