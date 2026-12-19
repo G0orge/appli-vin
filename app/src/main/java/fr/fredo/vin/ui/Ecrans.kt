@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
@@ -56,6 +57,7 @@ import fr.fredo.vin.core.Appellation
 import fr.fredo.vin.core.BaseAppellations
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
+import fr.fredo.vin.core.RechercheInternet
 import fr.fredo.vin.core.ConseilGarde
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Garde
@@ -260,10 +262,21 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                 Text("Ta cave est vide. Scanne une première étiquette !", style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
-            if (cave.isNotEmpty()) {
-                if (recherche.isNotBlank() && trouves.isEmpty()) {
-                    Text("Aucun vin ne correspond à « $recherche ».", style = MaterialTheme.typography.bodyMedium,
+            if (cave.isNotEmpty() && recherche.isNotBlank()) {
+                if (trouves.isEmpty()) {
+                    Text("Aucun vin ne correspond à « $recherche » dans ta cave.", style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                // Recherche libre sur Internet avec le texte tapé (ouvre le navigateur, gratuit, sans clé).
+                val contexte = LocalContext.current
+                TextButton(
+                    onClick = { RechercheInternet.libre(recherche)?.let { ouvrirLien(contexte, it.url) } },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                ) {
+                    Icon(Icons.Outlined.Public, contentDescription = null, tint = Encre, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Chercher « ${recherche.trim()} » sur Internet", color = Encre, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (cave.isNotEmpty()) {
@@ -1133,20 +1146,25 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         Carte("Le domaine", ouverteAuDepart = false) {
             Text(producteur.ifBlank { "Domaine non renseigné" }, fontWeight = FontWeight.SemiBold)
             ChampOuTexte(edition, notesDomaine, { notesDomaine = it }, "Ce que tu sais du domaine : terroir, vigneron, étoiles…")
-            // Ouvre le vin sur le site de La Revue du Vin de France, dans le navigateur
-            // (où l'utilisateur est déjà connecté avec son abonnement). L'appli ne lit pas le site elle-même.
+        }
+
+        // Recherche sur Internet : la page de résultats s'ouvre dans le navigateur
+        // (où l'utilisateur est déjà connecté à ses sites, RVF compris). L'appli ne lit aucun site elle-même.
+        val texteInternet = RechercheInternet.texteBouteille(producteur, ap?.nom, millesime)
+        if (texteInternet.isNotBlank()) Carte("Sur Internet", ouverteAuDepart = false) {
             val contexte = LocalContext.current
-            val recherche = listOf(producteur, ap?.nom.orEmpty(), millesime).filter { it.isNotBlank() }.joinToString(" ")
-            OutlinedButton(
-                onClick = {
-                    val url = "https://www.google.com/search?q=" +
-                        java.net.URLEncoder.encode("site:larvf.com $recherche", "UTF-8")
-                    // runCatching : pas de plantage si aucun navigateur n'est installé.
-                    runCatching { contexte.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-                },
-                enabled = recherche.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Voir sur la RVF (La Revue du Vin de France)") }
+            Text("Avis, prix, notes et fiche du domaine pour « $texteInternet ».",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
+            RechercheInternet.pourBouteille(texteInternet).chunked(2).forEach { ligne ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ligne.forEach { lien ->
+                        OutlinedButton(onClick = { ouvrirLien(contexte, lien.url) }, modifier = Modifier.weight(1f)) {
+                            Text(lien.libelle, color = Encre, maxLines = 1)
+                        }
+                    }
+                }
+            }
         }
         // Contenant et service, en bas de chaque fiche.
         Garde.service(contenance)?.let { (verres, personnes) ->
@@ -1370,4 +1388,9 @@ private fun photoPlat(terme: String): androidx.compose.ui.graphics.ImageBitmap? 
             }
         }.getOrNull()
     }
+}
+
+/** Ouvre une adresse dans le navigateur du téléphone ; runCatching : pas de plantage si aucun navigateur. */
+private fun ouvrirLien(contexte: android.content.Context, url: String) {
+    runCatching { contexte.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
 }
