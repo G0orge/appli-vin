@@ -26,7 +26,7 @@ object RechercheInternet {
         return Lien("Google", google(q))
     }
 
-    /** Les raccourcis proposés sur la fiche d'une bouteille. */
+    /** Les raccourcis proposés sur la fiche d'une bouteille : avis, notes, cote et prix (tous gratuits). */
     fun pourBouteille(texte: String): List<Lien> {
         val t = texte.trim()
         if (t.isEmpty()) return emptyList()
@@ -34,6 +34,8 @@ object RechercheInternet {
             Lien("Google", google("$t vin")),
             Lien("Vivino", "https://www.vivino.com/search/wines?q=" + encoder(t)),
             Lien("Wine-Searcher", "https://www.wine-searcher.com/find/" + encoder(t).replace("%20", "+")),
+            Lien("Cote iDealwine", google("site:idealwine.com cote $t")),
+            Lien("Prix en boutique", "https://www.google.com/search?tbm=shop&q=" + encoder("vin $t")),
             Lien("RVF", google("site:larvf.com $t")),
         )
     }

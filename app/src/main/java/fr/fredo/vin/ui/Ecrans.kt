@@ -1154,7 +1154,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         val texteInternet = RechercheInternet.texteBouteille(producteur, ap?.nom, millesime)
         if (texteInternet.isNotBlank()) Carte("Sur Internet", ouverteAuDepart = false) {
             val contexte = LocalContext.current
-            Text("Avis, prix, notes et fiche du domaine pour « $texteInternet ».",
+            Text("Avis, notes, cote et prix pour « $texteInternet ».",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             RechercheInternet.pourBouteille(texteInternet).chunked(2).forEach { ligne ->

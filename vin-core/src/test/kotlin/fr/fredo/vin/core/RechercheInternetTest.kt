@@ -26,9 +26,9 @@ class RechercheInternetTest {
     }
 
     @Test
-    fun quatreRaccourcis() {
+    fun sixRaccourcis() {
         val liens = RechercheInternet.pourBouteille("Gayda 2022")
-        assertEquals(listOf("Google", "Vivino", "Wine-Searcher", "RVF"), liens.map { it.libelle })
+        assertEquals(listOf("Google", "Vivino", "Wine-Searcher", "Cote iDealwine", "Prix en boutique", "RVF"), liens.map { it.libelle })
         assertTrue(liens[2].url.endsWith("Gayda+2022"))
     }
 }
