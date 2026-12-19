@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
+import fr.fredo.vin.core.Domaines
 import fr.fredo.vin.core.MotifSortie
 import fr.fredo.vin.core.SortieCave
 import fr.fredo.vin.core.Garde
@@ -274,7 +275,10 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                     degre = id.degre.orEmpty(),
                     secondVin = Garde.estSecondVin(id.producteur + " " + id.texteLu),
                     contenance = id.contenance ?: "75 cl",
-                )
+                ).let { b ->
+                    // Domaine déjà dans la cave : on reprend ce qui a été noté sur lui.
+                    b.copy(notesDomaine = Domaines.infosConnues(_cave.value, b)?.notesDomaine.orEmpty())
+                }
                 val fiche = Ecran.Fiche(brouillon, nouvelle = true, jpeg = premiere.jpeg,
                     autresNoms = id.autresNoms, codeBarres = codes.firstOrNull())
                 _ecran.value = fiche
@@ -403,7 +407,8 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Ajoute une nouvelle bouteille ou enregistre les modifications d'une bouteille existante. */
-    fun enregistrer(fiche: Ecran.Fiche, modifiee: BouteilleCave) {
+    /** [recopierDomaineSur] : autres vins du domaine qui reçoivent aussi les infos de domaine de cette bouteille. */
+    fun enregistrer(fiche: Ecran.Fiche, modifiee: BouteilleCave, recopierDomaineSur: Set<String> = emptySet()) {
         viewModelScope.launch {
             var b = modifiee
             val jpeg = _photoChoisie.value ?: fiche.jpeg.takeIf { fiche.nouvelle }
@@ -413,7 +418,8 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
             }
             oublierPhotos()
             val existe = _cave.value.any { it.id == b.id }
-            mettreAJour(if (existe) _cave.value.map { if (it.id == b.id) b else it } else _cave.value + b)
+            val avecCeVin = if (existe) _cave.value.map { if (it.id == b.id) b else it } else _cave.value + b
+            mettreAJour(Domaines.recopier(avecCeVin, b, recopierDomaineSur))
             // Bouteille modifiée : on revient à sa fiche, verrouillée. Nouvelle bouteille : retour à la cave.
             _ecran.value = if (existe) Ecran.Fiche(b, nouvelle = false) else Ecran.Cave
         }

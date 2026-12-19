@@ -60,6 +60,7 @@ import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.RechercheInternet
 import fr.fredo.vin.core.ConseilGarde
 import fr.fredo.vin.core.Couleur
+import fr.fredo.vin.core.Domaines
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.RechercheParPlat
 import fr.fredo.vin.core.SortieCave
@@ -1145,9 +1146,31 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             }
         }
 
+        val cave by vm.cave.collectAsStateWithLifecycle()
+        val ceVin = fiche.bouteille.copy(producteur = producteur)
+        val autresDuDomaine = remember(cave, producteur) { Domaines.autresVins(cave, ceVin) }
+        val dejaNote = remember(cave, producteur) { Domaines.infosConnues(cave, ceVin) }
         Carte("Le domaine", ouverteAuDepart = false) {
             Text(producteur.ifBlank { "Domaine non renseigné" }, fontWeight = FontWeight.SemiBold)
-            ChampOuTexte(edition, notesDomaine, { notesDomaine = it }, "Ce que tu sais du domaine : terroir, vigneron, étoiles…")
+            if (!edition && notesDomaine.isBlank() && dejaNote != null) {
+                // Rien de noté sur ce vin, mais le domaine est déjà décrit sur un autre de ses vins.
+                Text(dejaNote.notesDomaine)
+                Text("Noté sur « ${libelleVin(dejaNote)} »", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                ChampOuTexte(edition, notesDomaine, { notesDomaine = it }, "Ce que tu sais du domaine : terroir, vigneron, étoiles…")
+            }
+            if (edition && notesDomaine.isBlank() && dejaNote != null) {
+                OutlinedButton(onClick = { notesDomaine = dejaNote.notesDomaine }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Reprendre les infos notées sur « ${libelleVin(dejaNote)} »", color = Encre)
+                }
+            }
+            if (autresDuDomaine.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text("Autres vins du domaine dans ta cave", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                autresDuDomaine.forEach { Text("• ${libelleVin(it)}", style = MaterialTheme.typography.bodySmall) }
+            }
         }
 
         // Recherche sur Internet : la page de résultats s'ouvre dans le navigateur
@@ -1186,6 +1209,47 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 }
             }
         }
+        // Infos du domaine modifiées : on propose de les recopier sur les autres vins du même domaine.
+        var recopieDomaine by remember { mutableStateOf<Pair<BouteilleCave, List<BouteilleCave>>?>(null) }
+        fun enregistrerPuisProposer(b: BouteilleCave) {
+            val modifiees = fiche.nouvelle || b.notesDomaine != fiche.bouteille.notesDomaine.trim()
+            val cibles = if (modifiees) Domaines.aRecopier(vm.cave.value, b) else emptyList()
+            if (cibles.isEmpty()) vm.enregistrer(fiche, b) else recopieDomaine = b to cibles
+        }
+        recopieDomaine?.let { (b, cibles) ->
+            var choisis by remember(cibles) { mutableStateOf(cibles.map { it.id }.toSet()) }
+            AlertDialog(
+                onDismissRequest = { recopieDomaine = null },
+                title = { Text("Infos du domaine") },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text("Recopier ce que tu as noté sur le domaine dans ses autres vins ?")
+                        Spacer(Modifier.height(8.dp))
+                        cibles.forEach { c ->
+                            Row(Modifier.fillMaxWidth().clickable {
+                                choisis = if (c.id in choisis) choisis - c.id else choisis + c.id
+                            }, verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(c.id in choisis, { choisis = if (it) choisis + c.id else choisis - c.id })
+                                Column {
+                                    Text(libelleVin(c))
+                                    if (c.notesDomaine.isNotBlank()) Text("Remplace ce qui y est noté",
+                                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = { recopieDomaine = null; vm.enregistrer(fiche, b, recopierDomaineSur = choisis) },
+                        enabled = choisis.isNotEmpty()) {
+                        Text(if (choisis.size > 1) "Recopier sur ${choisis.size} vins" else "Recopier")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { recopieDomaine = null; vm.enregistrer(fiche, b) }) { Text("Seulement ce vin") }
+                },
+            )
+        }
         var doublon by remember { mutableStateOf<BouteilleCave?>(null) }
         doublon?.let { d ->
             AlertDialog(
@@ -1200,7 +1264,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                         Button(onClick = { doublon = null; vm.ajouterADoublon(d, quantite) }) {
                             Text("Ajouter ${maxOf(1, quantite)} à la quantité")
                         }
-                        TextButton(onClick = { doublon = null; vm.enregistrer(fiche, aEnregistrer()) }) {
+                        TextButton(onClick = { doublon = null; enregistrerPuisProposer(aEnregistrer()) }) {
                             Text("C'est un autre vin : créer une fiche")
                         }
                         TextButton(onClick = { doublon = null; vm.allerALaCave() }) { Text("Annuler l'ajout") }
@@ -1212,7 +1276,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         val enregistrerFiche: () -> Unit = {
             val b = aEnregistrer()
             val d = if (fiche.nouvelle) Cave.doublon(vm.cave.value, b) else null
-            if (d != null) doublon = d else vm.enregistrer(fiche, b)
+            if (d != null) doublon = d else enregistrerPuisProposer(b)
         }
         SideEffect {
             vm.actionEnregistrer = if (edition) enregistrerFiche else null
@@ -1322,6 +1386,10 @@ private fun LigneTechnique(libelle: String, index: Int, valeur: String) {
 }
 
 /** En édition : champ de texte libre. Fiche verrouillée : simple texte. */
+/** « Domaine Gayda · Pays d'Oc rouge · 2022 », pour citer un vin de la cave. */
+private fun libelleVin(b: BouteilleCave): String =
+    listOfNotNull(b.titre, b.appellation?.libelle, b.millesime?.toString()).joinToString(" · ")
+
 @Composable
 private fun ChampOuTexte(edition: Boolean, valeur: String, onChange: (String) -> Unit, exemple: String) {
     if (edition) {
