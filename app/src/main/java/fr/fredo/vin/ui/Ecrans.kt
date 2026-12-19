@@ -407,9 +407,10 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-            // Bandeau vertical à la couleur du type de vin.
-            Box(Modifier.width(5.dp).fillMaxHeight().background(couleurForteVin(type)))
-            Row(Modifier.padding(12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            // Barre verticale arrondie à la couleur du type de vin, décalée du bord (environ 2,5 mm), plus épaisse.
+            Box(Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp).width(8.dp).fillMaxHeight()
+                .background(couleurForteVin(type), RoundedCornerShape(4.dp)))
+            Row(Modifier.padding(start = 10.dp, top = 12.dp, end = 12.dp, bottom = 12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 // Photo, avec le contenant écrit en petit juste dessous.
                 Column(Modifier.align(Alignment.Top), horizontalAlignment = Alignment.CenterHorizontally) {
                     // Millésime au-dessus de la vignette, à la hauteur du nom du domaine.
@@ -485,8 +486,9 @@ private fun LigneBue(vm: VinViewModel, b: BouteilleCave, sortie: SortieCave) {
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(5.dp).fillMaxHeight().background(couleurForteVin(b.couleur)))
-            Row(Modifier.padding(12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp).width(8.dp).fillMaxHeight()
+                .background(couleurForteVin(b.couleur), RoundedCornerShape(4.dp)))
+            Row(Modifier.padding(start = 10.dp, top = 12.dp, end = 12.dp, bottom = 12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 Miniature(b.photo, b.couleur)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
