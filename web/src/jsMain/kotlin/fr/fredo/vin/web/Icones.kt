@@ -11,6 +11,7 @@ object Icones {
     val STATS = svg("<path d=\"M4 20h16\"/><path d=\"M7 16v-5\"/><path d=\"M12 16V7\"/><path d=\"M17 16v-8\"/>")
     val MENU = "<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"currentColor\" aria-hidden=\"true\">" +
         "<circle cx=\"12\" cy=\"5\" r=\"1.8\"/><circle cx=\"12\" cy=\"12\" r=\"1.8\"/><circle cx=\"12\" cy=\"19\" r=\"1.8\"/></svg>"
+    val MONDE = svg("<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M3.5 12h17\"/><path d=\"M12 3.5c2.4 2.4 3.5 5.3 3.5 8.5s-1.1 6.1-3.5 8.5c-2.4-2.4-3.5-5.3-3.5-8.5s1.1-6.1 3.5-8.5z\"/>")
     val LOUPE = svg("<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/>")
     val REGLAGE = svg("<path d=\"M4 7h10\"/><path d=\"M18 7h2\"/><circle cx=\"16\" cy=\"7\" r=\"2\"/><path d=\"M4 17h4\"/><path d=\"M12 17h8\"/><circle cx=\"10\" cy=\"17\" r=\"2\"/>")
     val MAJ = svg("<path d=\"M12 4v11\"/><path d=\"M7.5 10.5L12 15l4.5-4.5\"/><path d=\"M5 20h14\"/>")

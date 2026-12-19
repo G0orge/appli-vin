@@ -297,7 +297,8 @@ h4 { margin: 12px 0 4px; font-size: 15px; }
 .barre h1, .fiche-entete h2, .section, .carte-titre { font-family: var(--titre); font-weight: 700; letter-spacing: -.2px; }
 .barre h1 { font-size: 25px; }
 .vin { background: #fff; box-shadow: 0 1px 2px rgba(31, 26, 28, .08), 0 4px 14px rgba(31, 26, 28, .05); }
-.vin-bandeau { width: 5px; }
+.vin-bandeau { width: 8px; margin: 12px 0 12px 14px; border-radius: 4px; }
+.vin-bandeau + .vin-corps { padding-left: 10px; }
 .mini { background: #F5F0EC; }
 .mini-emoji { display: grid; place-items: center; }
 .vide-emoji { display: grid; place-items: center; }
@@ -307,3 +308,10 @@ h4 { margin: 12px 0 4px; font-size: 15px; }
 .technique.impaire { background: transparent; }
 .rappel { background: #fff; border: 1px solid var(--bord); }
 .carte-entete .rond { background: transparent; color: var(--encre); border: 1px solid var(--bord); }
+
+/* Recherche sur Internet : raccourcis de la fiche (2 par ligne) et lien sous la recherche de Ma cave. */
+.grille-liens { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.grille-liens .btn { width: 100%; }
+.lien-internet { display: inline-flex; align-items: center; gap: 6px; padding: 6px 2px; color: var(--encre); font-weight: 600; text-decoration: none; max-width: 100%; }
+.lien-internet span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lien-internet-icone svg { width: 18px; height: 18px; display: block; }

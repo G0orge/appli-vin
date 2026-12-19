@@ -4,6 +4,7 @@ import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Garde
+import fr.fredo.vin.core.RechercheInternet
 import fr.fredo.vin.core.StatutGarde
 import kotlinx.browser.document
 import org.w3c.dom.HTMLElement
@@ -73,8 +74,16 @@ private fun listeCave(zone: HTMLElement) {
     val bues = Cave.historique(trouves)
     val ongletBus = App.onglet == 1
     val affiches = if (App.onglet == 2) epuises else enCave
-    if (App.recherche.isNotBlank() && trouves.isEmpty()) {
-        zone.add("p", "discret", "Aucun vin ne correspond à « ${App.recherche} ».")
+    if (App.recherche.isNotBlank()) {
+        if (trouves.isEmpty()) zone.add("p", "discret", "Aucun vin ne correspond à « ${App.recherche} » dans ta cave.")
+        // Recherche libre sur Internet avec le texte tapé (nouvel onglet, gratuit, sans clé).
+        RechercheInternet.libre(App.recherche)?.let { lien ->
+            zone.add("a", "lien-internet") {
+                setAttribute("href", lien.url); setAttribute("target", "_blank"); setAttribute("rel", "noopener")
+                add("span", "lien-internet-icone") { innerHTML = Icones.MONDE }
+                add("span", null, "Chercher « ${App.recherche.trim()} » sur Internet")
+            }
+        }
     }
     // Onglets : les vins en stock, chaque bouteille bue (avec sa date), et les vins épuisés (quantité 0).
     zone.add("div", "tabs") {

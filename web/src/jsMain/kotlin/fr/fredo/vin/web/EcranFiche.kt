@@ -1,5 +1,6 @@
 package fr.fredo.vin.web
 
+import fr.fredo.vin.core.RechercheInternet
 import fr.fredo.vin.core.Appellation
 import fr.fredo.vin.core.BaseAppellations
 import fr.fredo.vin.core.BouteilleCave
@@ -222,11 +223,18 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
     contenu.carte("Le domaine", ouverteAuDepart = false) {
         add("p", "gras", f.producteur.ifBlank { "Domaine non renseigné" })
         champOuTexte(f.edition, f.notesDomaine, "Ce que tu sais du domaine : terroir, vigneron, étoiles…") { f.notesDomaine = it }
-        // Ouvre une recherche sur le site de La Revue du Vin de France (l'appli ne lit pas le site elle-même).
-        val recherche = listOf(f.producteur, ap?.nom.orEmpty(), f.millesime).filter { it.isNotBlank() }.joinToString(" ")
-        if (recherche.isNotBlank()) add("a", "btn large", "Voir sur la RVF (La Revue du Vin de France)") {
-            setAttribute("href", "https://www.google.com/search?q=" + js("encodeURIComponent")("site:larvf.com $recherche"))
-            setAttribute("target", "_blank"); setAttribute("rel", "noopener")
+    }
+
+    // Recherche sur Internet : la page de résultats s'ouvre dans un nouvel onglet. L'appli ne lit aucun site elle-même.
+    val texteInternet = RechercheInternet.texteBouteille(f.producteur, ap?.nom, f.millesime)
+    if (texteInternet.isNotBlank()) contenu.carte("Sur Internet", ouverteAuDepart = false) {
+        add("p", "petit", "Avis, notes, cote et prix pour « $texteInternet ».")
+        add("div", "grille-liens") {
+            RechercheInternet.pourBouteille(texteInternet).forEach { lien ->
+                add("a", "btn", lien.libelle) {
+                    setAttribute("href", lien.url); setAttribute("target", "_blank"); setAttribute("rel", "noopener")
+                }
+            }
         }
     }
 
