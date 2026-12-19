@@ -85,4 +85,6 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Lecture du code-barres de la contre-étiquette (gratuit, hors ligne).
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    // Rapports de plantage envoyés à Sentry (offre gratuite) : seulement l'erreur et le modèle de téléphone, aucune donnée de la cave.
+    implementation("io.sentry:sentry-android:8.69.0")
 }
