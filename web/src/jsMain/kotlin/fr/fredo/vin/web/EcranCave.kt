@@ -31,8 +31,8 @@ fun ecranCave(contenu: HTMLElement) {
 
         if (App.sauvegardeAncienne()) {
             contenu.add("button", "rappel", if (fr.fredo.vin.web.Reglages.derniereSauvegarde == null)
-                "💾 Ta cave n'est sauvegardée nulle part. Touche ici pour la sauvegarder."
-            else "💾 Dernière sauvegarde il y a plus d'un mois. Touche ici pour en refaire une.") {
+                "Ta cave n'est sauvegardée nulle part. Touche ici pour la sauvegarder."
+            else "Dernière sauvegarde il y a plus d'un mois. Touche ici pour en refaire une.") {
                 setAttribute("type", "button"); clic { App.sauvegarder() }
             }
         }
@@ -51,7 +51,7 @@ fun ecranCave(contenu: HTMLElement) {
         remplir()
     } else {
         contenu.add("div", "vide") {
-            add("div", "vide-emoji", "🍇")
+            add("div", "vide-emoji").innerHTML = emojiVin(Couleur.ROUGE, 72)
             add("p", null, "Ta cave est vide. Scanne une première étiquette !")
             bouton("Restaurer une sauvegarde", "btn") { App.restaurer() }
         }
@@ -109,7 +109,7 @@ private fun listeCave(zone: HTMLElement) {
         zone.add("div", "puces") {
             puce("Toutes", App.couleurFiltre == null) { App.couleurFiltre = null; App.rafraichir() }
             Couleur.entries.forEach { c ->
-                puce("${emojiVin(c)} ${c.libelle}", App.couleurFiltre == c, fondCouleurVin(c), couleurForteVin(c)) {
+                puce(c.libelle, App.couleurFiltre == c, fondCouleurVin(c), couleurForteVin(c)) {
                     App.couleurFiltre = if (App.couleurFiltre == c) null else c; App.rafraichir()
                 }
             }
@@ -124,7 +124,7 @@ private fun listeCave(zone: HTMLElement) {
 private fun ligneCave(parent: HTMLElement, b: BouteilleCave) {
     val conseil = b.conseil(App.annee)
     val type = b.couleur
-    val carte = parent.add("article", if (b.quantite == 0) "vin epuise" else "vin") { style.background = fondCouleurVin(type) }
+    val carte = parent.add("article", if (b.quantite == 0) "vin epuise" else "vin") { }
     carte.clic { App.ouvrir(b) }
     carte.add("div", "vin-bandeau") { style.background = couleurForteVin(type) }
     val corps = carte.add("div", "vin-corps")
@@ -148,7 +148,7 @@ private fun ligneCave(parent: HTMLElement, b: BouteilleCave) {
             if (apo != null && avant != null) {
                 // « À boire avant » seulement quand l'apogée est passée.
                 val passee = c.statut == StatutGarde.DECLIN || c.statut == StatutGarde.PASSE
-                add("div", "vin-apogee", if (passee) "📅 Apogée ${apo.first}–${apo.last} · à boire avant $avant" else "📅 Apogée ${apo.first}–${apo.last}")
+                add("div", "vin-apogee", if (passee) "Apogée ${apo.first}–${apo.last} · à boire avant $avant" else "Apogée ${apo.first}–${apo.last}")
             }
         }
         add("div", "vin-pastilles") {

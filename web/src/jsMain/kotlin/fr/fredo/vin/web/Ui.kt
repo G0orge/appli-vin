@@ -34,29 +34,43 @@ fun couleurForteVin(c: Couleur?): String = when (c) {
     null -> "#B59AA1"
 }
 
+/** Couleur d'une phase : la même dans les pastilles, la courbe de la fiche et les Statistiques. */
 fun couleurStatut(s: StatutGarde): String = when (s) {
     StatutGarde.TROP_JEUNE -> "#5B7DB1"
     StatutGarde.BUVABLE -> "#4E8B4E"
-    StatutGarde.APOGEE -> "#2E7D32"
-    StatutGarde.DECLIN -> "#D08A1E"
+    StatutGarde.APOGEE -> "#C9A44C"
+    StatutGarde.DECLIN -> "#D0731E"
     StatutGarde.PASSE -> "#B3261E"
     StatutGarde.INCONNU -> "#888888"
 }
 
-fun emojiVin(c: Couleur?): String = when (c) {
-    Couleur.EFFERVESCENT -> "🥂"
-    Couleur.LIQUOREUX -> "🍯"
-    else -> "🍷"
+/** Pastille douce : fond clair et texte foncé de la même teinte. */
+private fun pastilleStatut(s: StatutGarde): Pair<String, String> = when (s) {
+    StatutGarde.TROP_JEUNE -> "#E6ECF5" to "#3C5A8A"
+    StatutGarde.BUVABLE -> "#E5F0E5" to "#3B6E3B"
+    StatutGarde.APOGEE -> "#F6ECD3" to "#7E5E12"
+    StatutGarde.DECLIN -> "#F8E5D3" to "#94500F"
+    StatutGarde.PASSE -> "#F6DEDC" to "#9B2019"
+    StatutGarde.INCONNU -> "#EEEAE7" to "#5C5457"
 }
 
-/** Fond alterné des rubriques de la fiche. */
-fun fondAlterne(i: Int) = if (i % 2 == 0) "#F4E6E0" else "#FBEFD3"
+/** Petite bouteille au trait, teintée selon la couleur du vin (remplace les emojis quand il n'y a pas de photo). */
+fun emojiVin(c: Couleur?, taille: Int = 40): String {
+    val teinte = couleurForteVin(c)
+    val corps = if (c == Couleur.EFFERVESCENT)
+        "M9.5 2h5v3l-.5 1v4c0 2.2 4 4 4 9v23a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V19c0-5 4-6.8 4-9V6l-.5-1z"
+    else "M9 2h6v10c0 2 4 4 4 9v23a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V21c0-5 4-7 4-9z"
+    return "<svg viewBox=\"0 0 24 48\" width=\"${taille / 2}\" height=\"$taille\" aria-hidden=\"true\">" +
+        "<path d=\"$corps\" fill=\"$teinte\" opacity=\".88\"/>" +
+        "<rect x=\"5\" y=\"26\" width=\"14\" height=\"9\" rx=\"1\" fill=\"#fff\" opacity=\".85\"/></svg>"
+}
 
 // ---------------------------------------------------------------- Petits éléments
 
 fun HTMLElement.pastille(statut: StatutGarde, attendre: Int) {
     val texte = if (statut == StatutGarde.TROP_JEUNE) "${statut.libelle} $attendre ${pluriel(attendre, "an")}" else statut.libelle
-    add("span", "pastille", texte) { style.background = couleurStatut(statut) }
+    val (fond, encre) = pastilleStatut(statut)
+    add("span", "pastille", texte) { style.background = fond; style.color = encre }
 }
 
 fun HTMLElement.noteSur100(note: Int, grande: Boolean = false) {
@@ -66,10 +80,10 @@ fun HTMLElement.noteSur100(note: Int, grande: Boolean = false) {
     }
 }
 
-/** Vignette de la photo (photo entière, centrée) ou emoji s'il n'y en a pas. */
-fun HTMLElement.miniature(photo: String?, emoji: String = "🍷", cls: String = "mini") {
+/** Vignette de la photo (photo entière, centrée) ou petite bouteille dessinée s'il n'y en a pas. */
+fun HTMLElement.miniature(photo: String?, icone: String = emojiVin(null), cls: String = "mini") {
     val boite = add("div", cls)
-    boite.add("span", "mini-emoji", emoji)
+    boite.add("span", "mini-emoji").innerHTML = icone
     if (photo != null) portee.launch {
         Photos.url(photo)?.let { u ->
             boite.vider()

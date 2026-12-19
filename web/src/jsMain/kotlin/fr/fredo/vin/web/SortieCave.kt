@@ -105,7 +105,7 @@ fun moisLisible(iso: String): String {
 
 /** Une bouteille sortie de la cave, dans l'onglet « Consommées ». */
 fun ligneBue(parent: HTMLElement, b: BouteilleCave, sortie: SortieCave) {
-    val carte = parent.add("article", "vin") { style.background = fondCouleurVin(b.couleur) }
+    val carte = parent.add("article", "vin")
     carte.clic { App.ouvrir(b) }
     carte.add("div", "vin-bandeau") { style.background = couleurForteVin(b.couleur) }
     val corps = carte.add("div", "vin-corps centre-v")

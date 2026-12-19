@@ -70,7 +70,7 @@ class EtatFiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: B
         dialogue("Déjà dans ta cave",
             "« ${d.titre} » ${listOfNotNull(d.appellation?.libelle, d.millesime?.toString()).joinToString(" · ")} " +
                 "est déjà en cave (${d.quantite} ${pluriel(d.quantite, "bouteille")}). Tu l'as peut-être déjà scannée.") { fermer ->
-            bouton("➕ Ajouter ${maxOf(1, quantite)} à la quantité", "btn plein large") {
+            bouton("Ajouter ${maxOf(1, quantite)} à la quantité", "btn plein large") {
                 fermer()
                 App.mettreAJour(App.cave.map { if (it.id == d.id) it.copy(quantite = it.quantite + maxOf(1, quantite)) else it })
                 App.aller(Ecran.Fiche(EtatFiche(App.cave.first { it.id == d.id }, nouvelle = false)))
@@ -111,7 +111,7 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
         if (url == null) { apercu.style.display = "none"; return }
         apercu.style.display = ""
         apercu.add("img") { (this as HTMLImageElement).src = url; setAttribute("alt", "Photo de l'étiquette") }
-        apercu.add("span", "loupe", "🔍 Toucher pour agrandir")
+        apercu.add("span", "loupe", "Toucher pour agrandir")
         apercu.clic { zoom(url) }
     }
     val blob = f.photoChoisie ?: f.jpeg
@@ -144,7 +144,7 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
     val evolue = conseil?.statut in setOf(StatutGarde.APOGEE, StatutGarde.DECLIN, StatutGarde.PASSE)
     val couleurVin = f.couleurVin
 
-    contenu.carte("📋  Les détails", ouverteAuDepart = false, fond = fondAlterne(0)) {
+    contenu.carte("Les détails", ouverteAuDepart = false) {
         add("h4", null, "Le vin")
         if (ap != null) {
             add("p", null, "${ap.nom} ${(couleurVin ?: ap.couleur).libelle.lowercase()} (${ap.region}). ${ap.style.nom}. ${ap.style.gout?.bouche.orEmpty()}")
@@ -158,7 +158,7 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
         champOuTexte(f.edition, f.note, "Emplacement en cave, prix, occasion…") { f.note = it }
     }
 
-    contenu.carte("🔬  La fiche technique", ouverteAuDepart = true, fond = fondAlterne(1)) {
+    contenu.carte("La fiche technique", ouverteAuDepart = true) {
         val lignes = listOf(
             "Millésime" to (f.annee?.toString() ?: "—"),
             "Pays" to (ap?.pays ?: "—"),
@@ -196,21 +196,21 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
 
     if (ap != null) {
         val gout = ap.style.gout
-        contenu.carte("👃  La dégustation", ouverteAuDepart = false, fond = fondAlterne(2)) {
-            add("h4", null, "👁  Œil")
+        contenu.carte("La dégustation", ouverteAuDepart = false) {
+            add("h4", null, "L'œil")
             add("p", null, robeAttendue(couleurVin ?: ap.couleur, evolue))
             if (gout != null) {
-                add("h4", null, "👃  Nez")
+                add("h4", null, "Le nez")
                 add("p", null,
                     if (evolue && gout.evolue.any { it != "—" }) "Avec l'âge : ${gout.evolue.joinToString(", ")}. Encore un peu de ${gout.jeune.take(2).joinToString(" et ")}."
                     else "Jeune : ${gout.jeune.joinToString(", ")}." +
                         (if (gout.evolue.any { it != "—" }) " Avec l'âge viendront : ${gout.evolue.joinToString(", ")}." else ""))
-                add("h4", null, "👄  Bouche")
+                add("h4", null, "La bouche")
                 add("p", null, gout.bouche)
             }
             add("p", "petit", "Description typique de l'appellation, pas propre à ce domaine.")
         }
-        contenu.carte("🍽  Les accords mets et vins", ouverteAuDepart = false, fond = fondAlterne(3)) {
+        contenu.carte("Les accords mets et vins", ouverteAuDepart = false) {
             ap.style.accords.forEach {
                 add("p", "gras", "• ${it.plat}")
                 add("p", "petit", it.pourquoi)
@@ -219,12 +219,12 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
         }
     }
 
-    contenu.carte("🏰  Le domaine", ouverteAuDepart = false, fond = fondAlterne(4)) {
+    contenu.carte("Le domaine", ouverteAuDepart = false) {
         add("p", "gras", f.producteur.ifBlank { "Domaine non renseigné" })
         champOuTexte(f.edition, f.notesDomaine, "Ce que tu sais du domaine : terroir, vigneron, étoiles…") { f.notesDomaine = it }
         // Ouvre une recherche sur le site de La Revue du Vin de France (l'appli ne lit pas le site elle-même).
         val recherche = listOf(f.producteur, ap?.nom.orEmpty(), f.millesime).filter { it.isNotBlank() }.joinToString(" ")
-        if (recherche.isNotBlank()) add("a", "btn large", "📖  Voir sur la RVF (La Revue du Vin de France)") {
+        if (recherche.isNotBlank()) add("a", "btn large", "Voir sur la RVF (La Revue du Vin de France)") {
             setAttribute("href", "https://www.google.com/search?q=" + js("encodeURIComponent")("site:larvf.com $recherche"))
             setAttribute("target", "_blank"); setAttribute("rel", "noopener")
         }
@@ -252,7 +252,7 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
             }
         }
     } else {
-        contenu.bouton("✏️ Modifier la fiche", "btn large") { f.edition = true; App.rafraichir() }
+        contenu.bouton("Modifier la fiche", "btn large") { f.edition = true; App.rafraichir() }
     }
     if (f.texteLu.isNotBlank()) {
         val texte = h("p", "petit texte-lu", f.texteLu) { if (!f.texteVisible) style.display = "none" }
@@ -264,20 +264,20 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
 }
 
 private fun edition(contenu: HTMLElement, f: EtatFiche) {
-    contenu.add("p", "bandeau-edition", "✏️ Mode édition : rien n'est enregistré tant que tu n'as pas touché « Enregistrer ».")
+    contenu.add("p", "bandeau-edition", "Mode édition : rien n'est enregistré tant que tu n'as pas touché « Enregistrer ».")
     contenu.add("h4", null, "Photo")
     contenu.add("div", "puces") {
-        puce("📷 Reprendre", false) { App.choisirPhoto(true) { nouvellePhoto(f, it) } }
-        puce("🖼 Photothèque", false) { App.choisirPhoto(false) { nouvellePhoto(f, it) } }
+        puce("Reprendre la photo", false) { App.choisirPhoto(true) { nouvellePhoto(f, it) } }
+        puce("Photothèque", false) { App.choisirPhoto(false) { nouvellePhoto(f, it) } }
         if (f.photoChoisie != null) puce("↩ Photo d'origine", false) { f.photoChoisie = null; App.rafraichir() }
     }
     f.info?.let { contenu.add("p", "erreur", it) }
-    contenu.bouton(if (f.lectureEnCours) "Lecture en cours…" else "🔄  Relancer l'identification", "btn large") {
+    contenu.bouton(if (f.lectureEnCours) "Lecture en cours…" else "Relancer l'identification", "btn large") {
         if (f.lectureEnCours) return@bouton
         dialogue("Relancer l'identification",
             "Le domaine, l'appellation, la couleur et le millésime seront relus. Tu pourras encore corriger avant d'enregistrer.") { fermer ->
-            bouton("📷  Nouvelle photo de l'étiquette", "btn plein large") { fermer(); App.choisirPhoto(true) { reidentifier(f, it) } }
-            bouton("🖼  Depuis une photo", "btn large") { fermer(); App.choisirPhoto(false) { reidentifier(f, it) } }
+            bouton("Nouvelle photo de l'étiquette", "btn plein large") { fermer(); App.choisirPhoto(true) { reidentifier(f, it) } }
+            bouton("Depuis une photo", "btn large") { fermer(); App.choisirPhoto(false) { reidentifier(f, it) } }
             bouton("↻  Relire l'étiquette déjà scannée", "btn large") { fermer(); reidentifier(f, null) }
             bouton("Annuler", "btn texte") { fermer() }
         }
@@ -295,7 +295,7 @@ private fun edition(contenu: HTMLElement, f: EtatFiche) {
     contenu.add("h4", null, "Couleur")
     contenu.add("div", "puces") {
         Couleur.entries.forEach { c ->
-            puce("${emojiVin(c)} ${c.libelle}", f.couleurVin == c, fondCouleurVin(c), couleurForteVin(c)) {
+            puce(c.libelle, f.couleurVin == c, fondCouleurVin(c), couleurForteVin(c)) {
                 // Même appellation dans la bonne couleur si elle existe (garde et accords justes),
                 // sinon on garde l'appellation et on corrige seulement la couleur.
                 val variante = f.appellation?.let { BaseAppellations.enCouleur(it, c) }
@@ -407,15 +407,8 @@ private fun resumeGarde(parent: HTMLElement, c: ConseilGarde) {
         StatutGarde.INCONNU -> "Ajoute le millésime pour savoir quand l'ouvrir"
         else -> c.statut.libelle
     }
-    val emoji = when (c.statut) {
-        StatutGarde.TROP_JEUNE -> "⏳"
-        StatutGarde.BUVABLE, StatutGarde.APOGEE -> "🥳"
-        StatutGarde.DECLIN -> "⚡"
-        StatutGarde.PASSE -> "⚠️"
-        StatutGarde.INCONNU -> "❓"
-    }
     parent.add("div", "resume-garde") {
-        add("span", "resume-emoji", emoji)
+        add("span", "resume-point") { style.background = couleurStatut(c.statut) }
         add("div") {
             add("p", "gras", titre)
             if (c.boireAPartirDe != null && c.boireAvant != null) {

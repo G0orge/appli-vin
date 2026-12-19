@@ -192,7 +192,7 @@ h4 { margin: 12px 0 4px; font-size: 15px; }
   background: linear-gradient(135deg, var(--encre), #4A2335); color: #fff; border-radius: var(--rayon); padding: 16px 18px;
 }
 .resume-garde { display: flex; align-items: center; gap: 12px; }
-.resume-emoji { font-size: 32px; }
+.resume-point { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 4px rgba(255, 255, 255, .15); }
 .resume-garde .gras { font-size: 17px; }
 .resume-garde p:not(.gras) { color: rgba(255, 255, 255, .9); }
 .courbe { width: 100%; height: auto; display: block; }
@@ -234,9 +234,9 @@ h4 { margin: 12px 0 4px; font-size: 15px; }
 .groupe-plats { font-size: 21px; margin: 18px 0 8px; color: var(--encre); }
 .conseil { background: #fff; border-radius: var(--rayon); padding: 16px; }
 .conseil h3 { margin: 6px 0 4px; font-size: 17px; }
-.vin-court { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 18px; margin-bottom: 8px; }
+.vin-court { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 18px; margin-bottom: 8px; background: #fff; border-left: 5px solid var(--bord); box-shadow: 0 1px 2px rgba(31, 26, 28, .08); }
 .quantite-court { font-size: 16px; }
-.emoji-phase { font-size: 22px; }
+.point-phase { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .tuile-phase { background: #fff; border-radius: 18px; padding: 14px; box-shadow: 0 1px 2px rgba(31, 26, 28, .1); }
 .chiffre-phase { font-size: 30px; }
 .barre-stat { margin-bottom: 8px; }
@@ -291,3 +291,19 @@ h4 { margin: 12px 0 4px; font-size: 15px; }
 .tuile-phase { border: 0; text-align: left; width: 100%; }
 .barre-stat { display: block; width: 100%; border: 0; background: none; padding: 2px 0; text-align: left; }
 .pastille-filtre { align-self: flex-start; border: 0; background: var(--encre); color: #fff; border-radius: 16px; padding: 7px 14px; font-weight: 600; font-size: 14px; }
+
+/* ---------- Passe design (déc. 2026) : cartes blanches, titres à empattement, sans emojis */
+:root { --titre: Georgia, "Times New Roman", serif; }
+.barre h1, .fiche-entete h2, .section, .carte-titre { font-family: var(--titre); font-weight: 700; letter-spacing: -.2px; }
+.barre h1 { font-size: 25px; }
+.vin { background: #fff; box-shadow: 0 1px 2px rgba(31, 26, 28, .08), 0 4px 14px rgba(31, 26, 28, .05); }
+.vin-bandeau { width: 5px; }
+.mini { background: #F5F0EC; }
+.mini-emoji { display: grid; place-items: center; }
+.vide-emoji { display: grid; place-items: center; }
+.pastille { font-weight: 600; }
+.compteur { background: transparent; border: 1px solid var(--bord); }
+.technique { border-radius: 0; border-bottom: 1px solid #EFE8E2; padding: 8px 2px; }
+.technique.impaire { background: transparent; }
+.rappel { background: #fff; border: 1px solid var(--bord); }
+.carte-entete .rond { background: transparent; color: var(--encre); border: 1px solid var(--bord); }

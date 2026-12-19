@@ -8,11 +8,11 @@ import kotlin.js.Date
 import kotlin.math.roundToInt
 
 /** Les 4 grandes étapes de la vie d'un vin (mêmes mots que les pastilles). */
-enum class Phase(val libelle: String, val emoji: String, val couleur: String) {
-    JEUNESSE("À garder", "🌱", "#5B7DB1"),
-    MATURITE("Buvable, à garder", "🍇", "#4E8B4E"),
-    APOGEE("À son apogée", "⭐", "#C9A44C"),
-    DECLIN("À boire vite", "🍂", "#D0731E"),
+enum class Phase(val libelle: String, val couleur: String) {
+    JEUNESSE("À garder", "#5B7DB1"),
+    MATURITE("Buvable, à garder", "#4E8B4E"),
+    APOGEE("À son apogée", "#C9A44C"),
+    DECLIN("À boire vite", "#D0731E"),
 }
 
 fun phaseDe(s: StatutGarde?): Phase? = when (s) {
@@ -159,14 +159,14 @@ fun ecranStats(contenu: HTMLElement) {
             add("button") { setAttribute("type", "button"); add("b", null, v); add("span", null, l); clic(action) }
         }
     }
-    contenu.bouton("📤  Partager la liste de ma cave", "btn large") { App.partagerListe() }
+    contenu.bouton("Partager la liste de ma cave", "btn large") { App.partagerListe() }
     carteSauvegarde(contenu)
     carteHistorique(contenu)
 
     contenu.add("div", "vedette") {
         val n = parPhase[Phase.APOGEE] ?: 0
         add("p", "vedette-sous", "$n ${pluriel(n, "bouteille")} à leur apogée")
-        add("p", "vedette-titre", if (n > 0) "À boire maintenant 🥂" else "Rien d'urgent pour l'instant")
+        add("p", "vedette-titre", if (n > 0) "À boire maintenant" else "Rien d'urgent pour l'instant")
         val position = when (Phase.entries.maxByOrNull { parPhase[it] ?: 0 }) {
             Phase.JEUNESSE -> 0.18; Phase.MATURITE -> 0.38; Phase.APOGEE -> 0.55; Phase.DECLIN -> 0.82; null -> null
         }
@@ -188,11 +188,11 @@ fun ecranStats(contenu: HTMLElement) {
                 clic { App.voirDansLaCave(p.libelle) { phaseDe(it.conseil(annee)?.statut) == p } }
                 add("div", "petit") {
                     add("span", "point") { style.background = p.couleur }
-                    add("span", null, " ${p.libelle} ${p.emoji}")
+                    add("span", null, " ${p.libelle}")
                 }
                 add("div") {
                     add("span", "chiffre-phase", "$n") { style.color = p.couleur }
-                    add("span", "petit", " ${pluriel(n, "btlle", "btlles")}")
+                    add("span", "petit", " ${pluriel(n, "bouteille")}")
                 }
             }
         }
@@ -207,7 +207,7 @@ fun ecranStats(contenu: HTMLElement) {
     }
     if (total > 0) {
         contenu.add("h3", "section", "Couleurs")
-        parCouleur.forEach { (c, n) -> barre(contenu, "${emojiVin(c)} ${c?.libelle ?: "Inconnue"}", n, total, couleurForteVin(c)) {
+        parCouleur.forEach { (c, n) -> barre(contenu, c?.libelle ?: "Inconnue", n, total, couleurForteVin(c)) {
             App.voirDansLaCave(c?.libelle ?: "Couleur inconnue") { it.couleur == c }
         } }
         contenu.add("h3", "section", "Régions")
@@ -219,8 +219,8 @@ fun ecranStats(contenu: HTMLElement) {
 
 private fun ligneStat(parent: HTMLElement, b: BouteilleCave, c: ConseilGarde) {
     parent.add("article", "vin-court") {
-        style.background = fondCouleurVin(b.couleur)
-        add("span", "emoji-phase", phaseDe(c.statut)?.emoji ?: "🍷")
+        style.borderLeftColor = couleurForteVin(b.couleur)
+        add("span", "point-phase") { style.background = phaseDe(c.statut)?.couleur ?: "#888888" }
         add("div", "vin-texte") {
             add("div", "gras", b.titre)
             add("div", "petit", listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "))
@@ -246,7 +246,7 @@ private fun barre(parent: HTMLElement, libelle: String, n: Int, total: Int, coul
 
 private fun carteSauvegarde(parent: HTMLElement) {
     val d = Reglages.derniereSauvegarde
-    parent.carte("💾  Sauvegarde de la cave") {
+    parent.carte("Sauvegarde de la cave") {
         add("p", "petit", if (d == null) "Ta cave n'est sauvegardée nulle part. Si tu changes de téléphone ou effaces Safari, elle serait perdue."
             else "Dernière sauvegarde le ${Date(d).toLocaleDateString("fr-FR")}.")
         add("p", "petit discret", "Un seul fichier .zip (vins + photos), au même format que l'appli Android : tu peux passer de l'un à l'autre.")

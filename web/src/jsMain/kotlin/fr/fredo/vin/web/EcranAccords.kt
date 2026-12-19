@@ -90,7 +90,7 @@ private fun resultats(zone: HTMLElement, input: HTMLInputElement) {
     proposees.forEach { b ->
         val c = b.conseil(annee)
         zone.add("article", "vin-court") {
-            style.background = fondCouleurVin(b.couleur)
+            style.borderLeftColor = couleurForteVin(b.couleur)
             miniature(b.photo, emojiVin(b.couleur))
             add("div", "vin-texte") {
                 add("div", "gras", b.titre)
@@ -135,7 +135,7 @@ fun ecranPhotoSuivante(contenu: HTMLElement, e: Ecran.PhotoSuivante) {
                 "l'autre côté de l'étiquette : je recolle les deux morceaux pour retrouver le nom complet."
             else "Dernière photo, facultative : la contre-étiquette (au dos). Elle donne souvent le domaine, " +
                 "l'appellation, le degré et le millésime en clair.")
-        bouton(if (autreCote) "📷  Photo 2 : l'autre côté de l'étiquette" else "📷  Photo 3 : la contre-étiquette", "btn plein large") {
+        bouton(if (autreCote) "Photo 2 : l'autre côté de l'étiquette" else "Photo 3 : la contre-étiquette", "btn plein large") {
             App.choisirPhoto(true) { App.completer(e, it) }
         }
         bouton("Choisir la photo dans la photothèque", "btn large") { App.choisirPhoto(false) { App.completer(e, it) } }

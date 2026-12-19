@@ -124,8 +124,8 @@ object App {
         }
         if (e.estOnglet) menuPrincipal(actions)
         if (e is Ecran.Fiche) {
-            if (e.etat.edition) actions.bouton("💾 Enregistrer", "btn plein petit") { e.etat.enregistrer() }
-            else actions.bouton("✏️ Modifier", "btn plein petit") { e.etat.edition = true; rafraichir() }
+            if (e.etat.edition) actions.bouton("Enregistrer", "btn plein petit") { e.etat.enregistrer() }
+            else actions.bouton("Modifier", "btn plein petit") { e.etat.edition = true; rafraichir() }
         }
         val contenu = racine.add("main", if (e.estOnglet) "contenu avec-onglets" else "contenu")
         when (e) {
@@ -256,9 +256,9 @@ object App {
 
     fun menuAjout() {
         dialogue("Ajouter une bouteille") { fermer ->
-            bouton("📷  Scanner une étiquette", "btn plein large") { fermer(); choisirPhoto(true) { analyser(it) } }
-            bouton("🖼  Depuis une photo", "btn large") { fermer(); choisirPhoto(false) { analyser(it) } }
-            bouton("✏️  Saisir à la main", "btn large") { fermer(); aller(Ecran.Fiche(EtatFiche(nouvelleBouteille(), nouvelle = true))) }
+            bouton("Scanner une étiquette", "btn plein large") { fermer(); choisirPhoto(true) { analyser(it) } }
+            bouton("Depuis une photo", "btn large") { fermer(); choisirPhoto(false) { analyser(it) } }
+            bouton("Saisir à la main", "btn large") { fermer(); aller(Ecran.Fiche(EtatFiche(nouvelleBouteille(), nouvelle = true))) }
             bouton("Annuler", "btn texte") { fermer() }
         }
     }
