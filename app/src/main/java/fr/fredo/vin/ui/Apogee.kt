@@ -30,12 +30,12 @@ import fr.fredo.vin.core.ConseilGarde
 import fr.fredo.vin.core.StatutGarde
 
 /** Les 4 grandes étapes de la vie d'un vin. */
-enum class Phase(val libelle: String, val emoji: String, val couleur: Color) {
+enum class Phase(val libelle: String, val couleur: Color) {
     // Mêmes mots que les pastilles de la cave et de la fiche.
-    JEUNESSE("À garder", "🌱", Color(0xFF5B7DB1)),
-    MATURITE("Buvable, à garder", "🍇", Color(0xFF4E8B4E)),
-    APOGEE("À son apogée", "⭐", Color(0xFFC9A44C)),
-    DECLIN("À boire vite", "🍂", Color(0xFFD0731E)),
+    JEUNESSE("À garder", Color(0xFF5B7DB1)),
+    MATURITE("Buvable, à garder", Color(0xFF4E8B4E)),
+    APOGEE("À son apogée", Color(0xFFC9A44C)),
+    DECLIN("À boire vite", Color(0xFFD0731E)),
 }
 
 fun phaseDe(statut: StatutGarde?): Phase? = when (statut) {
@@ -273,7 +273,7 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
             OutlinedButton(
                 onClick = { partagerCave(contexte, cave, annee) },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("📤  Partager la liste de ma cave") }
+            ) { Text("Partager la liste de ma cave") }
         }
         item { CarteSauvegarde(vm) }
         item { CarteHistorique(vm, cave) }
@@ -285,7 +285,7 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
             ) {
                 val n = parPhase[Phase.APOGEE] ?: 0
                 Text("$n bouteille${if (n > 1) "s" else ""} à leur apogée", color = Color.White.copy(alpha = 0.85f))
-                Text(if (n > 0) "À boire maintenant 🥂" else "Rien d'urgent pour l'instant",
+                Text(if (n > 0) "À boire maintenant" else "Rien d'urgent pour l'instant",
                     style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.ExtraBold)
                 val positionPhase = when (Phase.entries.maxByOrNull { parPhase[it] ?: 0 }) {
                     Phase.JEUNESSE -> 0.18f; Phase.MATURITE -> 0.38f; Phase.APOGEE -> 0.55f; Phase.DECLIN -> 0.82f; null -> null
@@ -300,7 +300,7 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
             }
         }
         item {
-            Text("Composition", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+            Text("Composition", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontFamily = PoliceTitre)
             Spacer(Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // « À garder » regroupe tout ce qui n'a pas encore atteint son apogée.
@@ -326,15 +326,18 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
             }
         }
         if (priorites.isNotEmpty()) {
-            item { Text("À ouvrir en priorité", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold) }
+            item { Text("À ouvrir en priorité", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontFamily = PoliceTitre) }
             items(priorites, key = { it.first.id }) { (b, c) ->
                 Card(
                     Modifier.fillMaxWidth().clickable { vm.ouvrirDepuisStats(b) },
                     shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(containerColor = fondCouleurVin(b.couleur)),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                 ) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(phaseDe(c.statut)?.emoji ?: "🍷", style = MaterialTheme.typography.titleLarge)
+                    Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(5.dp).fillMaxHeight().background(couleurForteVin(b.couleur)))
+                    Row(Modifier.padding(12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).background(phaseDe(c.statut)?.couleur ?: Color.Gray, CircleShape))
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(b.titre, fontWeight = FontWeight.Bold)
@@ -344,23 +347,24 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
                         Text(c.boireAvant?.let { "avant $it" } ?: "", style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold, color = Encre)
                     }
+                    }
                 }
             }
         }
         if (total > 0) {
             item {
-                Text("Couleurs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                Text("Couleurs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontFamily = PoliceTitre)
                 Spacer(Modifier.height(6.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     parCouleur.forEach { (c, n) ->
-                        Barre("${emojiVin(c)} ${c?.libelle ?: "Inconnue"}", n, total, couleurForteVin(c)) {
+                        Barre(c?.libelle ?: "Inconnue", n, total, couleurForteVin(c)) {
                             vm.voirDansLaCave(c?.libelle ?: "Couleur inconnue") { it.couleur == c }
                         }
                     }
                 }
             }
             item {
-                Text("Régions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                Text("Régions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontFamily = PoliceTitre)
                 Spacer(Modifier.height(6.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     parRegion.forEach { (r, n) ->
@@ -385,11 +389,11 @@ private fun TuilePhase(p: Phase, n: Int, modifier: Modifier, onClick: () -> Unit
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(p.couleur, CircleShape))
                 Spacer(Modifier.width(6.dp))
-                Text("${p.libelle} ${p.emoji}", style = MaterialTheme.typography.labelLarge)
+                Text(p.libelle, style = MaterialTheme.typography.labelLarge)
             }
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("$n", style = MaterialTheme.typography.headlineMedium, color = p.couleur)
-                Text(" btlle${if (n > 1) "s" else ""}", style = MaterialTheme.typography.bodySmall,
+                Text(" bouteille${if (n > 1) "s" else ""}", style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(bottom = 6.dp))
             }
         }
