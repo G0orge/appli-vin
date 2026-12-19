@@ -35,7 +35,7 @@ object RechercheInternet {
             Lien("Vivino", "https://www.vivino.com/search/wines?q=" + encoder(t)),
             Lien("Wine-Searcher", "https://www.wine-searcher.com/find/" + encoder(t).replace("%20", "+")),
             Lien("Cote iDealwine", google("site:idealwine.com cote $t")),
-            Lien("Prix en boutique", "https://www.google.com/search?tbm=shop&q=" + encoder("vin $t")),
+            Lien("Prix", "https://www.google.com/search?tbm=shop&q=" + encoder("vin $t")),
             Lien("RVF", google("site:larvf.com $t")),
         )
     }
