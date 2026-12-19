@@ -1,5 +1,7 @@
 package fr.fredo.vin.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -7,7 +9,14 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fr.fredo.vin.core.Couleur
@@ -71,10 +80,8 @@ fun ThemeVin(contenu: @Composable () -> Unit) {
     MaterialTheme(colorScheme = couleurs, typography = typo, shapes = formes, content = contenu)
 }
 
-/** Fond alterné : une ligne sur deux en crème dorée, pour faciliter la lecture. */
-@Composable
-fun fondAlterne(index: Int): Color =
-    if (index % 2 == 0) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.secondaryContainer
+/** Police des titres d'écran et de rubrique (même famille que Mets & vins). */
+val PoliceTitre = FontFamily.Serif
 
 /** Fond pastel d'une carte selon le type de vin (rouge, blanc, rosé, bulles, liquoreux). */
 fun fondCouleurVin(couleur: Couleur?): Color = when (couleur) {
@@ -100,14 +107,36 @@ fun couleurForteVin(couleur: Couleur?): Color = when (couleur) {
 fun couleurStatut(statut: StatutGarde): Color = when (statut) {
     StatutGarde.TROP_JEUNE -> Color(0xFF5B7DB1)
     StatutGarde.BUVABLE -> Color(0xFF4E8B4E)
-    StatutGarde.APOGEE -> Color(0xFF2E7D32)
-    StatutGarde.DECLIN -> Color(0xFFD08A1E)
+    StatutGarde.APOGEE -> Color(0xFFC9A44C)
+    StatutGarde.DECLIN -> Color(0xFFD0731E)
     StatutGarde.PASSE -> Color(0xFFB3261E)
     StatutGarde.INCONNU -> Color.Gray
 }
 
-fun emojiVin(couleur: Couleur?): String = when (couleur) {
-    Couleur.EFFERVESCENT -> "🥂"
-    Couleur.LIQUOREUX -> "🍯"
-    else -> "🍷"
+/** Pastille douce : fond clair et texte foncé de la même teinte que la courbe d'apogée. */
+fun pastilleStatut(statut: StatutGarde): Pair<Color, Color> = when (statut) {
+    StatutGarde.TROP_JEUNE -> Color(0xFFE6ECF5) to Color(0xFF3C5A8A)
+    StatutGarde.BUVABLE -> Color(0xFFE5F0E5) to Color(0xFF3B6E3B)
+    StatutGarde.APOGEE -> Color(0xFFF6ECD3) to Color(0xFF7E5E12)
+    StatutGarde.DECLIN -> Color(0xFFF8E5D3) to Color(0xFF94500F)
+    StatutGarde.PASSE -> Color(0xFFF6DEDC) to Color(0xFF9B2019)
+    StatutGarde.INCONNU -> Color(0xFFEEEAE7) to Color(0xFF5C5457)
+}
+
+/** Petite bouteille dessinée, teintée selon la couleur du vin (remplace les emojis quand il n'y a pas de photo). */
+@Composable
+fun IconeBouteille(couleur: Couleur?, hauteur: Dp, modifier: Modifier = Modifier) {
+    val teinte = couleurForteVin(couleur).copy(alpha = 0.88f)
+    Canvas(modifier.size(hauteur / 2, hauteur)) {
+        val u = size.width / 24f
+        val p = Path().apply {
+            moveTo(9 * u, 2 * u); lineTo(15 * u, 2 * u); lineTo(15 * u, 12 * u)
+            cubicTo(15 * u, 14 * u, 19 * u, 16 * u, 19 * u, 21 * u)
+            lineTo(19 * u, 44 * u); quadraticTo(19 * u, 46 * u, 17 * u, 46 * u)
+            lineTo(7 * u, 46 * u); quadraticTo(5 * u, 46 * u, 5 * u, 44 * u)
+            lineTo(5 * u, 21 * u); cubicTo(5 * u, 16 * u, 9 * u, 14 * u, 9 * u, 12 * u); close()
+        }
+        drawPath(p, teinte)
+        drawRoundRect(Color.White.copy(alpha = 0.85f), Offset(5 * u, 26 * u), Size(14 * u, 9 * u), CornerRadius(u))
+    }
 }

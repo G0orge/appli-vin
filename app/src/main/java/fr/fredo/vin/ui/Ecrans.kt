@@ -90,7 +90,7 @@ fun EcranPrincipal(vm: VinViewModel) {
                             Ecran.Stats -> "Statistiques"
                             else -> Cave.totalBouteilles(cave).let { n -> if (n > 0) "Ma cave ($n)" else "Ma cave" }
                         },
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold, fontFamily = PoliceTitre,
                     )
                 },
                 navigationIcon = {
@@ -118,7 +118,7 @@ fun EcranPrincipal(vm: VinViewModel) {
                             colors = ButtonDefaults.buttonColors(containerColor = Encre, contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 14.dp),
                             modifier = Modifier.padding(end = 8.dp),
-                        ) { Text("✏️ Modifier", fontWeight = FontWeight.Bold) }
+                        ) { Text("Modifier", fontWeight = FontWeight.Bold) }
                     }
                     val enregistrer = vm.actionEnregistrer
                     if (ecran is Ecran.Fiche && enregistrer != null) {
@@ -127,7 +127,7 @@ fun EcranPrincipal(vm: VinViewModel) {
                             colors = ButtonDefaults.buttonColors(containerColor = Encre, contentColor = Color.White),
                             contentPadding = PaddingValues(horizontal = 14.dp),
                             modifier = Modifier.padding(end = 8.dp),
-                        ) { Text("💾 Enregistrer", fontWeight = FontWeight.Bold) }
+                        ) { Text("Enregistrer", fontWeight = FontWeight.Bold) }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -218,8 +218,8 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
             if (cave.isNotEmpty() && sauvegardeAncienne(derniereSauvegarde)) {
                 Surface(onClick = vm::ouvrirStats, shape = MaterialTheme.shapes.small, color = Color(0xFFFFF3E0)) {
                     Text(
-                        if (derniereSauvegarde == null) "💾 Ta cave n'est sauvegardée nulle part. Touche ici pour la sauvegarder."
-                        else "💾 Dernière sauvegarde il y a plus d'un mois. Touche ici pour en refaire une.",
+                        if (derniereSauvegarde == null) "Ta cave n'est sauvegardée nulle part. Touche ici pour la sauvegarder."
+                        else "Dernière sauvegarde il y a plus d'un mois. Touche ici pour en refaire une.",
                         style = MaterialTheme.typography.bodySmall, color = Encre,
                         modifier = Modifier.fillMaxWidth().padding(10.dp),
                     )
@@ -240,15 +240,15 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                             Button(
                                 onClick = { menuAjout = false; photo.appareil() },
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("📷  Scanner une étiquette") }
+                            ) { Text("Scanner une étiquette") }
                             OutlinedButton(
                                 onClick = { menuAjout = false; photo.galerie() },
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("🖼  Depuis une photo") }
+                            ) { Text("Depuis une photo") }
                             OutlinedButton(
                                 onClick = { menuAjout = false; vm.ficheManuelle() },
                                 modifier = Modifier.fillMaxWidth(),
-                            ) { Text("✏️  Saisir à la main") }
+                            ) { Text("Saisir à la main") }
                         }
                     },
                     confirmButton = {},
@@ -256,7 +256,7 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                 )
             }
             if (cave.isEmpty()) {
-                Text("🍇", style = MaterialTheme.typography.displayMedium, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp))
+                IconeBouteille(Couleur.ROUGE, 72.dp, Modifier.align(Alignment.CenterHorizontally).padding(top = 24.dp))
                 Text("Ta cave est vide. Scanne une première étiquette !", style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
@@ -307,7 +307,7 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                         ))
                     Couleur.entries.forEach { c ->
                         FilterChip(selected = couleur == c, onClick = { couleur = if (couleur == c) null else c },
-                            label = { Text("${emojiVin(c)} ${c.libelle}") },
+                            label = { Text(c.libelle) },
                             shape = CircleShape,
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = fondCouleurVin(c),
@@ -390,12 +390,12 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
     Card(
         Modifier.fillMaxWidth().clickable { vm.ouvrir(b) }.alpha(if (b.quantite == 0) 0.5f else 1f),
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = fondCouleurVin(type)),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
             // Bandeau vertical à la couleur du type de vin.
-            Box(Modifier.width(8.dp).fillMaxHeight().background(couleurForteVin(type)))
+            Box(Modifier.width(5.dp).fillMaxHeight().background(couleurForteVin(type)))
             Row(Modifier.padding(12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 // Photo, avec le contenant écrit en petit juste dessous.
                 Column(Modifier.align(Alignment.Top), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -406,7 +406,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp))
                         }
                     }
-                    Miniature(b.photo, emojiVin(type))
+                    Miniature(b.photo, type)
                     b.contenance.takeIf { it.isNotBlank() }?.let { c ->
                         Text(if (c == "75 cl") c else "${Garde.nomContenance(c)}\n$c",
                             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold,
@@ -434,7 +434,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
                         if (ap != null && avant != null) {
                             // « À boire avant » seulement quand l'apogée est passée.
                             val passee = c.statut == StatutGarde.DECLIN || c.statut == StatutGarde.PASSE
-                            Text(if (passee) "📅 Apogée ${ap.first}–${ap.last} · à boire avant $avant" else "📅 Apogée ${ap.first}–${ap.last}",
+                            Text(if (passee) "Apogée ${ap.first}–${ap.last} · à boire avant $avant" else "Apogée ${ap.first}–${ap.last}",
                                 style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Encre)
                         }
                     }
@@ -445,7 +445,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
                 }
                 // Compteur en colonne étroite (+ / nombre / −) pour laisser la place au nom du vin.
                 Column(
-                    Modifier.padding(start = 6.dp).background(Color.White.copy(alpha = 0.75f), CircleShape),
+                    Modifier.padding(start = 6.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     TextButton(onClick = { vm.changerQuantite(b.id, +1) }, Modifier.size(40.dp), contentPadding = PaddingValues(0.dp)) {
@@ -468,13 +468,13 @@ private fun LigneBue(vm: VinViewModel, b: BouteilleCave, sortie: SortieCave) {
     Card(
         Modifier.fillMaxWidth().clickable { vm.ouvrir(b) },
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = fondCouleurVin(b.couleur)),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(8.dp).fillMaxHeight().background(couleurForteVin(b.couleur)))
+            Box(Modifier.width(5.dp).fillMaxHeight().background(couleurForteVin(b.couleur)))
             Row(Modifier.padding(12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Miniature(b.photo, emojiVin(b.couleur))
+                Miniature(b.photo, b.couleur)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (b.producteur.isNotBlank()) {
@@ -496,26 +496,27 @@ private fun LigneBue(vm: VinViewModel, b: BouteilleCave, sortie: SortieCave) {
 }
 
 @Composable
-private fun Miniature(chemin: String?, emoji: String = "🍷") {
+private fun Miniature(chemin: String?, couleur: Couleur? = null) {
     val image by produceState<Bitmap?>(null, chemin) {
         value = chemin?.let { withContext(Dispatchers.IO) { Photos.miniature(it) } }
     }
     Box(
-        Modifier.size(56.dp, 72.dp).clip(MaterialTheme.shapes.small).background(Color.White),
+        Modifier.size(56.dp, 72.dp).clip(MaterialTheme.shapes.small).background(Color(0xFFF5F0EC)),
         contentAlignment = Alignment.Center,
     ) {
         // Photo entière et centrée (plus de recadrage qui coupait l'étiquette).
         image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().padding(2.dp), contentScale = ContentScale.Fit,
             alignment = Alignment.Center) }
-            ?: Text(emoji, style = MaterialTheme.typography.headlineSmall)
+            ?: IconeBouteille(couleur, 40.dp)
     }
 }
 
 @Composable
 private fun Pastille(statut: StatutGarde, attendre: Int) {
     val texte = if (statut == StatutGarde.TROP_JEUNE) "${statut.libelle} $attendre an${if (attendre > 1) "s" else ""}" else statut.libelle
-    Surface(color = couleurStatut(statut), shape = CircleShape) {
-        Text(texte, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+    val (fond, encre) = pastilleStatut(statut)
+    Surface(color = fond, shape = CircleShape) {
+        Text(texte, color = encre, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(10.dp, 3.dp))
     }
 }
@@ -705,9 +706,9 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
             itemsIndexed(liste, key = { _, b -> "cave-" + b.id }) { i, b ->
                 val c = b.conseil(vm.anneeCourante)
                 Card(Modifier.fillMaxWidth().clickable { vm.ouvrirDepuisAccords(b) },
-                    colors = CardDefaults.cardColors(containerColor = fondCouleurVin(b.couleur))) {
+                    colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Miniature(b.photo)
+                        Miniature(b.photo, b.couleur)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(b.titre, fontWeight = FontWeight.Bold)
@@ -780,7 +781,7 @@ private fun EcranDeuxiemePhoto(vm: VinViewModel, etape: Ecran.DeuxiemePhoto) {
         Button(
             onClick = photo.appareil,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (autreCote) "📷  Photo 2 : l'autre côté de l'étiquette" else "📷  Photo 3 : la contre-étiquette") }
+        ) { Text(if (autreCote) "Photo 2 : l'autre côté de l'étiquette" else "Photo 3 : la contre-étiquette") }
         OutlinedButton(
             onClick = photo.galerie,
             modifier = Modifier.fillMaxWidth(),
@@ -862,7 +863,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         photo?.let {
             Box(Modifier.fillMaxWidth().clickable { zoomOuvert = true }) {
                 Image(it.asImageBitmap(), "Photo de l'étiquette", Modifier.fillMaxWidth().height(220.dp), contentScale = ContentScale.Fit)
-                Text("🔍 Toucher pour agrandir", style = MaterialTheme.typography.labelSmall,
+                Text("Toucher pour agrandir", style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
                         .background(Color.Black.copy(alpha = 0.5f), MaterialTheme.shapes.small).padding(6.dp, 2.dp),
                     color = Color.White)
@@ -898,17 +899,17 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         } else {
             // ---- Mode édition
             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small) {
-                Text("✏️ Mode édition : rien n'est enregistré tant que tu n'as pas touché « Enregistrer ».",
+                Text("Mode édition : rien n'est enregistré tant que tu n'as pas touché « Enregistrer ».",
                     Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall)
             }
             Text("Photo", fontWeight = FontWeight.Bold)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 AssistChip(onClick = nouvellePhoto.appareil,
-                    label = { Text("📷 Reprendre") })
+                    label = { Text("Reprendre") })
                 AssistChip(onClick = nouvellePhoto.galerie,
-                    label = { Text("🖼 Galerie") })
+                    label = { Text("Galerie") })
                 AssistChip(onClick = { vm.chercherPhoto(fiche.codeBarres, producteur, appellation?.nom) },
-                    label = { Text("🌐 Internet") })
+                    label = { Text("Internet") })
                 if (photoChoisie != null) AssistChip(onClick = vm::remettreMaPhoto, label = { Text("↩ Photo d'origine") })
             }
             val rechercheEnCours by vm.rechercheEnCours.collectAsStateWithLifecycle()
@@ -927,7 +928,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             }
             infoPhoto?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             OutlinedButton(onClick = { menuReidentif = true }, enabled = !reidentificationEnCours, modifier = Modifier.fillMaxWidth()) {
-                Text(if (reidentificationEnCours) "Lecture en cours…" else "🔄  Relancer l'identification")
+                Text(if (reidentificationEnCours) "Lecture en cours…" else "Relancer l'identification")
             }
             if (menuReidentif) {
                 AlertDialog(
@@ -940,11 +941,11 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                             Button(onClick = {
                                 menuReidentif = false
                                 photoReidentif.appareil()
-                            }, modifier = Modifier.fillMaxWidth()) { Text("📷  Nouvelle photo de l'étiquette") }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Nouvelle photo de l'étiquette") }
                             OutlinedButton(onClick = {
                                 menuReidentif = false
                                 photoReidentif.galerie()
-                            }, modifier = Modifier.fillMaxWidth()) { Text("🖼  Depuis une photo") }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("Depuis une photo") }
                             OutlinedButton(onClick = { menuReidentif = false; vm.reidentifier(fiche, null) },
                                 modifier = Modifier.fillMaxWidth()) { Text("↻  Relire l'étiquette déjà scannée") }
                         }
@@ -985,7 +986,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                         if (variante != null) { appellation = variante; couleurPerso = null }
                         else couleurPerso = if (appellation?.couleur == c) null else c
                     },
-                    label = { Text("${emojiVin(c)} ${c.libelle}") },
+                    label = { Text(c.libelle) },
                     shape = CircleShape,
                     colors = FilterChipDefaults.filterChipColors(
                         containerColor = fondCouleurVin(c),
@@ -1048,7 +1049,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         val conseil = conseilBouteille
         val evolue = conseil?.statut in setOf(StatutGarde.APOGEE, StatutGarde.DECLIN, StatutGarde.PASSE)
 
-        Carte("📋  Les détails", fond = fondAlterne(0), ouverteAuDepart = false) {
+        Carte("Les détails", ouverteAuDepart = false) {
             SousTitre("Le vin")
             if (ap != null) {
                 Text("${ap.nom} ${(couleurVin ?: ap.couleur).libelle.lowercase()} (${ap.region}). ${ap.style.nom}. ${ap.style.gout?.bouche.orEmpty()}")
@@ -1064,7 +1065,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             ChampOuTexte(edition, note, { note = it }, "Emplacement en cave, prix, occasion…")
         }
 
-        Carte("🔬  La fiche technique", fond = fondAlterne(1), ouverteAuDepart = true) {
+        Carte("La fiche technique", ouverteAuDepart = true) {
             LigneTechnique("Millésime", 0, annee?.toString() ?: "—")
             LigneTechnique("Pays", 1, ap?.pays ?: "—")
             LigneTechnique("Région", 2, ap?.region ?: "—")
@@ -1101,23 +1102,23 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
 
         if (ap != null) {
             val gout = ap.style.gout
-            Carte("👃  La dégustation", fond = fondAlterne(2), ouverteAuDepart = false) {
-                SousTitre("👁  Œil")
+            Carte("La dégustation", ouverteAuDepart = false) {
+                SousTitre("L'œil")
                 Text(robeAttendue(couleurVin ?: ap.couleur, evolue))
                 if (gout != null) {
-                    SousTitre("👃  Nez")
+                    SousTitre("Le nez")
                     Text(
                         if (evolue && gout.evolue.any { it != "—" }) "Avec l'âge : ${gout.evolue.joinToString(", ")}. Encore un peu de ${gout.jeune.take(2).joinToString(" et ")}."
                         else "Jeune : ${gout.jeune.joinToString(", ")}." +
                             (if (gout.evolue.any { it != "—" }) " Avec l'âge viendront : ${gout.evolue.joinToString(", ")}." else ""),
                     )
-                    SousTitre("👄  Bouche")
+                    SousTitre("La bouche")
                     Text(gout.bouche)
                 }
                 Text("Description typique de l'appellation, pas propre à ce domaine.", style = MaterialTheme.typography.bodySmall)
             }
 
-            Carte("🍽  Les accords mets et vins", fond = fondAlterne(3), ouverteAuDepart = false) {
+            Carte("Les accords mets et vins", ouverteAuDepart = false) {
                 ap.style.accords.forEach {
                     Text("• ${it.plat}", fontWeight = FontWeight.SemiBold)
                     Text(it.pourquoi, style = MaterialTheme.typography.bodySmall)
@@ -1129,7 +1130,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             }
         }
 
-        Carte("🏰  Le domaine", fond = fondAlterne(4), ouverteAuDepart = false) {
+        Carte("Le domaine", ouverteAuDepart = false) {
             Text(producteur.ifBlank { "Domaine non renseigné" }, fontWeight = FontWeight.SemiBold)
             ChampOuTexte(edition, notesDomaine, { notesDomaine = it }, "Ce que tu sais du domaine : terroir, vigneron, étoiles…")
             // Ouvre le vin sur le site de La Revue du Vin de France, dans le navigateur
@@ -1145,7 +1146,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 },
                 enabled = recherche.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("📖  Voir sur la RVF (La Revue du Vin de France)") }
+            ) { Text("Voir sur la RVF (La Revue du Vin de France)") }
         }
         // Contenant et service, en bas de chaque fiche.
         Garde.service(contenance)?.let { (verres, personnes) ->
@@ -1177,7 +1178,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 confirmButton = {
                     Column(horizontalAlignment = Alignment.End) {
                         Button(onClick = { doublon = null; vm.ajouterADoublon(d, quantite) }) {
-                            Text("➕ Ajouter ${maxOf(1, quantite)} à la quantité")
+                            Text("Ajouter ${maxOf(1, quantite)} à la quantité")
                         }
                         TextButton(onClick = { doublon = null; vm.enregistrer(fiche, aEnregistrer()) }) {
                             Text("C'est un autre vin : créer une fiche")
@@ -1209,7 +1210,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 }
             }
         } else {
-            OutlinedButton(onClick = { edition = true }, modifier = Modifier.fillMaxWidth()) { Text("✏️ Modifier la fiche") }
+            OutlinedButton(onClick = { edition = true }, modifier = Modifier.fillMaxWidth()) { Text("Modifier la fiche") }
         }
 
         if (texteLu.isNotBlank()) {
@@ -1267,18 +1268,11 @@ private fun ResumeGarde(conseil: ConseilGarde) {
         StatutGarde.INCONNU -> "Ajoute le millésime pour savoir quand l'ouvrir"
         else -> conseil.statut.libelle
     }
-    val emoji = when (conseil.statut) {
-        StatutGarde.TROP_JEUNE -> "⏳"
-        StatutGarde.BUVABLE, StatutGarde.APOGEE -> "🥳"
-        StatutGarde.DECLIN -> "⚡"
-        StatutGarde.PASSE -> "⚠️"
-        StatutGarde.INCONNU -> "❓"
-    }
     Row(
         Modifier.fillMaxWidth().background(DegradeVin, MaterialTheme.shapes.large).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(emoji, style = MaterialTheme.typography.headlineMedium)
+        Box(Modifier.size(14.dp).background(couleurStatut(conseil.statut), CircleShape))
         Spacer(Modifier.width(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(titre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Color.White)
@@ -1299,12 +1293,12 @@ private fun SousTitre(texte: String) {
 private fun LigneTechnique(libelle: String, index: Int, valeur: String) {
     Row(
         Modifier.fillMaxWidth()
-            .background(if (index % 2 == 1) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, MaterialTheme.shapes.small)
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .padding(horizontal = 2.dp, vertical = 8.dp),
     ) {
         Text("• $libelle", Modifier.width(120.dp), fontWeight = FontWeight.SemiBold)
         Text(valeur, Modifier.weight(1f))
     }
+    HorizontalDivider(color = Color(0xFFEFE8E2))
 }
 
 /** En édition : champ de texte libre. Fiche verrouillée : simple texte. */
@@ -1336,12 +1330,12 @@ private fun Carte(
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (ouverteAuDepart == null) {
-                Text(titre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(titre, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontFamily = PoliceTitre)
             } else {
                 Row(Modifier.fillMaxWidth().clickable { ouverte = !ouverte }, verticalAlignment = Alignment.CenterVertically) {
-                    Text(titre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Box(Modifier.padding(start = 8.dp).size(32.dp).background(Encre, CircleShape), contentAlignment = Alignment.Center) {
-                        Text(if (ouverte) "−" else "+", style = MaterialTheme.typography.titleLarge, color = Color.White)
+                    Text(titre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontFamily = PoliceTitre)
+                    Box(Modifier.padding(start = 8.dp).size(32.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape), contentAlignment = Alignment.Center) {
+                        Text(if (ouverte) "−" else "+", style = MaterialTheme.typography.titleLarge, color = Encre)
                     }
                 }
             }

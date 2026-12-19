@@ -52,7 +52,7 @@ fun CarteSauvegarde(vm: VinViewModel) {
                 onClick = sauvegarde.sauvegarder,
                 colors = ButtonDefaults.buttonColors(containerColor = Encre, contentColor = Color.White),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("💾  Sauvegarder ma cave", fontWeight = FontWeight.Bold) }
+            ) { Text("Sauvegarder ma cave", fontWeight = FontWeight.Bold) }
             OutlinedButton(
                 onClick = sauvegarde.restaurer,
                 modifier = Modifier.fillMaxWidth(),
