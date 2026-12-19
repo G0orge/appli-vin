@@ -232,4 +232,37 @@ class ReconnaissanceTest {
         val cdr = Reconnaissance.identifier(listOf("Côtes du Rhône", "Appellation Côtes du Rhône Contrôlée", "Produit de France", "Ardèche"), annee)
         assertEquals("Côtes du Rhône", cdr.appellation?.nom)
     }
+
+    @Test
+    fun appellationsAjouteesLe19Decembre() {
+        val annee = 2026
+        fun nom(vararg l: String) = Reconnaissance.identifier(l.toList(), annee).appellation
+        assertEquals("Pays d'Hérault", nom("Mas de Daumas Gassac", "Indication Géographique Protégée", "PAYS D'HERAULT", "2020")?.nom)
+        assertEquals("Saint-Guilhem-le-Désert", nom("Mas de Daumas Gassac", "IGP Saint Guilhem le Désert", "Cité d'Aniane", "2019")?.nom)
+        assertEquals("Costières de Nîmes", nom("Château Mourgues du Grès", "COSTIERES DE NIMES", "2022")?.nom)
+        assertEquals("Côtes du Roussillon Villages", nom("Domaine Gauby", "Côtes du Roussillon Villages", "2019")?.nom)
+        assertEquals("Charmes-Chambertin", nom("Domaine Dujac", "CHARMES-CHAMBERTIN", "Grand Cru", "2015")?.nom)
+        assertEquals("Chambolle-Musigny", nom("Domaine Roumier", "Chambolle-Musigny", "2018")?.nom)
+        assertEquals("Musigny", nom("Comte de Vogüé", "MUSIGNY", "Grand Cru", "2010")?.nom)
+        assertEquals("Bâtard-Montrachet", nom("Domaine Leflaive", "Bâtard-Montrachet", "Grand Cru", "2014")?.nom)
+        assertEquals("Muscat de Rivesaltes", nom("Domaine Cazes", "Muscat de Rivesaltes", "2021")?.nom)
+        assertEquals("Coteaux Varois en Provence", nom("Château Miraval", "Coteaux Varois en Provence", "Rosé", "2023")?.nom)
+        assertEquals(Couleur.ROSE, nom("Château Miraval", "Coteaux Varois en Provence", "Rosé", "2023")?.couleur)
+        assertEquals("Cadillac - Côtes de Bordeaux", nom("Château Reynon", "Cadillac Côtes de Bordeaux", "2018")?.nom)
+        assertEquals("Anjou-Villages", nom("Domaine Ogereau", "Anjou Villages", "2017")?.nom)
+        assertEquals("Côtes de Gascogne", nom("Domaine du Tariquet", "Côtes de Gascogne", "Blanc", "2023")?.nom)
+        // Un département dans l'adresse ne prend pas le pas sur l'appellation.
+        assertEquals("Minervois-La Livinière", nom("Château Sainte Eulalie", "Minervois La Livinière", "34210 Hérault", "2021")?.nom)
+        assertEquals("Terrasses du Larzac", nom("Mas Jullien", "Terrasses du Larzac", "34150 Jonquières - Hérault", "2019")?.nom)
+        assertEquals("Fitou", nom("Domaine Bertrand-Bergé", "Fitou", "11350 Paziols - Aude", "2018")?.nom)
+    }
+
+    @Test
+    fun baseSansDoublon() {
+        val ids = BaseAppellations.toutes.map { it.id }
+        assertEquals(ids.size, ids.toSet().size, "identifiants en double : " + ids.groupBy { it }.filter { it.value.size > 1 }.keys)
+        val parNom = BaseAppellations.toutes.flatMap { ap -> (listOf(ap.nom) + ap.alias).map { Texte.normaliser(it) to ap.nom } }
+            .groupBy({ it.first }, { it.second }).filter { it.value.toSet().size > 1 }
+        assertEquals(emptyMap(), parNom, "même nom pour deux appellations différentes")
+    }
 }
