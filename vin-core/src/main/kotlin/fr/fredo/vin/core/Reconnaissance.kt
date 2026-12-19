@@ -28,6 +28,13 @@ object Reconnaissance {
         "SAVOIE", "CORSE", "MOSEL", "PORT", "RIOJA",
         // IGP et vins sans appellation : choisis seulement si rien de plus précis n'est lu.
         "VIN DE FRANCE", "VIN DE TABLE", "VAR", "AUDE", "ATLANTIQUE", "MEDITERRANEE", "ARDECHE", "PERIGORD", "CEVENNES",
+        // Noms de départements, villes ou mots courants : aussi présents dans les adresses et mentions des étiquettes.
+        "GARD", "HERAULT", "GERS", "LANDES", "DROME", "ISERE", "YONNE", "AVEYRON", "ARIEGE", "AGENAIS", "CHARENTAIS",
+        "CALVADOS", "CALVADOS GRISY", "MAURES", "URFE", "HAUTE MARNE", "HAUTE VIENNE", "HAUTES ALPES", "PUY DE DOME",
+        "SAONE ET LOIRE", "FRANCHE COMTE", "ILE DE FRANCE", "BOUCHES DU RHONE", "ALPES MARITIMES", "ALPES DE HAUTE PROVENCE",
+        "MOSELLE", "CORREZE", "ORLEANS", "ESTAING", "LIMOUX", "BUGEY", "BEARN", "CLAIRET", "GENTIL", "PINEAU", "FLOC", "MACVIN",
+        "CERDON", "BOUZY", "FRONTIGNAN", "BOUTENAC", "ALLOBROGES", "BOURGEAIS", "ROUSSETTE", "GRIS DE GRIS", "KLEVENER",
+        "SGN", "VIN DE PAILLE", "CASSIS", "ALSACE", "VIN D ALSACE", "LADOIX", "VALENCAY", "CHEVERNY", "SEYSSEL", "LAUDUN",
     )
 
     private val motsProducteur = Regex(
