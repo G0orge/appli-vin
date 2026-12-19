@@ -257,6 +257,9 @@ h4 { margin: 12px 0 4px; font-size: 15px; }
 .dialogue { background: #FFFBF7; border-radius: 26px; padding: 22px 20px 14px; width: 100%; max-width: 420px; max-height: 85vh; overflow-y: auto; }
 .dialogue h2 { margin: 0 0 8px; font-size: 21px; }
 .dialogue-boutons { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.case-vin { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; text-align: left; cursor: pointer; }
+.case-vin input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--encre); flex: none; }
+.bloc { display: block; }
 .toast {
   position: fixed; left: 50%; bottom: calc(var(--bas) + 96px); transform: translate(-50%, 20px); opacity: 0; z-index: 60;
   background: var(--encre); color: #fff; border-radius: 14px; padding: 12px 16px; max-width: 90vw; font-size: 14.5px; transition: .3s;

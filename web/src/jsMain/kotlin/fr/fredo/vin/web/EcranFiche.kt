@@ -7,6 +7,7 @@ import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.ConseilGarde
 import fr.fredo.vin.core.Couleur
+import fr.fredo.vin.core.Domaines
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.StatutGarde
 import fr.fredo.vin.core.gout
@@ -67,7 +68,7 @@ class EtatFiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: B
     fun enregistrer() {
         val b = aEnregistrer()
         val d = if (nouvelle) Cave.doublon(App.cave, b) else null
-        if (d == null) { sauver(b); return }
+        if (d == null) { enregistrerPuisProposer(b); return }
         dialogue("Déjà dans ta cave",
             "« ${d.titre} » ${listOfNotNull(d.appellation?.libelle, d.millesime?.toString()).joinToString(" · ")} " +
                 "est déjà en cave (${d.quantite} ${pluriel(d.quantite, "bouteille")}). Tu l'as peut-être déjà scannée.") { fermer ->
@@ -76,12 +77,41 @@ class EtatFiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: B
                 App.mettreAJour(App.cave.map { if (it.id == d.id) it.copy(quantite = it.quantite + maxOf(1, quantite)) else it })
                 App.aller(Ecran.Fiche(EtatFiche(App.cave.first { it.id == d.id }, nouvelle = false)))
             }
-            bouton("C'est un autre vin : créer une fiche", "btn large") { fermer(); sauver(b) }
+            bouton("C'est un autre vin : créer une fiche", "btn large") { fermer(); enregistrerPuisProposer(b) }
             bouton("Annuler l'ajout", "btn texte") { fermer(); App.allerALaCave() }
         }
     }
 
-    private fun sauver(modifiee: BouteilleCave) {
+    /** Infos du domaine modifiées : on propose de les recopier sur les autres vins du même domaine. */
+    private fun enregistrerPuisProposer(b: BouteilleCave) {
+        val modifiees = nouvelle || b.notesDomaine != bouteille.notesDomaine.trim()
+        val cibles = if (modifiees) Domaines.aRecopier(App.cave, b) else emptyList()
+        if (cibles.isEmpty()) { sauver(b); return }
+        val choisis = cibles.map { it.id }.toMutableSet()
+        dialogue("Infos du domaine", "Recopier ce que tu as noté sur le domaine dans ses autres vins ?") { fermer ->
+            lateinit var recopier: HTMLElement
+            fun libelleBouton() { recopier.textContent = if (choisis.size > 1) "Recopier sur ${choisis.size} vins" else "Recopier" }
+            cibles.forEach { c ->
+                add("label", "case-vin") {
+                    val coche = add("input") as HTMLInputElement
+                    coche.type = "checkbox"; coche.checked = true
+                    coche.addEventListener("change", {
+                        if (coche.checked) choisis += c.id else choisis -= c.id
+                        libelleBouton(); (recopier as org.w3c.dom.HTMLButtonElement).disabled = choisis.isEmpty()
+                    })
+                    add("span") {
+                        add("span", null, libelleVin(c))
+                        if (c.notesDomaine.isNotBlank()) add("span", "petit discret bloc", "Remplace ce qui y est noté")
+                    }
+                }
+            }
+            recopier = bouton("", "btn plein large") { fermer(); sauver(b, choisis.toSet()) }
+            libelleBouton()
+            bouton("Seulement ce vin", "btn texte") { fermer(); sauver(b) }
+        }
+    }
+
+    private fun sauver(modifiee: BouteilleCave, recopierDomaineSur: Set<String> = emptySet()) {
         portee.launch {
             var b = modifiee
             val photo = photoChoisie ?: jpeg.takeIf { nouvelle }
@@ -94,7 +124,8 @@ class EtatFiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: B
                 b = b.copy(photo = nom)
             }
             val existe = App.cave.any { it.id == b.id }
-            App.mettreAJour(if (existe) App.cave.map { if (it.id == b.id) b else it } else App.cave + b)
+            val avecCeVin = if (existe) App.cave.map { if (it.id == b.id) b else it } else App.cave + b
+            App.mettreAJour(Domaines.recopier(avecCeVin, b, recopierDomaineSur))
             // Bouteille modifiée : retour à sa fiche, verrouillée. Nouvelle bouteille : retour à la cave.
             if (existe) App.aller(Ecran.Fiche(EtatFiche(b, nouvelle = false))) else App.allerALaCave()
         }
@@ -220,9 +251,32 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
         }
     }
 
+    val ceVin = f.bouteille.copy(producteur = f.producteur)
+    val autresDuDomaine = Domaines.autresVins(App.cave, ceVin)
+    val dejaNote = Domaines.infosConnues(App.cave, ceVin)
     contenu.carte("Le domaine", ouverteAuDepart = false) {
         add("p", "gras", f.producteur.ifBlank { "Domaine non renseigné" })
-        champOuTexte(f.edition, f.notesDomaine, "Ce que tu sais du domaine : terroir, vigneron, étoiles…") { f.notesDomaine = it }
+        var reprendre: HTMLElement? = null
+        if (!f.edition && f.notesDomaine.isBlank() && dejaNote != null) {
+            // Rien de noté sur ce vin, mais le domaine est déjà décrit sur un autre de ses vins.
+            add("p", null, dejaNote.notesDomaine)
+            add("p", "petit discret", "Noté sur « ${libelleVin(dejaNote)} »")
+        } else {
+            champOuTexte(f.edition, f.notesDomaine, "Ce que tu sais du domaine : terroir, vigneron, étoiles…") {
+                f.notesDomaine = it
+                // Le bouton « Reprendre » n'a de sens que tant que rien n'est saisi.
+                reprendre?.style?.display = if (it.isBlank()) "" else "none"
+            }
+        }
+        if (f.edition && f.notesDomaine.isBlank() && dejaNote != null) {
+            reprendre = bouton("Reprendre les infos notées sur « ${libelleVin(dejaNote)} »", "btn large") {
+                f.notesDomaine = dejaNote.notesDomaine; App.rafraichir()
+            }
+        }
+        if (autresDuDomaine.isNotEmpty()) {
+            add("p", "petit discret", "Autres vins du domaine dans ta cave")
+            autresDuDomaine.forEach { add("p", "petit", "• ${libelleVin(it)}") }
+        }
     }
 
     // Recherche sur Internet : la page de résultats s'ouvre dans un nouvel onglet. L'appli ne lit aucun site elle-même.
@@ -399,6 +453,10 @@ private fun choixAppellation(parent: HTMLElement, actuelle: Appellation?, choix:
     liste.style.display = "none"
     bloc.appendChild(liste)
 }
+
+/** « Domaine Gayda · Pays d'Oc rouge · 2022 », pour citer un vin de la cave. */
+private fun libelleVin(b: BouteilleCave): String =
+    listOfNotNull(b.titre, b.appellation?.libelle, b.millesime?.toString()).joinToString(" · ")
 
 private fun HTMLElement.champOuTexte(edition: Boolean, valeur: String, exemple: String, change: (String) -> Unit) {
     when {

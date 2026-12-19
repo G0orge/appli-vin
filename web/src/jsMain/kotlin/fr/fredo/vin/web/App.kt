@@ -3,6 +3,7 @@ package fr.fredo.vin.web
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.Couleur
+import fr.fredo.vin.core.Domaines
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.Identification
 import fr.fredo.vin.core.Producteurs
@@ -308,7 +309,10 @@ object App {
                     degre = id.degre.orEmpty(),
                     secondVin = Garde.estSecondVin(id.producteur + " " + id.texteLu),
                     contenance = id.contenance ?: "75 cl",
-                )
+                ).let { b ->
+                    // Domaine déjà dans la cave : on reprend ce qui a été noté sur lui.
+                    b.copy(notesDomaine = Domaines.infosConnues(cave, b)?.notesDomaine.orEmpty())
+                }
                 aller(Ecran.Fiche(EtatFiche(brouillon, nouvelle = true, jpeg = e.jpeg, autresNoms = id.autresNoms)))
             } catch (ex: Throwable) {
                 erreurLecture(ex)
