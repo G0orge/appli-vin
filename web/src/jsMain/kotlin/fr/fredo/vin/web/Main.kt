@@ -3,6 +3,7 @@ package fr.fredo.vin.web
 import kotlinx.browser.window
 
 fun main() {
+    Plantages.demarrer()
     App.demarrer()
     enregistrerServiceWorker()
 }

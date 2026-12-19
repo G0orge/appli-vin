@@ -45,6 +45,8 @@ kotlin {
             kotlin.srcDir(copierCoeur)
             dependencies {
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+                // Rapports de plantage (Sentry, offre gratuite).
+                implementation(npm("@sentry/browser", "10.78.2"))
             }
         }
         jsTest {
