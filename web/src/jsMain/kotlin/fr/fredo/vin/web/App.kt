@@ -8,6 +8,11 @@ import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.Identification
 import fr.fredo.vin.core.Producteurs
 import fr.fredo.vin.core.Reconnaissance
+import fr.fredo.vin.core.VinsConnus
+import fr.fredo.vin.core.cepagesReconnus
+import fr.fredo.vin.core.degreOuBase
+import fr.fredo.vin.core.nomAvecCuvee
+import kotlinx.coroutines.await
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.launch
@@ -68,6 +73,13 @@ object App {
     fun demarrer() {
         racine = document.getElementById("app") as HTMLElement
         afficher()
+        // Domaines et cuvées connus (X-Wines) : chargés en arrière-plan, utilisés dès le premier scan.
+        portee.launch {
+            runCatching {
+                val rep = window.fetch("vins-connus.tsv").await()
+                if (rep.ok) VinsConnus.charger(rep.text().await())
+            }
+        }
         portee.launch {
             cave = runCatching { Stockage.chargerCave() }.getOrElse {
                 annoncer("La cave n'a pas pu être lue : ${it.message}")
@@ -302,12 +314,13 @@ object App {
                 val recolles = if (e.parPhoto.size >= 2) Reconnaissance.recollerPhotos(e.parPhoto[0], e.parPhoto[1]) else emptyList()
                 val id = Reconnaissance.identifier(recolles + e.lignes, annee, nomsConnus())
                 val brouillon = nouvelleBouteille().copy(
-                    producteur = id.producteur,
+                    producteur = id.nomAvecCuvee(),
                     appellationId = id.appellation?.id,
                     millesime = id.millesime,
                     texteLu = id.texteLu,
-                    degre = id.degre.orEmpty(),
-                    secondVin = Garde.estSecondVin(id.producteur + " " + id.texteLu),
+                    degre = id.degreOuBase(),
+                    cepagesPerso = id.cepagesReconnus(),
+                    secondVin = Garde.estSecondVin(id.nomAvecCuvee() + " " + id.texteLu),
                     contenance = id.contenance ?: "75 cl",
                 ).let { b ->
                     // Domaine déjà dans la cave : on reprend ce qui a été noté sur lui.

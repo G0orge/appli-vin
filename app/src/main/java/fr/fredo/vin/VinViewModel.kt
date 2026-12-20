@@ -16,6 +16,10 @@ import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.Identification
 import fr.fredo.vin.core.Producteurs
 import fr.fredo.vin.core.Reconnaissance
+import fr.fredo.vin.core.VinsConnus
+import fr.fredo.vin.core.cepagesReconnus
+import fr.fredo.vin.core.degreOuBase
+import fr.fredo.vin.core.nomAvecCuvee
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -173,6 +177,12 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        // Domaines et cuvées connus (X-Wines) : chargés en arrière-plan, utilisés dès le premier scan.
+        viewModelScope.launch(Dispatchers.IO) {
+            if (!VinsConnus.charge) runCatching {
+                VinsConnus.charger(app.assets.open("vins-connus.tsv").bufferedReader().use { it.readText() })
+            }
+        }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { Photos.nettoyerPrises(getApplication()) }
             _cave.value = withContext(Dispatchers.IO) {
@@ -267,12 +277,13 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 val id = Reconnaissance.identifier(lignes, anneeCourante, nomsConnus())
                 val brouillon = nouvelleBouteille().copy(
-                    producteur = id.producteur,
+                    producteur = id.nomAvecCuvee(),
                     appellationId = id.appellation?.id,
                     millesime = id.millesime,
                     texteLu = id.texteLu,
-                    degre = id.degre.orEmpty(),
-                    secondVin = Garde.estSecondVin(id.producteur + " " + id.texteLu),
+                    degre = id.degreOuBase(),
+                    cepagesPerso = id.cepagesReconnus(),
+                    secondVin = Garde.estSecondVin(id.nomAvecCuvee() + " " + id.texteLu),
                     contenance = id.contenance ?: "75 cl",
                 )
                 val fiche = Ecran.Fiche(brouillon, nouvelle = true, jpeg = premiere.jpeg,

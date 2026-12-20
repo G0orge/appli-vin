@@ -1,0 +1,83 @@
+package fr.fredo.vin.core
+
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class VinsConnusTest {
+    private val annee = 2026
+
+    // Extrait du fichier vins-connus.tsv (mêmes colonnes).
+    private val extrait = """
+        # domaine	cuvée	couleur	appellation	cépages	degré
+        Gayda	Chemin de Moscou	R	Pays d'Oc	Syrah, Grenache, Cinsault	14,5
+        Gayda	Flying Solo Grenache-Syrah	R	Pays d'Oc	Grenache, Syrah	13,5
+        Château Lynch-Bages		R	Pauillac	Petit verdot, Cabernet sauvignon, Cabernet franc, Merlot	13,5
+        Château Lynch-Bages	Echo de Lynch-Bages	R	Pauillac	Cabernet sauvignon, Cabernet franc, Merlot	13
+        Cos d'Estournel	Pagodes de Cos	R	Saint-Estèphe	Petit verdot	13
+        E. Guigal	Brune & Blonde de Guigal	R	Côte-Rôtie	Syrah, Viognier	13,5
+        Domaine de la Janasse	Chaupin	R	Châteauneuf-du-Pape	Grenache	15
+    """.trimIndent()
+
+    @BeforeTest fun charger() = VinsConnus.charger(extrait)
+    @AfterTest fun decharger() = VinsConnus.charger("")
+
+    @Test
+    fun `la cuvee lue sur l'etiquette est reconnue avec ses cepages`() {
+        val id = Reconnaissance.identifier(listOf("DOMAINE GAYDA", "CHEMIN DE MOSCOU", "2022", "PAYS D'OC", "14,5 % vol"), annee)
+        assertEquals("Chemin de Moscou", id.vin?.cuvee)
+        assertEquals("Syrah, Grenache, Cinsault", VinsConnus.cepagesPourFiche(id.vin!!, id.appellation))
+    }
+
+    @Test
+    fun `cuvee lue avec une faute`() {
+        val id = Reconnaissance.identifier(listOf("CHATEAU LYNCH-BAGES", "ECHO DE LYNCH-BAGFS", "PAUILLAC", "2018"), annee)
+        assertEquals("Echo de Lynch-Bages", id.vin?.cuvee)
+    }
+
+    @Test
+    fun `sans nom de cuvee c'est le grand vin du domaine dans son appellation`() {
+        val id = Reconnaissance.identifier(listOf("CHÂTEAU LYNCH-BAGES", "2016", "APPELLATION PAUILLAC CONTRÔLÉE"), annee)
+        assertEquals("", id.vin?.cuvee)
+        assertEquals("Château Lynch-Bages", id.vin?.domaine)
+        assertEquals("Petit verdot, Cabernet sauvignon, Cabernet franc, Merlot", VinsConnus.cepagesPourFiche(id.vin!!, id.appellation))
+    }
+
+    @Test
+    fun `un domaine de la grande liste corrige la lecture du nom`() {
+        val id = Reconnaissance.identifier(listOf("DOMAINE DE LA JANASSF", "CHAUPIN", "CHATEAUNEUF-DU-PAPE", "2019"), annee)
+        assertEquals("Domaine de la Janasse", id.producteur)
+        assertEquals("Chaupin", id.vin?.cuvee)
+    }
+
+    @Test
+    fun `l'appellation illisible est reprise de la cuvee reconnue`() {
+        val id = Reconnaissance.identifier(listOf("E. GUIGAL", "BRUNE & BLONDE", "2017"), annee)
+        assertEquals("Côte-Rôtie", id.appellation?.nom)
+        assertEquals(Couleur.ROUGE, id.appellation?.couleur)
+    }
+
+    @Test
+    fun `un cepage seul improbable pour un assemblage n'est pas repris`() {
+        val pagodes = VinsConnus.vins.first { it.cuvee == "Pagodes de Cos" }
+        assertNull(VinsConnus.cepagesPourFiche(pagodes, BaseAppellations.toutes.first { it.nom == "Saint-Estèphe" }))
+    }
+
+    @Test
+    fun `domaine inconnu de la base`() {
+        val id = Reconnaissance.identifier(listOf("CHATEAU INCONNU DU TOUT", "BORDEAUX", "2020"), annee)
+        assertNull(id.vin)
+    }
+
+    @Test
+    fun `nom de la fiche avec la cuvee, degre et cepages preremplis`() {
+        val id = Reconnaissance.identifier(listOf("DOMAINE GAYDA", "CHEMIN DE MOSCOU", "2022", "PAYS D'OC"), annee)
+        assertEquals("Gayda – Chemin de Moscou", id.nomAvecCuvee())
+        assertEquals("14,5 %", id.degreOuBase())
+        assertEquals("Syrah, Grenache, Cinsault", id.cepagesReconnus())
+        val lu = Reconnaissance.identifier(listOf("DOMAINE GAYDA", "CHEMIN DE MOSCOU", "PAYS D'OC", "13 % vol"), annee)
+        assertEquals("13 %", lu.degreOuBase())
+    }
+}

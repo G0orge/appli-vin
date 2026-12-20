@@ -6,6 +6,7 @@ const FICHIERS = [
   './', 'index.html', 'style.css', 'appli-vin.js', 'manifest.webmanifest',
   'icones/icone-180.png', 'icones/icone-192.png', 'icones/icone-512.png',
   'vendor/tesseract.min.js', 'vendor/worker.min.js', 'vendor/fra.traineddata.gz', 'vendor/jszip.min.js',
+  'vins-connus.tsv',
 ];
 // Le moteur de lecture (3 variantes selon le téléphone) et les photos des plats sont gardés dès leur premier affichage.
 
