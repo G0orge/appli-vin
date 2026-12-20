@@ -397,13 +397,45 @@ object Styles {
         "14-16", "Carafer les Vintage pour enlever le dépôt.",
     )
 
+    val ROUGE_MEDITERRANEE = Style(
+        "Rouge solaire du Sud de l'Europe (primitivo, nero d'avola, touriga, agiorgitiko)",
+        listOf(
+            a("Pizza et pâtes à la sauce tomate", "Fruit mûr et acidité douce face à la tomate."),
+            a("Aubergines alla parmigiana", "Plat généreux du Sud de l'Italie, vin du même soleil."),
+            a("Moussaka", "Accord grec : agiorgitiko ou xinomavro jeune."),
+            a("Agneau grillé aux herbes, souvlaki", "Le vin chaleureux répond aux herbes sèches et au grillé."),
+            a("Brochettes et grillades au feu de bois", "Tanins mûrs et fruit généreux pour la viande grillée."),
+            a("Chevreau ou cochon de lait rôti", "Accord portugais et italien du Sud."),
+            a("Ragoût de bœuf aux olives", "Fruits noirs et épices pour les plats mijotés du Sud."),
+            a("Pecorino et fromages de brebis affinés", "Fromages salés du Sud pour des rouges charnus."),
+        ),
+        listOf("Poissons délicats", "Huîtres"),
+        "16-18", "Carafer 1 h les cuvées concentrées.",
+    )
+    val VIN_SOUS_VOILE = Style(
+        "Vin sec sous voile ou oxydatif (fino, manzanilla, amontillado)",
+        listOf(
+            a("Jambon ibérique (jamón)", "L'accord andalou : le sel du jambon et la salinité du fino."),
+            a("Amandes salées et olives", "L'apéritif espagnol par excellence."),
+            a("Fritures de poisson (pescaíto frito)", "Un fino glacé coupe le gras de la friture."),
+            a("Gambas à la plancha", "Les notes iodées et salines se répondent."),
+            a("Sushis et sashimis", "Le fino a l'umami et la sécheresse qu'il faut."),
+            a("Consommé et soupes claires", "Accord classique de la cuisine anglaise et espagnole."),
+            a("Comté et vieux fromages (amontillado)", "Noix et noisette dans le vin comme dans le fromage."),
+            a("Champignons et morilles (amontillado)", "Notes boisées et oxydatives pour le sous-bois."),
+        ),
+        listOf("Desserts sucrés", "Viandes rouges en sauce"),
+        "7-9 (fino, manzanilla), 12-14 (amontillado, oloroso)",
+        "Pas besoin de carafer. Une fois ouverte, la bouteille de fino se boit en quelques jours.",
+    )
+
     val tous: List<Style> by lazy {
         listOf(
             ROUGE_BORDEAUX_GARDE, ROUGE_BORDEAUX_MERLOT, ROUGE_BORDEAUX_SIMPLE, ROUGE_BOURGOGNE_GARDE, ROUGE_PINOT_LEGER,
             ROUGE_RHONE_NORD, ROUGE_RHONE_SUD, ROUGE_SUD_OUEST, ROUGE_LOIRE, ROUGE_LANGUEDOC, ROUGE_ITALIE_GARDE,
             ROUGE_ESPAGNE, ROUGE_NOUVEAU_MONDE, BLANC_BOURGOGNE, BLANC_MINERAL, BLANC_BORDEAUX, BLANC_RHONE,
             BLANC_ALSACE_SEC, BLANC_AROMATIQUE, BLANC_LOIRE_CHENIN, BLANC_SUD, ROSE, ROSE_GASTRO, EFFERVESCENT,
-            LIQUOREUX, MUTE,
+            LIQUOREUX, MUTE, ROUGE_MEDITERRANEE, VIN_SOUS_VOILE,
         )
     }
 }

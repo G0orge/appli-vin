@@ -34,6 +34,8 @@ data class Appellation(
     val style: Style,
     /** Autres façons dont le nom peut apparaître sur une étiquette. */
     val alias: List<String> = emptyList(),
+    /** Assemblage de plusieurs récoltes vendu prêt à boire, d'ordinaire sans millésime (fino, tawny, madère…). */
+    val sansAnnee: Boolean = false,
 ) {
     val libelle: String get() = "$nom (${couleur.libelle.lowercase()})"
 

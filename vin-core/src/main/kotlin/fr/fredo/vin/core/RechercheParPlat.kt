@@ -21,11 +21,13 @@ import fr.fredo.vin.core.Styles.ROUGE_ESPAGNE
 import fr.fredo.vin.core.Styles.ROUGE_ITALIE_GARDE
 import fr.fredo.vin.core.Styles.ROUGE_LANGUEDOC
 import fr.fredo.vin.core.Styles.ROUGE_LOIRE
+import fr.fredo.vin.core.Styles.ROUGE_MEDITERRANEE
 import fr.fredo.vin.core.Styles.ROUGE_NOUVEAU_MONDE
 import fr.fredo.vin.core.Styles.ROUGE_PINOT_LEGER
 import fr.fredo.vin.core.Styles.ROUGE_RHONE_NORD
 import fr.fredo.vin.core.Styles.ROUGE_RHONE_SUD
 import fr.fredo.vin.core.Styles.ROUGE_SUD_OUEST
+import fr.fredo.vin.core.Styles.VIN_SOUS_VOILE
 
 /**
  * Une famille de plats, reconnue par des mots-clés, et les familles de vins qui lui vont (la meilleure d'abord).
@@ -63,7 +65,7 @@ object RechercheParPlat {
             ROUGE_BOURGOGNE_GARDE, ROUGE_RHONE_NORD, ROUGE_RHONE_SUD, ROUGE_BORDEAUX_MERLOT),
         f("Agneau", "agneau, gigot, mouton, souris, mechoui, carre d agneau, epaule, navarin, cotelettes d agneau, noisette d agneau",
             "L'agneau, goûteux et un peu gras, aime les rouges de Bordeaux (Pauillac surtout) et du Sud, avec leurs notes d'herbes.",
-            ROUGE_BORDEAUX_GARDE, ROUGE_RHONE_SUD, ROUGE_RHONE_NORD, ROUGE_ESPAGNE, ROUGE_LANGUEDOC),
+            ROUGE_BORDEAUX_GARDE, ROUGE_RHONE_SUD, ROUGE_RHONE_NORD, ROUGE_ESPAGNE, ROUGE_LANGUEDOC, ROUGE_MEDITERRANEE),
         f("Gibier à poil", "gibier, chevreuil, sanglier, biche, cerf, lievre, marcassin, venaison",
             "Chair puissante et sauces corsées : un rouge de caractère, idéalement avec quelques années de bouteille.",
             ROUGE_RHONE_NORD, ROUGE_BOURGOGNE_GARDE, ROUGE_SUD_OUEST, ROUGE_ITALIE_GARDE, ROUGE_BORDEAUX_GARDE),
@@ -97,7 +99,7 @@ object RechercheParPlat {
             ROUGE_LOIRE, ROUGE_BORDEAUX_MERLOT, BLANC_LOIRE_CHENIN, ROUGE_PINOT_LEGER),
         f("Charcuterie", "charcuterie, saucisson, jambon, terrine, pate, rillettes, rillons, chorizo, jambon cru, coppa, pate en croute, jambon persille",
             "Le gras et le sel aiment la fraîcheur : un rouge léger servi frais, ou un rosé.",
-            ROUGE_PINOT_LEGER, ROUGE_LOIRE, ROUGE_BORDEAUX_SIMPLE, ROSE, ROUGE_ESPAGNE),
+            ROUGE_PINOT_LEGER, ROUGE_LOIRE, ROUGE_BORDEAUX_SIMPLE, ROSE, ROUGE_ESPAGNE, VIN_SOUS_VOILE),
         f("Spécialités alsaciennes", "choucroute, tarte flambee, flammekueche, baeckeoffe, presskopf, knack",
             "Accord régional : le riesling sec coupe le gras, le pinot gris accompagne les plats plus riches.",
             BLANC_ALSACE_SEC, ROUGE_PINOT_LEGER, BLANC_AROMATIQUE),
@@ -176,22 +178,22 @@ object RechercheParPlat {
             BLANC_AROMATIQUE, BLANC_RHONE, ROSE_GASTRO, LIQUOREUX),
         f("Cuisine orientale", "tajine, couscous, pastilla, mezze, houmous, falafel, kefta, libanais, marocain, taboule",
             "Épices douces et fruits secs : un rouge solaire et fruité, ou un rosé de gastronomie.",
-            ROUGE_RHONE_SUD, ROSE_GASTRO, ROUGE_LANGUEDOC, BLANC_AROMATIQUE),
+            ROUGE_RHONE_SUD, ROSE_GASTRO, ROUGE_LANGUEDOC, BLANC_AROMATIQUE, ROUGE_MEDITERRANEE),
         f("Plats épicés", "epice, epicee, chili, mexicain, tacos, piment, fajitas, burritos, cajun",
             "Le piment amplifie l'alcool et les tanins : choisir un vin fruité, frais et pas trop fort.",
             ROUGE_NOUVEAU_MONDE, BLANC_AROMATIQUE, ROSE_GASTRO, ROUGE_ESPAGNE),
         f("Cuisine italienne", "pates, pizza, lasagne, spaghetti, tagliatelle, bolognaise, carbonara, raviolis, gnocchi, penne, vitello, osso buco, antipasti",
             "Sauce tomate = acidité : un rouge italien ou du Sud, lui aussi vif. Sauce crème = blanc ample.",
-            ROUGE_ITALIE_GARDE, ROUGE_LANGUEDOC, ROSE, ROUGE_PINOT_LEGER, BLANC_SUD),
+            ROUGE_ITALIE_GARDE, ROUGE_MEDITERRANEE, ROUGE_LANGUEDOC, ROSE, ROUGE_PINOT_LEGER, BLANC_SUD),
         f("Risotto", "risotto, risotto aux champignons, risotto aux asperges, risotto aux fruits de mer",
             "La texture crémeuse du riz veut un blanc ample ; aux cèpes ou à la truffe, un rouge fin.",
             BLANC_BOURGOGNE, ROUGE_ITALIE_GARDE, BLANC_RHONE, BLANC_SUD),
         f("Cuisine espagnole", "tapas, paella, pintxos, pata negra, jamon, patatas bravas, gaspacho, chorizo",
             "Accord de pays : tempranillo pour la charcuterie, rosé ou blanc frais pour la paëlla.",
-            ROUGE_ESPAGNE, ROSE_GASTRO, BLANC_SUD),
+            ROUGE_ESPAGNE, ROSE_GASTRO, BLANC_SUD, VIN_SOUS_VOILE),
         f("Barbecue et grillades", "barbecue, bbq, grillade, brochette, merguez, chipolata, ribs, plancha, kebab",
             "Le fumé et la caramélisation aiment les rouges fruités et généreux, ou un rosé bien frais.",
-            ROUGE_NOUVEAU_MONDE, ROUGE_LANGUEDOC, ROUGE_BORDEAUX_SIMPLE, ROSE, ROUGE_ESPAGNE),
+            ROUGE_NOUVEAU_MONDE, ROUGE_LANGUEDOC, ROUGE_BORDEAUX_SIMPLE, ROSE, ROUGE_ESPAGNE, ROUGE_MEDITERRANEE),
         // ---------------------------------------------------------------- Légumes, œufs, entrées
         f("Salades et cuisine d'été", "salade, crudites, tomate, quiche, tarte salee, tapenade, pissaladiere, salade nicoise, melon, gaspacho",
             "Fraîcheur, vinaigrette et légumes crus : un rosé ou un blanc vif, servis bien frais.",
@@ -217,7 +219,7 @@ object RechercheParPlat {
         // ---------------------------------------------------------------- Fromages
         f("Fromages à pâte dure", "comte, parmesan, emmental, gruyere, cantal, mimolette, ossau iraty, manchego, beaufort, abondance, tomme, salers, laguiole",
             "Avec le fromage, le blanc l'emporte plus souvent qu'on ne le croit : un vieux comté adore le vin jaune et le chardonnay.",
-            BLANC_BOURGOGNE, ROUGE_BORDEAUX_GARDE, EFFERVESCENT, ROUGE_ESPAGNE, LIQUOREUX),
+            BLANC_BOURGOGNE, ROUGE_BORDEAUX_GARDE, EFFERVESCENT, ROUGE_ESPAGNE, LIQUOREUX, VIN_SOUS_VOILE),
         f("Fromages de chèvre", "chevre, crottin, sainte maure, valencay, selles sur cher, picodon, pelardon, rocamadour, banon",
             "Le chèvre est acide et frais : un sauvignon de Loire, l'accord le plus sûr de la table.",
             BLANC_MINERAL, BLANC_LOIRE_CHENIN, ROUGE_LOIRE, BLANC_SUD),
@@ -255,7 +257,7 @@ object RechercheParPlat {
         // ---------------------------------------------------------------- Apéritif et fêtes
         f("Apéritif", "aperitif, apero, gougere, amuse bouche, toast, chips, olives, cacahuetes, feuillete, verrines",
             "Un vin léger qui ouvre l'appétit : des bulles ou un blanc sec, jamais un vin lourd.",
-            EFFERVESCENT, BLANC_MINERAL, BLANC_AROMATIQUE, ROSE),
+            EFFERVESCENT, BLANC_MINERAL, BLANC_AROMATIQUE, ROSE, VIN_SOUS_VOILE),
         f("Repas de fête", "noel, reveillon, fete, chapon de noel, dinde aux marrons, saint sylvestre",
             "Pour un repas de fête : bulles à l'apéritif, liquoreux avec le foie gras, grand rouge mûr avec la volaille ou le gibier.",
             EFFERVESCENT, LIQUOREUX, ROUGE_BOURGOGNE_GARDE, ROUGE_BORDEAUX_GARDE),
@@ -410,6 +412,7 @@ internal object Proximite {
             ROUGE_SUD_OUEST to Profil(Sorte.ROUGE, 4), ROUGE_NOUVEAU_MONDE to Profil(Sorte.ROUGE, 4), ROUGE_ITALIE_GARDE to Profil(Sorte.ROUGE, 4),
             ROUGE_BORDEAUX_GARDE to Profil(Sorte.ROUGE, 5),
             LIQUOREUX to Profil(Sorte.DOUX, 4), MUTE to Profil(Sorte.DOUX, 5),
+            ROUGE_MEDITERRANEE to Profil(Sorte.ROUGE, 4), VIN_SOUS_VOILE to Profil(Sorte.BLANC, 3),
         )
     }
 

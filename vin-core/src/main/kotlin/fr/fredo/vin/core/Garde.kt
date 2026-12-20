@@ -65,6 +65,13 @@ object Garde {
                 "Un ${ap.nom} sans année est vendu prêt à boire. Il se garde 2 à 4 ans après l'achat, couché, au frais.",
             )
         }
+        if (millesime == null && ap.sansAnnee) {
+            // Fino, tawny, madère, marsala… : assemblages de plusieurs années, vendus prêts à boire.
+            return ConseilGarde(
+                StatutGarde.BUVABLE, null, null, null, 0,
+                "Un ${ap.nom} sans année est un assemblage de plusieurs récoltes, vendu prêt à boire.",
+            )
+        }
         if (millesime == null) {
             return ConseilGarde(
                 StatutGarde.INCONNU, null, null, null, 0,

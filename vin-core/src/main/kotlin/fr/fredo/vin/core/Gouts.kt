@@ -68,6 +68,10 @@ object Gouts {
                 "fruits confits, safran, cire, écorce d'orange", "Doux et onctueux, équilibré par une belle acidité."),
             MUTE to g("fruits noirs confits, cerise à l'eau-de-vie, chocolat",
                 "fruits secs, café, cacao, noix (rancio)", "Doux et puissant, chaleureux, longue finale."),
+            ROUGE_MEDITERRANEE to g("cerise noire, prune, figue, mûre confite, épices, herbes sèches",
+                "pruneau, cuir, réglisse, tabac", "Charnu et chaleureux, tanins mûrs, fruit généreux."),
+            VIN_SOUS_VOILE to g("amande, pomme verte, levure, pain frais, notes salines",
+                "noix, noisette grillée, caramel, épices (amontillado, oloroso)", "Sec et salin, très vif ; l'oloroso est plus ample et chaleureux."),
         )
     }
 

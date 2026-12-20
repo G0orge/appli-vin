@@ -37,10 +37,16 @@ object Reconnaissance {
         "MOSELLE", "CORREZE", "ORLEANS", "ESTAING", "LIMOUX", "BUGEY", "BEARN", "CLAIRET", "GENTIL", "PINEAU", "FLOC", "MACVIN",
         "CERDON", "BOUZY", "FRONTIGNAN", "BOUTENAC", "ALLOBROGES", "BOURGEAIS", "ROUSSETTE", "GRIS DE GRIS", "KLEVENER",
         "SGN", "VIN DE PAILLE", "CASSIS", "ALSACE", "VIN D ALSACE", "LADOIX", "VALENCAY", "CHEVERNY", "SEYSSEL", "LAUDUN",
+        // Europe : régions larges, mentions de qualité et noms de cépages ou de villes, retenus en dernier recours.
+        "TOSCANA", "SICILIA", "TERRE SICILIANE", "PUGLIA", "SALENTO", "LANGHE", "FRIULI", "DELLE VENEZIE", "PINOT GRIGIO",
+        "DOURO", "LISBOA", "TEJO", "ALENTEJO", "ALENTEJANO", "CASTILLA", "CATALUNYA", "VALENCIA", "ALICANTE", "MALLORCA",
+        "VALAIS", "NEUCHATEL", "TESSIN", "TICINO", "BADEN", "FRANKEN", "PFALZ", "EGER", "SUSSEX", "STEIERMARK", "STYRIE",
+        "KABINETT", "SPATLESE", "AUSLESE", "SEKT", "FINO", "GRILLO", "FIANO", "VERDICCHIO", "ARNEIS", "GODELLO", "ALVARINHO",
+        "SAPERAVI", "CORNALIN", "JOHANNISBERG", "BOAL", "BUAL", "NERO D AVOLA", "SASSELLA", "MAREMMA",
     )
 
     private val motsProducteur = Regex(
-        "(?iu)(?<![\\p{L}])(CH[AÂ]TEAU|CH\\.|DOMAINE|DOM\\.|CLOS|MAISON|MAS|CAVE|CAVES|COMTE|VIGNOBLES|TENUTA|BODEGAS?|QUINTA|WEINGUT|ESTATE|FAMILLE)(?![\\p{L}])",
+        "(?iu)(?<![\\p{L}])(CH[AÂ]TEAU|CH\\.|DOMAINE|DOM\\.|CLOS|MAISON|MAS|CAVE|CAVES|COMTE|VIGNOBLES|TENUTA|BODEGAS?|QUINTA|WEINGUT|ESTATE|FAMILLE|CASTELLO|CANTINA|FATTORIA|PODERE|SCHLOSS|HERDADE|MASSERIA|CELLER|KTIMA)(?![\\p{L}])",
     )
     private val annee = Regex("\\b(19[4-9]\\d|20\\d\\d)\\b")
     private val avantAnneeAIgnorer = Regex("(DEPUIS|SINCE|FONDE|FONDEE|CREE|CREEE|ESTABLISHED|EST|ANNO)\\s*$")
@@ -60,12 +66,25 @@ object Reconnaissance {
         if (appellation?.nom == "Champagne" && millesime != null) {
             appellation = BaseAppellations.toutes.first { it.nom == "Champagne millésimé" }
         }
+        if (appellation?.nom == "Porto") appellation = typeDePorto(norm) ?: appellation
         val noms = corrigerAvecConnus(lignes, candidatsProducteur(lignes, appellation), connus, VinsConnus.domaines)
         val vin = noms.take(2).firstNotNullOfOrNull { VinsConnus.trouver(it, appellation, norm) }
         // Appellation illisible mais cuvée reconnue : on reprend l'appellation de la cuvée.
         if (appellation == null && vin != null) appellation = VinsConnus.appellationDe(vin)
         return Identification(noms.firstOrNull().orEmpty(), appellation, millesime, texte, noms.drop(1).take(5),
             degre = trouverDegre(lignes), contenance = trouverContenance(lignes), vin = vin)
+    }
+
+    /** « Porto » seul désigne le vintage ; tawny, LBV, ruby et blanc ont leur propre fiche. */
+    private fun typeDePorto(norm: String): Appellation? {
+        val nom = when {
+            " TAWNY " in norm || " COLHEITA " in norm -> "Porto Tawny"
+            " LBV " in norm || " LATE BOTTLED " in norm -> "Porto LBV"
+            " RUBY " in norm -> "Porto Ruby"
+            " WHITE " in norm || " BRANCO " in norm || " BLANC " in norm -> "Porto blanc"
+            else -> return null
+        }
+        return BaseAppellations.toutes.firstOrNull { it.nom == nom }
     }
 
     fun trouverAppellation(texteNormalise: String): Appellation? {
@@ -114,9 +133,9 @@ object Reconnaissance {
         val memeNom = BaseAppellations.toutes.filter { it.nom == trouvee.nom }
         if (memeNom.size == 1) return trouvee
         val couleurLue = when {
-            " ROSE " in norm -> Couleur.ROSE
-            " BLANC " in norm || " BLANCS " in norm || " WHITE " in norm -> Couleur.BLANC
-            " ROUGE " in norm || " RED " in norm -> Couleur.ROUGE
+            motsRose.any { it in norm } -> Couleur.ROSE
+            motsBlanc.any { it in norm } -> Couleur.BLANC
+            motsRouge.any { it in norm } -> Couleur.ROUGE
             else -> couleurParCepages(norm)
         }
         return memeNom.firstOrNull { it.couleur == couleurLue }
@@ -124,13 +143,24 @@ object Reconnaissance {
             ?: trouvee
     }
 
+    // La couleur écrite sur l'étiquette, en français et dans les langues des vins européens.
+    private val motsRose = listOf(" ROSE ", " ROSADO ", " ROSATO ", " CHIARETTO ", " RAMATO ", " OEIL DE PERDRIX ")
+    private val motsBlanc = listOf(" BLANC ", " BLANCS ", " WHITE ", " BLANCO ", " BIANCO ", " BRANCO ", " WEISS ", " WEISSWEIN ")
+    private val motsRouge = listOf(" ROUGE ", " RED ", " TINTO ", " ROSSO ", " ROTWEIN ")
+
     private val cepagesBlancs = listOf(
         "CHARDONNAY", "SEMILLON", "CHENIN", "RIESLING", "VIOGNIER", "MARSANNE", "ROUSSANNE", "ALIGOTE",
         "GEWURZTRAMINER", "MELON DE BOURGOGNE", "PETIT MANSENG", "GROS MANSENG", "VERMENTINO", "ROLLE", "MUSCADELLE",
         "SAUVIGNON BLANC", "PINOT GRIS", "SYLVANER", "JACQUERE", "SAVAGNIN", "CLAIRETTE", "PICPOUL",
+        "ALBARINO", "ALVARINHO", "VERDEJO", "GODELLO", "GRUNER VELTLINER", "FURMINT", "ASSYRTIKO", "GARGANEGA",
+        "PINOT GRIGIO", "FIANO", "GRECO", "CORTESE", "ARNEIS", "VERDICCHIO", "FALANGHINA", "VERMENTINU", "CHASSELAS",
+        "SILVANER", "GRAUBURGUNDER", "WEISSBURGUNDER", "XAREL LO", "ENCRUZADO", "ARINTO", "CARRICANTE", "GRILLO",
     )
     private val cepagesRouges = listOf(
         "CABERNET", "MERLOT", "PINOT NOIR", "SYRAH", "GRENACHE NOIR", "MOURVEDRE", "MALBEC", "TANNAT", "GAMAY", "CARIGNAN", "CINSAULT",
+        "TEMPRANILLO", "GARNACHA", "MENCIA", "MONASTRELL", "SANGIOVESE", "NEBBIOLO", "BARBERA", "DOLCETTO", "CORVINA",
+        "PRIMITIVO", "NEGROAMARO", "NERO D AVOLA", "AGLIANICO", "TOURIGA NACIONAL", "BAGA", "BLAUFRANKISCH", "ZWEIGELT",
+        "SPATBURGUNDER", "XINOMAVRO", "AGIORGITIKO", "SAPERAVI", "NIELLUCCIU", "NIELLUCCIO", "SCIACCARELLU", "LAGREIN",
     )
 
     /** Sans le mot « blanc » ou « rouge » sur l'étiquette, les cépages cités donnent souvent la couleur. */
