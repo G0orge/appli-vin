@@ -1062,6 +1062,12 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         val enCours = aEnregistrer()
         val conseilBouteille = enCours.conseil(vm.anneeCourante)
         conseilBouteille?.let { ResumeGarde(it) }
+        // Qualité de l'année (sauf si une fenêtre de garde a été saisie à la main, qui l'emporte).
+        if (enCours.boireDes == null || enCours.boireAvant == null) {
+            enCours.infoMillesime?.let { info ->
+                Text(info.phrase, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         conseilBouteille?.let { c -> CourbeApogee(c, annee ?: enCours.boireDes ?: vm.anneeCourante, vm.anneeCourante) }
         if (!edition) CarteDegustations(fiche.bouteille) { vm.annulerDerniereSortie(fiche.bouteille.id) }
 

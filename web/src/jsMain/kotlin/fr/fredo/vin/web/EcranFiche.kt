@@ -170,6 +170,10 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
     val enCours = f.aEnregistrer()
     val conseil = enCours.conseil(annee)
     conseil?.let { resumeGarde(contenu, it) }
+    // Qualité de l'année (sauf si une fenêtre de garde a été saisie à la main, qui l'emporte).
+    if (enCours.boireDes == null || enCours.boireAvant == null) {
+        enCours.infoMillesime?.let { contenu.add("p", "petit discret", it.phrase) }
+    }
     conseil?.let { courbeApogee(contenu, it, f.annee ?: enCours.boireDes ?: annee, annee) }
 
     if (!f.edition) carteDegustations(contenu, f.bouteille)
