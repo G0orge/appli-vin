@@ -40,8 +40,12 @@ data class BouteilleCave(
         if (boireDes != null && boireAvant != null) Garde.conseilFenetre(boireDes, boireAvant, anneeCourante)
         else appellation?.let {
             Garde.conseil(it, millesime, anneeCourante,
-                Garde.facteurContenance(contenance) * (if (secondVin) Garde.FACTEUR_SECOND_VIN else 1.0))
+                Garde.facteurContenance(contenance) * (if (secondVin) Garde.FACTEUR_SECOND_VIN else 1.0) *
+                    Millesimes.facteur(it, millesime))
         }
+
+    /** Qualité de l'année dans la région (grande année, année difficile…), si on la connaît. */
+    val infoMillesime: Millesimes.Info? get() = appellation?.let { Millesimes.info(it, millesime) }
 
     val titre: String
         get() = producteur.ifBlank { appellation?.nom ?: "Vin sans nom" }
