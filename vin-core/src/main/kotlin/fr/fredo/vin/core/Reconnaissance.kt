@@ -12,6 +12,8 @@ data class Identification(
     val degre: String? = null,
     /** Contenant lu sur l'étiquette (« 75 cl », « 150 cl »…), s'il y en a un. */
     val contenance: String? = null,
+    /** Vin de la base X-Wines reconnu (domaine + cuvée), pour préremplir la cuvée, les cépages et le degré. */
+    val vin: VinConnu? = null,
 )
 
 /** Une ligne lue par l'appareil photo, avec sa position dans l'image (pour recoller les morceaux d'un nom). */
@@ -58,9 +60,12 @@ object Reconnaissance {
         if (appellation?.nom == "Champagne" && millesime != null) {
             appellation = BaseAppellations.toutes.first { it.nom == "Champagne millésimé" }
         }
-        val noms = corrigerAvecConnus(lignes, candidatsProducteur(lignes, appellation), connus)
+        val noms = corrigerAvecConnus(lignes, candidatsProducteur(lignes, appellation), connus, VinsConnus.domaines)
+        val vin = noms.take(2).firstNotNullOfOrNull { VinsConnus.trouver(it, appellation, norm) }
+        // Appellation illisible mais cuvée reconnue : on reprend l'appellation de la cuvée.
+        if (appellation == null && vin != null) appellation = VinsConnus.appellationDe(vin)
         return Identification(noms.firstOrNull().orEmpty(), appellation, millesime, texte, noms.drop(1).take(5),
-            degre = trouverDegre(lignes), contenance = trouverContenance(lignes))
+            degre = trouverDegre(lignes), contenance = trouverContenance(lignes), vin = vin)
     }
 
     fun trouverAppellation(texteNormalise: String): Appellation? {
@@ -234,7 +239,10 @@ object Reconnaissance {
 
     private fun coeur(n: String) = n.split(' ').filter { it.isNotBlank() && it !in motsCle }.joinToString(" ")
 
-    private class Connu(val nom: String, val n: String, val coeur: String, val ambigu: Boolean)
+    /** [etendu] : domaine de la base X-Wines, reconnu avec des règles plus strictes (la liste est très longue). */
+    private class Connu(val nom: String, val n: String, val coeur: String, val ambigu: Boolean, val etendu: Boolean = false) {
+        val lettres = coeur.replace(" ", "").length
+    }
 
     /** Cherche un nom connu dans le texte lu, malgré les fautes de lecture (une lettre sur six environ). */
     private fun reconnaitre(texte: String, connus: List<Connu>): Connu? {
@@ -243,21 +251,32 @@ object Reconnaissance {
         if (c.replace(" ", "").length < 4) return null
         val aMotCle = motsProducteur.containsMatchIn(texte) || " CHATEAU " in " $n "
         return connus.mapNotNull { k ->
-            if (k.coeur.replace(" ", "").length < 4) return@mapNotNull null
+            if (k.lettres < 4) return@mapNotNull null
             // « Château Margaux » ne doit pas sortir d'une ligne « MARGAUX » qui est l'appellation.
             if (k.ambigu && !aMotCle) return@mapNotNull null
+            if (k.etendu) {
+                // Domaine de la grande liste : la ligne entière est le nom, ou un nom assez long lu presque sans faute.
+                if (c == k.coeur) return@mapNotNull k to 0
+                if (k.lettres < 6 || (!aMotCle && k.lettres < 9)) return@mapNotNull null
+                val tol = k.coeur.length / 7
+                if (kotlin.math.abs(c.length - k.coeur.length) > tol) return@mapNotNull null
+                val d = Texte.distance(c, k.coeur, tol)
+                return@mapNotNull if (d <= tol) k to d else null
+            }
             val tolerance = maxOf(1, k.coeur.length / 6)
-            val d = Texte.distance(c, k.coeur, tolerance)
+            val d = if (kotlin.math.abs(c.length - k.coeur.length) > tolerance) tolerance + 1 else Texte.distance(c, k.coeur, tolerance)
             when {
                 d <= tolerance -> k to d
                 k.coeur.length >= 7 && " $c ".contains(" ${k.coeur} ") -> k to tolerance + 1
                 else -> null
             }
-        }.minByOrNull { it.second }?.first
+        }.minWithOrNull(compareBy<Pair<Connu, Int>> { it.second }.thenBy { if (it.first.etendu) 1 else 0 })?.first
     }
 
     /** Remplace les noms mal lus par leur orthographe connue, et met en tête les noms connus trouvés sur l'étiquette. */
-    fun corrigerAvecConnus(lignes: List<String>, candidats: List<String>, connus: List<String>): List<String> {
+    fun corrigerAvecConnus(
+        lignes: List<String>, candidats: List<String>, connus: List<String>, etendus: List<String> = emptyList(),
+    ): List<String> {
         val liste = connus.filter { it.isNotBlank() }.distinct().map {
             val n = Texte.normaliser(it)
             val c = coeur(n)
@@ -265,12 +284,37 @@ object Reconnaissance {
         }
         val trouves = LinkedHashSet<String>()
         (lignes + candidats).forEach { l -> reconnaitre(l, liste)?.let { trouves += it.nom } }
+        // Puis les ~9 000 domaines de X-Wines, seulement là où aucun nom de la liste courte ou de la cave n'a été trouvé.
+        if (etendus.isNotEmpty()) {
+            val grande = listeEtendue(etendus)
+            (lignes + candidats).forEach { l ->
+                if (reconnaitre(l, liste) == null) reconnaitre(l, grande)?.let { k ->
+                    if (trouves.none { Domaines.memeDomaine(it, k.nom) }) trouves += k.nom
+                }
+            }
+        }
         val resultat = LinkedHashSet<String>(trouves)
         candidats.forEach { c ->
             val nc = coeur(Texte.normaliser(c))
             if (trouves.none { t -> val ct = coeur(Texte.normaliser(t)); ct.contains(nc) || nc.contains(ct) }) resultat += c
         }
         return resultat.toList()
+    }
+
+    private val motsDEtiquette = setOf("TERROIR", "GRAND TERROIR", "ESPRIT", "GRAND ESPRIT", "ESPRIT VIN", "TRADITION", "PRESTIGE", "SELECTION")
+
+    private var cacheEtendus: Pair<List<String>, List<Connu>>? = null
+
+    /** La grande liste ne change pas d'un scan à l'autre : on la prépare une seule fois. */
+    private fun listeEtendue(noms: List<String>): List<Connu> {
+        cacheEtendus?.let { (source, liste) -> if (source === noms) return liste }
+        val liste = noms.map {
+            val n = Texte.normaliser(it)
+            val c = coeur(n)
+            Connu(it, n, c, c in nomsAppellations, etendu = true)
+        }.filter { it.coeur !in motsGeneriques && it.coeur !in motsDEtiquette } // « Château Blanc » ≠ une ligne « BLANC »
+        cacheEtendus = noms to liste
+        return liste
     }
 
     // ------------------------------------------------ Morceaux de nom à recoller

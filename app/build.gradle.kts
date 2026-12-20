@@ -8,6 +8,9 @@ android {
     namespace = "fr.fredo.vin"
     compileSdk = 36
 
+    // Liste des vins connus (X-Wines), partagée avec l'appli web : lue au démarrage pour reconnaître domaines et cuvées.
+    sourceSets.getByName("main").assets.srcDir("../vin-core/donnees")
+
     defaultConfig {
         applicationId = "fr.fredo.vin"
         minSdk = 26
