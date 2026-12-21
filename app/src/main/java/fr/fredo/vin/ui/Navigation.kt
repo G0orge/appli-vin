@@ -3,6 +3,7 @@ package fr.fredo.vin.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Save
@@ -68,6 +69,7 @@ fun MenuPrincipal(vm: VinViewModel, cave: List<BouteilleCave>) {
         )
         Ligne("Sauvegarder ma cave", Icons.Outlined.Save, sauvegarde.sauvegarder)
         Ligne("Restaurer une sauvegarde", Icons.Outlined.CloudDownload, sauvegarde.restaurer)
+        Ligne("Versions précédentes", Icons.Outlined.History, sauvegarde.revenir)
         Ligne("Partager la liste de ma cave", Icons.Outlined.Share) { partagerCave(contexte, cave, vm.anneeCourante) }
         Ligne("Chercher une mise à jour", Icons.Outlined.SystemUpdate) { vm.verifierMiseAJour(manuel = true) }
     }

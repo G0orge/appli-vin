@@ -5,9 +5,13 @@ import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.MotifSortie
 import fr.fredo.vin.core.SortieCave
+import fr.fredo.vin.core.CopieCave
+import fr.fredo.vin.core.MotifCopie
+import fr.fredo.vin.core.VersionsCave
 import kotlinx.browser.window
 import kotlinx.coroutines.await
 import org.w3c.files.Blob
+import kotlin.js.Date
 import kotlin.js.Promise
 
 /**
@@ -16,6 +20,7 @@ import kotlin.js.Promise
  */
 object Stockage {
     private const val CAVE = "cave"
+    private const val ACTUELLE = "cave.json"
     private const val PHOTOS = "photos"
     private var base: dynamic = null
 
@@ -42,22 +47,95 @@ object Stockage {
             val tx = db.transaction(magasin, if (ecriture) "readwrite" else "readonly")
             val req = action(tx.objectStore(magasin))
             var resultat: dynamic = null
-            req.onsuccess = { resultat = req.result }
+            // Et non « onsuccess » : l'action a pu poser le sien pour enchaîner d'autres écritures (voir sauverCave).
+            req.addEventListener("success", { resultat = req.result })
             tx.oncomplete = { ok(resultat) }
             tx.onerror = { ko(Error("écriture impossible : " + (tx.error?.message ?: ""))) }
             tx.onabort = { ko(Error("écriture annulée : " + (tx.error?.message ?: ""))) }
         }.await()
     }
 
-    suspend fun chargerCave(): List<BouteilleCave> {
-        val json = requete(CAVE, false) { it.get("cave.json") } as String? ?: return emptyList()
-        return depuisJson(json)
+    /** [copie] : copie remise en place parce que la cave était illisible ; [perdue] : illisible, et aucune copie à remettre. */
+    class Chargement(val cave: List<BouteilleCave>, val copie: CopieCave? = null, val remise: Boolean = false, val perdue: Boolean = false)
+
+    /** Une version précédente que l'on peut remettre, avec le nombre de vins qu'elle contient. */
+    class Version(val copie: CopieCave, val vins: Int)
+
+    /**
+     * Lit la cave. Si son contenu est abîmé, il est mis de côté (cave-illisible-…) et la copie automatique
+     * la plus récente prend sa place. Une base inaccessible renvoie l'erreur telle quelle : rien n'est touché.
+     */
+    suspend fun chargerCave(): Chargement {
+        val json = texteDe(ACTUELLE) ?: return Chargement(emptyList())
+        runCatching { depuisJson(json) }.onSuccess { return Chargement(it) }
+        ecrire(VersionsCave.nom(MotifCopie.ILLISIBLE, maintenant()), json)
+        for (nom in VersionsCave.aEssayer(noms())) {
+            val cave = runCatching { depuisJson(texteDe(nom)!!) }.getOrNull() ?: continue
+            ecrire(ACTUELLE, versJson(cave))
+            effacerCopiesEnTrop()
+            return Chargement(cave, VersionsCave.lire(nom), remise = true)
+        }
+        ecrire(ACTUELLE, "[]")
+        effacerCopiesEnTrop()
+        return Chargement(emptyList(), perdue = true)
     }
 
+    /**
+     * Enregistre la cave, après avoir gardé son contenu précédent (et une copie par jour). Tout se fait dans une seule
+     * transaction : soit tout est écrit, soit rien, même si deux enregistrements se suivent de très près.
+     */
     suspend fun sauverCave(cave: List<BouteilleCave>) {
         val json = versJson(cave)
-        requete(CAVE, true) { it.put(json, "cave.json") }
+        requete(CAVE, true) { magasin ->
+            val lecture = magasin.getAllKeys()
+            lecture.onsuccess = {
+                val noms = (lecture.result as Array<dynamic>).map { it.toString() }
+                val avant = magasin.get(ACTUELLE)
+                avant.onsuccess = {
+                    val actuel = avant.result as String?
+                    if (VersionsCave.copieDuJourAFaire(noms, debutDuJour(), actuel)) {
+                        val copie = VersionsCave.nom(MotifCopie.JOUR, maintenant())
+                        magasin.put(actuel, copie)
+                        VersionsCave.aEffacer(noms + copie).forEach { magasin.delete(it) }
+                    }
+                    if (actuel != null && !VersionsCave.estVide(actuel)) magasin.put(actuel, VersionsCave.PRECEDENTE)
+                    magasin.put(json, ACTUELLE)
+                }
+            }
+            lecture
+        }
     }
+
+    /** Versions précédentes lisibles, de la plus récente à la plus ancienne. */
+    suspend fun versions(): List<Version> = VersionsCave.proposables(noms()).mapNotNull { c ->
+        val json = texteDe(c.nom) ?: return@mapNotNull null
+        runCatching { Version(c, depuisJson(json).size) }.getOrNull()
+    }
+
+    suspend fun lireVersion(copie: CopieCave): List<BouteilleCave> =
+        depuisJson(texteDe(copie.nom) ?: error("version introuvable"))
+
+    /** Copie de la cave actuelle, avant de la remplacer par une sauvegarde ou une version précédente. */
+    suspend fun copieDeSecours() {
+        val actuel = texteDe(ACTUELLE) ?: return
+        if (VersionsCave.estVide(actuel)) return
+        ecrire(VersionsCave.nom(MotifCopie.AVANT_RETOUR, maintenant()), actuel)
+        effacerCopiesEnTrop()
+    }
+
+    private suspend fun noms(): List<String> =
+        (requete(CAVE, false) { it.getAllKeys() } as Array<dynamic>).map { it.toString() }
+
+    private suspend fun texteDe(nom: String): String? = requete(CAVE, false) { it.get(nom) } as String?
+
+    private suspend fun ecrire(nom: String, json: String) { requete(CAVE, true) { it.put(json, nom) } }
+
+    private suspend fun effacerCopiesEnTrop() =
+        VersionsCave.aEffacer(noms()).forEach { nom -> requete(CAVE, true) { it.delete(nom) } }
+
+    private fun maintenant(): Long = Date.now().toLong()
+
+    private fun debutDuJour(): Long = Date().let { Date(it.getFullYear(), it.getMonth(), it.getDate()).getTime().toLong() }
 
     suspend fun photo(nom: String): Blob? = requete(PHOTOS, false) { it.get(nom) } as Blob?
 

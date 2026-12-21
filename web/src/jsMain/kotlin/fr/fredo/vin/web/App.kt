@@ -6,6 +6,7 @@ import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Domaines
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.Identification
+import fr.fredo.vin.core.MotifCopie
 import fr.fredo.vin.core.Producteurs
 import fr.fredo.vin.core.Reconnaissance
 import fr.fredo.vin.core.VinsConnus
@@ -81,12 +82,38 @@ object App {
             }
         }
         portee.launch {
-            cave = runCatching { Stockage.chargerCave() }.getOrElse {
-                annoncer("La cave n'a pas pu être lue : ${it.message}")
-                emptyList()
+            try {
+                val lu = Stockage.chargerCave()
+                cave = lu.cave
+                caveChargee = true
+                afficher()
+                if (lu.remise) dialogue("Ta cave a été réparée",
+                    "Elle était abîmée. J'ai remis la dernière copie automatique" +
+                        lu.copie?.let { " (${dateEtHeure(it.date)})" }.orEmpty() +
+                        ", avec ${cave.size} ${pluriel(cave.size, "vin")}. Vérifie tes derniers ajouts.") { fermer ->
+                    bouton("OK", "btn plein") { fermer() }
+                }
+                if (lu.perdue) dialogue("Ta cave n'a pas pu être lue",
+                    "Aucune copie n'est disponible dans l'appli. Le contenu abîmé est gardé de côté. " +
+                        "Si tu as une sauvegarde, tu peux la restaurer.") { fermer ->
+                    bouton("Restaurer une sauvegarde", "btn plein large") { fermer(); restaurer() }
+                    bouton("Plus tard", "btn texte") { fermer() }
+                }
+            } catch (e: Throwable) {
+                dialogue("Ta cave n'a pas pu être lue",
+                    "Ferme l'appli puis rouvre-la : rien n'a été effacé. (${e.message})") { fermer ->
+                    bouton("OK", "btn plein") { fermer() }
+                }
             }
-            afficher()
         }
+    }
+
+    /** Tant que la cave du téléphone n'a pas été lue, rien n'est enregistré : on risquerait de l'écraser. */
+    private var caveChargee = false
+
+    fun caveLue(): Boolean {
+        if (!caveChargee) annoncer("Ta cave n'a pas encore pu être lue : ferme l'appli puis rouvre-la.")
+        return caveChargee
     }
 
     // ------------------------------------------------ Navigation
@@ -107,6 +134,20 @@ object App {
         aller(Ecran.Fiche(EtatFiche(b, nouvelle = false)))
     }
 
+    /** « ‹ Retour » : ne quitte jamais une saisie en cours sans prévenir. */
+    fun retourOuDemander() {
+        val fiche = (ecran as? Ecran.Fiche)?.etat
+        if (fiche == null || !fiche.saisieNonEnregistree) { retour(); return }
+        dialogue(
+            if (fiche.nouvelle) "Enregistrer cette bouteille\u00A0?" else "Enregistrer tes modifications\u00A0?",
+            if (fiche.nouvelle) "Elle n'est pas encore dans ta cave." else "Elles seront perdues si tu quittes la fiche maintenant.",
+        ) { fermer ->
+            bouton("Enregistrer", "btn plein large") { fermer(); fiche.enregistrer() }
+            bouton("Quitter sans enregistrer", "btn danger large") { fermer(); retour() }
+            bouton("Continuer la saisie", "btn texte") { fermer() }
+        }
+    }
+
     fun retour() {
         val o = origine
         origine = null
@@ -117,7 +158,7 @@ object App {
         racine.vider()
         val e = ecran
         val barre = racine.add("header", "barre")
-        if (!e.estOnglet) barre.bouton("‹ Retour", "lien-retour") { retour() }
+        if (!e.estOnglet) barre.bouton("‹ Retour", "lien-retour") { retourOuDemander() }
         barre.add("h1", null, when (e) {
             is Ecran.Fiche -> if (e.etat.nouvelle) "Nouvelle bouteille" else "Ma bouteille"
             Ecran.Accords -> "Mets & vins"
@@ -184,6 +225,7 @@ object App {
                 }
                 ligne("Sauvegarder ma cave") { sauvegarder() }
                 ligne("Restaurer une sauvegarde") { restaurer() }
+                ligne("Versions précédentes") { choisirVersion() }
                 ligne("Partager la liste de ma cave") { partagerListe() }
                 ligne("Installer sur l'iPhone") { aideInstallation() }
                 document.addEventListener("click", { menu.remove() }, js("({ once: true })"))
@@ -194,6 +236,7 @@ object App {
     // ------------------------------------------------ Cave : modifications
 
     fun mettreAJour(nouvelle: List<BouteilleCave>) {
+        if (!caveLue()) return
         cave = nouvelle
         portee.launch {
             runCatching { Stockage.sauverCave(nouvelle) }.onFailure { annoncer("Enregistrement impossible : ${it.message}") }
@@ -396,7 +439,61 @@ object App {
         }
     }
 
+    /** Versions gardées automatiquement : on touche une date, on confirme, la cave d'alors revient. */
+    fun choisirVersion() {
+        if (!caveLue()) return
+        portee.launch {
+            val versions = runCatching { Stockage.versions() }.getOrElse { annoncer("Versions illisibles : ${it.message}"); return@launch }
+            dialogue("Versions précédentes",
+                if (versions.isEmpty()) "Aucune version pour l'instant : la première sera gardée à ta prochaine modification."
+                else "L'appli garde une copie de ta cave chaque jour où tu la modifies, avant le premier changement.") { fermer ->
+                versions.forEach { v ->
+                    bouton("", "btn large version") {
+                        fermer()
+                        confirmerVersion(v)
+                    }.apply {
+                        add("span", "gras", dateEtHeure(v.copie.date))
+                        add("span", "petit discret", "${v.vins} ${pluriel(v.vins, "vin")}" +
+                            if (v.copie.motif == MotifCopie.AVANT_RETOUR) " · avant une restauration" else "")
+                    }
+                }
+                bouton("Fermer", "btn texte") { fermer() }
+            }
+        }
+    }
+
+    private fun confirmerVersion(v: Stockage.Version) {
+        dialogue("Revenir à cette version\u00A0?",
+            "Ta cave redeviendra celle du ${dateEtHeure(v.copie.date)}, avec ${v.vins} ${pluriel(v.vins, "vin")}. " +
+                "La cave actuelle est gardée dans la liste. Les photos supprimées depuis ne reviennent pas.") { fermer ->
+            bouton("Revenir à cette version", "btn plein large") {
+                fermer()
+                portee.launch {
+                    try {
+                        val ancienne = Stockage.lireVersion(v.copie)
+                        Stockage.copieDeSecours()
+                        mettreAJour(ancienne)
+                        annoncer("Cave remise à la version du ${dateEtHeure(v.copie.date)}.")
+                        allerALaCave()
+                    } catch (e: Throwable) {
+                        annoncer("Retour impossible : ${e.message}. Ta cave n'a pas été modifiée.")
+                    }
+                }
+            }
+            bouton("Annuler", "btn texte") { fermer() }
+        }
+    }
+
+    /** « 21 décembre 2026 à 10:12 » */
+    private fun dateEtHeure(ms: Long): String {
+        val d = Date(ms.toDouble())
+        val jour = d.asDynamic().toLocaleDateString("fr-FR", js("({ day: 'numeric', month: 'long', year: 'numeric' })"))
+        val heure = d.asDynamic().toLocaleTimeString("fr-FR", js("({ hour: '2-digit', minute: '2-digit' })"))
+        return "$jour à $heure"
+    }
+
     fun restaurer() {
+        if (!caveLue()) return
         val input = document.createElement("input") as HTMLInputElement
         input.type = "file"
         input.accept = ".zip,application/zip"
@@ -408,10 +505,14 @@ object App {
                 try {
                     val (nouvelle, photos) = Sauvegarde.importer(f)
                     dialogue("Remplacer ta cave ?",
-                        "La sauvegarde contient ${nouvelle.size} ${pluriel(nouvelle.size, "vin")}. Elle remplacera les ${cave.size} vins actuels.") { fermer ->
+                        "La sauvegarde contient ${nouvelle.size} ${pluriel(nouvelle.size, "vin")}. Elle remplacera ta cave actuelle (${cave.size} ${pluriel(cave.size, "vin")}), dont une copie est gardée dans l'appli.") { fermer ->
                         bouton("Restaurer", "btn plein large") {
                             fermer()
-                            portee.launch {
+                            portee.launch restauration@{
+                                runCatching { Stockage.copieDeSecours() }.onFailure {
+                                    annoncer("Restauration impossible : ${it.message}. Ta cave n'a pas été modifiée.")
+                                    return@restauration
+                                }
                                 photos.forEach { (nom, blob) -> Stockage.enregistrerPhoto(nom, blob); Photos.oublier(nom) }
                                 mettreAJour(nouvelle.map { b -> if (b.photo != null && b.photo !in photos) b.copy(photo = null) else b })
                                 annoncer("Cave restaurée : ${nouvelle.size} ${pluriel(nouvelle.size, "vin")}.")

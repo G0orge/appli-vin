@@ -68,7 +68,14 @@ class EtatFiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: B
         boireAvant = boireAvant.toIntOrNull()?.takeIf { it in 1900..2200 },
     )
 
+    private val auDepart = aEnregistrer()
+
+    /** Saisie en cours : photo scannée ou choisie, ou un champ différent de ce qu'il était à l'ouverture. */
+    val saisieNonEnregistree: Boolean
+        get() = edition && ((nouvelle && jpeg != null) || photoChoisie != null || aEnregistrer() != auDepart)
+
     fun enregistrer() {
+        if (!App.caveLue()) return
         val b = aEnregistrer()
         val d = if (nouvelle) Cave.doublon(App.cave, b) else null
         if (d == null) { enregistrerPuisProposer(b); return }

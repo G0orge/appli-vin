@@ -67,6 +67,7 @@ h4 { margin: 12px 0 4px; font-size: 15px; }
 .btn.plein { background: var(--encre); color: #fff; border-color: var(--encre); }
 .btn.petit { min-height: 36px; padding: 6px 14px; font-size: 14.5px; font-weight: 700; }
 .btn.large { display: flex; width: 100%; }
+.btn.version { flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
 .btn.texte { border: 0; background: none; }
 .btn.danger { color: var(--erreur); }
 .btn.plein.danger { background: var(--erreur); color: #fff; border-color: var(--erreur); }

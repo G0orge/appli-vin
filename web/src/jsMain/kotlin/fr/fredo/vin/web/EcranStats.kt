@@ -254,5 +254,6 @@ private fun carteSauvegarde(parent: HTMLElement) {
             bouton("Sauvegarder", "btn plein") { App.sauvegarder() }
             bouton("Restaurer", "btn") { App.restaurer() }
         }
+        bouton("Versions précédentes", "btn texte large") { App.choisirVersion() }
     }
 }
