@@ -55,6 +55,28 @@ class ReconnaissanceTest {
     }
 
     @Test
+    fun `l annee de mise en bouteille n est pas le millesime`() {
+        fun millesime(vararg lignes: String) = Reconnaissance.trouverMillesime(lignes.toList(), 2026)
+        assertEquals(2021, millesime("Mis en bouteille en 2023", "Fleurie", "2021"))
+        assertEquals(2018, millesime("Pauillac", "Mis en bouteille en juin 2021", "2018"))
+        assertEquals(2018, millesime("2018", "Mise en bouteille au domaine le 12 mars 2020"))
+        assertEquals(2018, millesime("2018", "Mis en bouteille au château en", "juin 2021"))
+        assertEquals(2015, millesime("Champagne 2015", "Dégorgé en octobre 2022"))
+        assertEquals(2015, millesime("Champagne 2015", "Dégorgement : 10/2022"))
+        // Seule l'année de mise est lue : mieux vaut rien qu'un faux millésime.
+        assertNull(millesime("Mis en bouteille en 2023", "Fleurie"))
+    }
+
+    @Test
+    fun `un millesime ecrit pres de la mention de mise est garde`() {
+        fun millesime(vararg lignes: String) = Reconnaissance.trouverMillesime(lignes.toList(), 2026)
+        assertEquals(2018, millesime("Mis en bouteille au château 2018"))
+        assertEquals(2018, millesime("Mis en bouteille au château", "2018"))
+        assertEquals(2018, millesime("Mis en bouteille", "2018"))
+        assertEquals(2018, millesime("Grand vin 2018 mis en bouteille au domaine"))
+    }
+
+    @Test
     fun `champagne avec millesime devient millesime`() {
         val id = Reconnaissance.identifier(listOf("CHAMPAGNE", "Pol Roger", "Brut", "2015"), annee)
         assertEquals("Champagne millésimé", id.appellation?.nom)
