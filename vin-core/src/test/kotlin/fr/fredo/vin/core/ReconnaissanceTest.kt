@@ -63,6 +63,10 @@ class ReconnaissanceTest {
         assertEquals(2018, millesime("2018", "Mis en bouteille au château en", "juin 2021"))
         assertEquals(2015, millesime("Champagne 2015", "Dégorgé en octobre 2022"))
         assertEquals(2015, millesime("Champagne 2015", "Dégorgement : 10/2022"))
+        // Lecture réelle d'une étiquette par le téléphone : mots coupés, lignes en double.
+        assertEquals(2018, millesime("2018", "PAUILLAC", "Château Lynch-Bages", "Mis en bouteille au chậteau en juin 2021",
+            "Mis en boutei lle au chậteau en juin 2021"))
+        assertEquals(2018, millesime("2018", "Mis en bou teille au châ teau en jui n 2021"))
         // Seule l'année de mise est lue : mieux vaut rien qu'un faux millésime.
         assertNull(millesime("Mis en bouteille en 2023", "Fleurie"))
     }

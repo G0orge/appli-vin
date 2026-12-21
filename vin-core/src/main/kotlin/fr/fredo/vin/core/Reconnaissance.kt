@@ -156,9 +156,9 @@ object Reconnaissance {
                 if (a > anneeCourante) continue
                 val avant = norm.substring(0, m.range.first)
                 if (avantAnneeAIgnorer.containsMatchIn(avant)) continue
-                if (dateDeMise.containsMatchIn(avant)) continue
+                if (annonceDateDeMise(avant)) continue
                 // Phrase coupée par la lecture : « Mis en bouteille en juin » puis « 2021 » à la ligne.
-                if (debutDeDate.matches(avant) && dateDeMiseCoupee.containsMatchIn("$precedente $avant")) continue
+                if (debutDeDate.matches(avant) && finDeDate.containsMatchIn("$precedente $avant") && annonceDateDeMise("$precedente $avant")) continue
                 candidats += a
             }
             precedente = norm
@@ -171,11 +171,18 @@ object Reconnaissance {
     // Année de mise en bouteille ou de dégorgement : plus récente que le millésime, ce n'est pas lui.
     // « Mis en bouteille au château 2018 » garde 2018 : il faut « en », « le », un mois ou un jour juste avant l'année.
     private const val MOIS = "JANVIER|FEVRIER|MARS|AVRIL|MAI|JUIN|JUILLET|AOUT|SEPTEMBRE|OCTOBRE|NOVEMBRE|DECEMBRE"
-    private const val MISE = "\\b(MISE? EN BOUTEILLES?|EMBOUTEILLEE?S?|DEGORGEE?S?|DEGORGEMENT)"
-    private const val DATE = "(EN|LE|$MOIS|\\d{1,2})"
-    private val dateDeMise = Regex("$MISE(\\s+|.*\\s$DATE\\s*)$")
-    private val dateDeMiseCoupee = Regex("$MISE.*\\s$DATE\\s*$")
-    private val debutDeDate = Regex("(\\s*$DATE)*\\s*")
+    // La lecture coupe souvent les mots (« boutei lle ») : la mention est cherchée sans tenir compte des espaces.
+    private val mention = Regex("(MISE?ENB[O0]UTE[I1L]{2,4}ES?|EMBOUTEILLEE?S?|DEGORGEE?S?|DEGORGEMENT)")
+    private val finDeDate = Regex("(^|\\s)(EN|LE|$MOIS|\\d{1,2})\\s*$")
+    private val finDeMois = Regex("($MOIS)$")
+    private val debutDeDate = Regex("(EN|LE|$MOIS|\\d{1,2}|\\s)*")
+
+    /** [avant] : texte normalisé qui précède une année. Vrai s'il annonce une date de mise en bouteille. */
+    private fun annonceDateDeMise(avant: String): Boolean {
+        val colle = avant.replace(" ", "")
+        val m = mention.findAll(colle).lastOrNull() ?: return false
+        return m.range.last == colle.lastIndex || finDeDate.containsMatchIn(avant) || finDeMois.containsMatchIn(colle)
+    }
 
     private val misEnBouteille = Regex(
         "MIS(E)? EN BOUTEILLES? (AU|A LA|AUX|PAR( LE| LA)?|DANS NOS CAVES PAR) (.+)",
