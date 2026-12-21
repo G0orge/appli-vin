@@ -203,6 +203,12 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     /** Tant que la cave du téléphone n'a pas été lue, rien n'est enregistré : on risquerait de l'écraser. */
     private var caveChargee = false
 
+    /** Problème de lecture de la cave au démarrage : une fenêtre à part, qui reste jusqu'à ce qu'on la ferme. */
+    private val _messageCave = MutableStateFlow<String?>(null)
+    val messageCave: StateFlow<String?> = _messageCave
+
+    fun effacerMessageCave() { _messageCave.value = null }
+
     private fun caveLue(): Boolean {
         if (!caveChargee) annoncer("Ta cave n'a pas encore pu être lue : ferme l'appli puis rouvre-la.")
         return caveChargee
@@ -222,12 +228,12 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                 _cave.value = lu.cave
                 caveChargee = true
                 val n = lu.cave.size
-                if (lu.remise) _infoMaj.value = "Ta cave était abîmée : j'ai remis la dernière copie automatique" +
+                if (lu.remise) _messageCave.value = "Ta cave était abîmée : j'ai remis la dernière copie automatique" +
                     lu.copie?.let { " (${dateEtHeure(it.date)})" }.orEmpty() + ", avec $n vin${if (n > 1) "s" else ""}. Vérifie tes derniers ajouts."
-                if (lu.perdue) _infoMaj.value = "Ta cave n'a pas pu être lue et aucune copie n'est disponible. " +
+                if (lu.perdue) _messageCave.value = "Ta cave n'a pas pu être lue et aucune copie n'est disponible. " +
                     "Le fichier est gardé de côté. Tu peux restaurer une sauvegarde depuis le menu."
             } catch (e: Exception) {
-                _infoMaj.value = "Ta cave n'a pas pu être lue (${e.message ?: e.javaClass.simpleName}). Ferme l'appli puis rouvre-la : rien n'a été effacé."
+                _messageCave.value = "Ta cave n'a pas pu être lue (${e.message ?: e.javaClass.simpleName}). Ferme l'appli puis rouvre-la : rien n'a été effacé."
             }
         }
     }

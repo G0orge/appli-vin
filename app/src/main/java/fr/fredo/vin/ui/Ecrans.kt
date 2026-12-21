@@ -84,6 +84,15 @@ fun EcranPrincipal(vm: VinViewModel) {
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.verifierAuRetour() }
     val maj by vm.maj.collectAsStateWithLifecycle()
     val telechargement by vm.telechargementMaj.collectAsStateWithLifecycle()
+    val messageCave by vm.messageCave.collectAsStateWithLifecycle()
+    messageCave?.let { message ->
+        AlertDialog(
+            onDismissRequest = vm::effacerMessageCave,
+            title = { Text("Ta cave") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = vm::effacerMessageCave) { Text("OK") } },
+        )
+    }
 
     Scaffold(
         topBar = {
