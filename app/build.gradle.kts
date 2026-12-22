@@ -54,6 +54,9 @@ android {
         buildConfig = true
     }
 
+    // Tests d'écran et d'enregistrement de la cave, sans téléphone (Robolectric).
+    testOptions { unitTests.isIncludeAndroidResources = true }
+
     packaging {
         resources {
             excludes += setOf(
@@ -96,4 +99,10 @@ dependencies {
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
     // Rapports de plantage envoyés à Sentry (offre gratuite) : seulement l'erreur et le modèle de téléphone, aucune donnée de la cave.
     implementation("io.sentry:sentry-android:8.69.0")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
