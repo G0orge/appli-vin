@@ -79,11 +79,20 @@ fun EcranPrincipal(vm: VinViewModel) {
     val ecran by vm.ecran.collectAsStateWithLifecycle()
     val cave by vm.cave.collectAsStateWithLifecycle()
 
-    BackHandler(enabled = ecran !is Ecran.Cave) { vm.retour() }
+    BackHandler(enabled = ecran !is Ecran.Cave) { vm.retourOuDemander() }
     // Au lancement et à chaque retour dans l'appli : y a-t-il une nouvelle version ?
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { vm.verifierAuRetour() }
     val maj by vm.maj.collectAsStateWithLifecycle()
     val telechargement by vm.telechargementMaj.collectAsStateWithLifecycle()
+    val messageCave by vm.messageCave.collectAsStateWithLifecycle()
+    messageCave?.let { message ->
+        AlertDialog(
+            onDismissRequest = vm::effacerMessageCave,
+            title = { Text("Ta cave") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = vm::effacerMessageCave) { Text("OK") } },
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -101,7 +110,7 @@ fun EcranPrincipal(vm: VinViewModel) {
                 },
                 navigationIcon = {
                     // Les 3 écrans principaux sont des onglets (barre du bas) : pas de « Retour » sur eux.
-                    if (!ecran.estOnglet()) TextButton(onClick = vm::retour) { Text("‹ Retour", color = Encre, fontWeight = FontWeight.SemiBold) }
+                    if (!ecran.estOnglet()) TextButton(onClick = vm::retourOuDemander) { Text("‹ Retour", color = Encre, fontWeight = FontWeight.SemiBold) }
                 },
                 actions = {
                     // Nouvelle version : un bouton bien visible, en un seul geste.
@@ -870,6 +879,11 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         boireAvant = boireAvant.toIntOrNull()?.takeIf { it in 1900..2200 },
     )
     val photoChoisie by vm.photoChoisie.collectAsStateWithLifecycle()
+    // Saisie en cours : photo scannée ou choisie, ou un champ différent de ce qu'il était à l'ouverture.
+    val auDepart = remember(fiche) { aEnregistrer() }
+    val saisieNonEnregistree = edition &&
+        ((fiche.nouvelle && fiche.jpeg != null) || photoChoisie != null || aEnregistrer() != auDepart)
+    var quitter by remember { mutableStateOf(false) }
     val photoInternet by vm.photoInternet.collectAsStateWithLifecycle()
     val infoPhoto by vm.infoPhoto.collectAsStateWithLifecycle()
     // Photos décodées hors du fil d'affichage : l'écran ne se fige pas à l'ouverture de la fiche.
@@ -1293,8 +1307,30 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         SideEffect {
             vm.actionEnregistrer = if (edition) enregistrerFiche else null
             vm.actionModifier = if (!edition) ({ edition = true }) else null
+            vm.demanderAvantDeQuitter = if (saisieNonEnregistree) ({ quitter = true }) else null
         }
-        DisposableEffect(Unit) { onDispose { vm.actionEnregistrer = null; vm.actionModifier = null } }
+        DisposableEffect(Unit) {
+            onDispose { vm.actionEnregistrer = null; vm.actionModifier = null; vm.demanderAvantDeQuitter = null }
+        }
+        if (quitter) {
+            AlertDialog(
+                onDismissRequest = { quitter = false },
+                title = { Text(if (fiche.nouvelle) "Enregistrer cette bouteille\u00A0?" else "Enregistrer tes modifications\u00A0?") },
+                text = { Text(if (fiche.nouvelle) "Elle n'est pas encore dans ta cave." else "Elles seront perdues si tu quittes la fiche maintenant.") },
+                confirmButton = {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Button(
+                            onClick = { quitter = false; enregistrerFiche() },
+                            colors = ButtonDefaults.buttonColors(containerColor = Encre, contentColor = Color.White),
+                        ) { Text("Enregistrer") }
+                        TextButton(onClick = { quitter = false; vm.retour() }) {
+                            Text("Quitter sans enregistrer", color = MaterialTheme.colorScheme.error)
+                        }
+                        TextButton(onClick = { quitter = false }) { Text("Continuer la saisie", color = Encre) }
+                    }
+                },
+            )
+        }
 
         if (edition) {
             OutlinedButton(onClick = { vm.annulerEdition(fiche) }, modifier = Modifier.fillMaxWidth()) {

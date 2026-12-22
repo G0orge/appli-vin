@@ -7,10 +7,11 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import org.json.JSONObject
 import java.io.File
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class NouvelleVersion(val numero: Int, val nom: String, val notes: String, val urlApk: String)
+data class NouvelleVersion(val numero: Int, val nom: String, val notes: String, val urlApk: String, val taille: Long)
 
 /** Vérifie sur GitHub s'il existe une version plus récente de l'appli, la télécharge et lance l'installation. */
 object MiseAJour {
@@ -23,13 +24,21 @@ object MiseAJour {
         val assets = json.getJSONArray("assets")
         val apk = (0 until assets.length()).map { assets.getJSONObject(it) }
             .firstOrNull { it.getString("name").endsWith(".apk") } ?: return null
-        return NouvelleVersion(numero, json.optString("name"), json.optString("body"), apk.getString("browser_download_url"))
+        return NouvelleVersion(numero, json.optString("name"), json.optString("body"), apk.getString("browser_download_url"),
+            taille = apk.optLong("size"))
     }
 
     fun telecharger(context: Context, version: NouvelleVersion): File {
-        val dossier = File(context.cacheDir, "maj").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+        val dossier = File(context.cacheDir, "maj").apply { mkdirs() }
         val fichier = File(dossier, "appli-vin-${version.numero}.apk")
-        fichier.writeBytes(lire(version.urlApk, "application/octet-stream"))
+        // Déjà téléchargé en entier (l'installation demande parfois une autorisation avant) : inutile de recommencer.
+        if (version.taille > 0 && fichier.length() == version.taille) return fichier
+        dossier.listFiles()?.forEach { it.delete() }
+        // Écrit au fur et à mesure, sans jamais garder tout l'APK en mémoire.
+        val partiel = File(dossier, "telechargement.tmp")
+        ouvrir(version.urlApk, "application/octet-stream") { entree -> partiel.outputStream().use { entree.copyTo(it) } }
+        check(version.taille <= 0 || partiel.length() == version.taille) { "fichier incomplet, réessaie" }
+        check(partiel.renameTo(fichier)) { "enregistrement impossible" }
         return fichier
     }
 
@@ -49,7 +58,9 @@ object MiseAJour {
         )
     }
 
-    private fun lire(adresse: String, accept: String): ByteArray {
+    private fun lire(adresse: String, accept: String): ByteArray = ouvrir(adresse, accept) { it.readBytes() }
+
+    private fun <T> ouvrir(adresse: String, accept: String, action: (InputStream) -> T): T {
         var url = URL(adresse)
         repeat(5) {
             val c = url.openConnection() as HttpURLConnection
@@ -58,7 +69,7 @@ object MiseAJour {
             c.connectTimeout = 15_000
             c.readTimeout = 60_000
             when (c.responseCode) {
-                in 200..299 -> return c.inputStream.use { it.readBytes() }
+                in 200..299 -> return c.inputStream.use(action)
                 301, 302, 303, 307, 308 -> url = URL(url, c.getHeaderField("Location"))
                 404 -> error("Aucune version publiée sur GitHub pour l'instant.")
                 else -> error("GitHub a répondu ${c.responseCode}")

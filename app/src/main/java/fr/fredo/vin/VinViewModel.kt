@@ -159,6 +159,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Remplace la cave par celle de la sauvegarde ; la cave actuelle est d'abord copiée (cave-avant-restauration). */
     fun restaurer(source: Uri) {
+        if (!caveLue()) return
         viewModelScope.launch {
             _infoMaj.value = "Restauration en cours…"
             try {
@@ -177,6 +178,42 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Versions précédentes de la cave, gardées automatiquement dans l'appli. */
+    suspend fun versions(): List<DepotCave.Version> = withContext(ecriture) { depot.versions() }
+
+    /** Remet une version précédente ; la cave actuelle est d'abord copiée, on peut donc y revenir. */
+    fun revenirA(version: DepotCave.Version) {
+        if (!caveLue()) return
+        viewModelScope.launch {
+            try {
+                val cave = withContext(ecriture) {
+                    val lue = depot.lireVersion(version.copie)
+                    depot.copieDeSecours()
+                    lue
+                }
+                mettreAJour(cave)
+                _infoMaj.value = "Cave remise à la version du ${dateEtHeure(version.copie.date)}."
+            } catch (e: Exception) {
+                _infoMaj.value = "Retour impossible : ${e.message ?: e.javaClass.simpleName}. Ta cave n'a pas été modifiée."
+            }
+            annoncer(_infoMaj.value)
+        }
+    }
+
+    /** Tant que la cave du téléphone n'a pas été lue, rien n'est enregistré : on risquerait de l'écraser. */
+    private var caveChargee = false
+
+    /** Problème de lecture de la cave au démarrage : une fenêtre à part, qui reste jusqu'à ce qu'on la ferme. */
+    private val _messageCave = MutableStateFlow<String?>(null)
+    val messageCave: StateFlow<String?> = _messageCave
+
+    fun effacerMessageCave() { _messageCave.value = null }
+
+    private fun caveLue(): Boolean {
+        if (!caveChargee) annoncer("Ta cave n'a pas encore pu être lue : ferme l'appli puis rouvre-la.")
+        return caveChargee
+    }
+
     init {
         // Domaines et cuvées connus (X-Wines) : chargés en arrière-plan, utilisés dès le premier scan.
         viewModelScope.launch(Dispatchers.IO) {
@@ -186,11 +223,17 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { Photos.nettoyerPrises(getApplication()) }
-            _cave.value = withContext(Dispatchers.IO) {
-                runCatching { depot.charger() }.getOrElse {
-                    _infoMaj.value = "La cave n'a pas pu être lue. Une copie du fichier a été mise de côté (cave-illisible)."
-                    emptyList()
-                }
+            try {
+                val lu = withContext(ecriture) { depot.charger() }
+                _cave.value = lu.cave
+                caveChargee = true
+                val n = lu.cave.size
+                if (lu.remise) _messageCave.value = "Ta cave était abîmée : j'ai remis la dernière copie automatique" +
+                    lu.copie?.let { " (${dateEtHeure(it.date)})" }.orEmpty() + ", avec $n vin${if (n > 1) "s" else ""}. Vérifie tes derniers ajouts."
+                if (lu.perdue) _messageCave.value = "Ta cave n'a pas pu être lue et aucune copie n'est disponible. " +
+                    "Le fichier est gardé de côté. Tu peux restaurer une sauvegarde depuis le menu."
+            } catch (e: Exception) {
+                _messageCave.value = "Ta cave n'a pas pu être lue (${e.message ?: e.javaClass.simpleName}). Ferme l'appli puis rouvre-la : rien n'a été effacé."
             }
         }
     }
@@ -222,6 +265,12 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun effacerFiltre() { _filtre.value = null }
+
+    /** Posée par la fiche quand elle contient une saisie non enregistrée : demande quoi en faire avant de quitter. */
+    var demanderAvantDeQuitter by mutableStateOf<(() -> Unit)?>(null)
+
+    /** « ‹ Retour » et geste de retour du téléphone : ne quitte jamais une saisie en cours sans prévenir. */
+    fun retourOuDemander() { demanderAvantDeQuitter?.invoke() ?: retour() }
 
     fun retour() {
         val o = origine
@@ -417,9 +466,12 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         _reidentification.value = null
     }
 
-    /** Ajoute une nouvelle bouteille ou enregistre les modifications d'une bouteille existante. */
-    /** [recopierDomaineSur] : autres vins du domaine qui reçoivent aussi les infos de domaine de cette bouteille. */
+    /**
+     * Ajoute une nouvelle bouteille ou enregistre les modifications d'une bouteille existante.
+     * [recopierDomaineSur] : autres vins du domaine qui reçoivent aussi les infos de domaine de cette bouteille.
+     */
     fun enregistrer(fiche: Ecran.Fiche, modifiee: BouteilleCave, recopierDomaineSur: Set<String> = emptySet()) {
+        if (!caveLue()) return
         viewModelScope.launch {
             var b = modifiee
             val jpeg = _photoChoisie.value ?: fiche.jpeg.takeIf { fiche.nouvelle }
@@ -473,6 +525,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun mettreAJour(nouvelle: List<BouteilleCave>) {
+        if (!caveLue()) return
         _cave.value = nouvelle
         viewModelScope.launch(ecriture) {
             runCatching { depot.sauver(nouvelle) }.onFailure { _infoMaj.value = "Enregistrement impossible : ${it.message}" }
