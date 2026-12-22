@@ -16,6 +16,8 @@ data class Identification(
     val vin: VinConnu? = null,
     /** L'appellation existe en plusieurs couleurs et rien sur l'étiquette ne dit laquelle : c'est une supposition. */
     val couleurSupposee: Boolean = false,
+    /** Appellation non lue, reprise du vin de la base. */
+    val appellationDeduite: Boolean = false,
 )
 
 /** Une ligne lue par l'appareil photo, avec sa position dans l'image (pour recoller les morceaux d'un nom). */
@@ -83,10 +85,11 @@ object Reconnaissance {
             memeNom.firstOrNull { it.couleur == vin?.couleur }?.let { appellation = it }
         }
         // Appellation illisible mais cuvée reconnue : on reprend l'appellation de la cuvée.
-        if (appellation == null && vin != null) appellation = VinsConnus.appellationDe(vin)
+        val appellationDeduite = appellation == null && vin != null
+        if (appellationDeduite) appellation = VinsConnus.appellationDe(vin!!)
         return Identification(noms.firstOrNull().orEmpty(), appellation, millesime, texte, noms.drop(1).take(5),
             degre = trouverDegre(lignes), contenance = trouverContenance(lignes), vin = vin,
-            couleurSupposee = couleurSupposee)
+            couleurSupposee = couleurSupposee, appellationDeduite = appellationDeduite)
     }
 
     /** « Porto » seul désigne le vintage ; tawny, LBV, ruby et blanc ont leur propre fiche. */
@@ -163,7 +166,8 @@ object Reconnaissance {
     /** Appellations de plusieurs couleurs où le rouge n'est pas le cas le plus courant. */
     private val couleurHabituelle = mapOf(
         "Meursault" to Couleur.BLANC, "Chassagne-Montrachet" to Couleur.BLANC, "Saint-Aubin" to Couleur.BLANC,
-        "Vin de Savoie" to Couleur.BLANC, "Côtes de Provence" to Couleur.ROSE,
+        "Puligny-Montrachet" to Couleur.BLANC, "Vin de Savoie" to Couleur.BLANC, "Côtes de Thau" to Couleur.BLANC,
+        "Franche-Comté" to Couleur.BLANC, "Côtes de Provence" to Couleur.ROSE,
     )
 
     // La couleur écrite sur l'étiquette, en français et dans les langues des vins européens.
