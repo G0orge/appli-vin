@@ -57,7 +57,7 @@ object BaseAppellations {
     private const val GSM = "Grenache 50-80 %, Syrah 10-30 %, Mourvèdre 5-20 %"
     private const val CHAMPAGNE = "Pinot noir ~40 %, Chardonnay ~30 %, Meunier ~30 % (selon la maison)"
 
-    val toutes: List<Appellation> = principales() + complements() + AppellationsEurope.toutes
+    val toutes: List<Appellation> = principales() + complements() + AppellationsEurope.toutes + AppellationsEtatsUnis.toutes
 
     private fun principales() = listOf(
         // ---------------- Bordeaux ----------------

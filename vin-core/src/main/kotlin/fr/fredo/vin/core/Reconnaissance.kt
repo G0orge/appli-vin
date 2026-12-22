@@ -43,6 +43,8 @@ object Reconnaissance {
         "VALAIS", "NEUCHATEL", "TESSIN", "TICINO", "BADEN", "FRANKEN", "PFALZ", "EGER", "SUSSEX", "STEIERMARK", "STYRIE",
         "KABINETT", "SPATLESE", "AUSLESE", "SEKT", "FINO", "GRILLO", "FIANO", "VERDICCHIO", "ARNEIS", "GODELLO", "ALVARINHO",
         "SAPERAVI", "CORNALIN", "JOHANNISBERG", "BOAL", "BUAL", "NERO D AVOLA", "SASSELLA", "MAREMMA",
+        // États-Unis : États et comtés très larges.
+        "CALIFORNIA", "CALIFORNIE", "OREGON", "WASHINGTON", "VIRGINIA", "VIRGINIE", "SONOMA", "ZINFANDEL", "CENTRAL COAST",
     )
 
     private val motsProducteur = Regex(
@@ -160,7 +162,7 @@ object Reconnaissance {
         "CABERNET", "MERLOT", "PINOT NOIR", "SYRAH", "GRENACHE NOIR", "MOURVEDRE", "MALBEC", "TANNAT", "GAMAY", "CARIGNAN", "CINSAULT",
         "TEMPRANILLO", "GARNACHA", "MENCIA", "MONASTRELL", "SANGIOVESE", "NEBBIOLO", "BARBERA", "DOLCETTO", "CORVINA",
         "PRIMITIVO", "NEGROAMARO", "NERO D AVOLA", "AGLIANICO", "TOURIGA NACIONAL", "BAGA", "BLAUFRANKISCH", "ZWEIGELT",
-        "SPATBURGUNDER", "XINOMAVRO", "AGIORGITIKO", "SAPERAVI", "NIELLUCCIU", "NIELLUCCIO", "SCIACCARELLU", "LAGREIN",
+        "SPATBURGUNDER", "XINOMAVRO", "AGIORGITIKO", "SAPERAVI", "NIELLUCCIU", "NIELLUCCIO", "SCIACCARELLU", "LAGREIN", "ZINFANDEL", "PETITE SIRAH",
     )
 
     /** Sans le mot « blanc » ou « rouge » sur l'étiquette, les cépages cités donnent souvent la couleur. */

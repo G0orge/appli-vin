@@ -11,7 +11,7 @@ class AppellationsEuropeTest {
 
     @Test
     fun `chaque appellation europeenne est retrouvee par son nom`() {
-        val ratees = AppellationsEurope.toutes.filter { ap ->
+        val ratees = (AppellationsEurope.toutes + AppellationsEtatsUnis.toutes).filter { ap ->
             Reconnaissance.trouverAppellation(Texte.normaliser(ap.nom))?.nom != ap.nom
         }.map { it.libelle }
         assertTrue(ratees.isEmpty(), "Non retrouvées : $ratees")
@@ -63,6 +63,17 @@ class AppellationsEuropeTest {
         assertEquals("Vin de Corse Porto-Vecchio", lire("Domaine de Torraccia", "VIN DE CORSE PORTO-VECCHIO", "Rouge", "2021")?.nom)
         assertEquals("Vin de Corse Sartène", lire("Domaine Exemple", "Corse Sartène", "Appellation Vin de Corse Sartène Contrôlée", "Rosé", "2024")?.nom)
         assertEquals("Arbois", lire("Domaine Exemple", "ARBOIS", "Appellation Arbois Contrôlée", "39100 Dole", "2020")?.nom)
+    }
+
+    @Test
+    fun `etiquettes americaines`() {
+        assertEquals("Napa Valley Chardonnay", lire("Chateau Montelena", "NAPA VALLEY", "CHARDONNAY", "2021")?.nom)
+        assertEquals("Napa Valley Cabernet Sauvignon", lire("Ridge", "NAPA VALLEY", "CABERNET SAUVIGNON", "2018")?.nom)
+        val willamette = lire("Domaine Drouhin", "WILLAMETTE VALLEY", "Pinot Gris", "2022")
+        assertEquals("Willamette Valley", willamette?.nom)
+        assertEquals(Couleur.BLANC, willamette?.couleur)
+        assertEquals("Dundee Hills", lire("Domaine Serene", "DUNDEE HILLS", "Pinot Noir", "2019")?.nom)
+        assertEquals("États-Unis", lire("Ridge", "LYTTON SPRINGS", "Dry Creek Valley", "Zinfandel", "2020")?.pays)
     }
 
     @Test
