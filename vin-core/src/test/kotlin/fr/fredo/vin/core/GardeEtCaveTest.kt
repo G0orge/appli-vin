@@ -139,4 +139,18 @@ class GardeEtCaveTest {
         assertEquals(1, annule.quantite)
         assertEquals(1, annule.sorties.size)
     }
+
+    @Test
+    fun `une seule annee saisie suffit pour la fenetre de garde`() {
+        val pauillac = BaseAppellations.toutes.first { it.nom == "Pauillac" }
+        val b = BouteilleCave("a", 0, null, "A", pauillac.id, 2015, 1)
+        val base = b.conseil(2026)!!
+        val avant = b.copy(boireAvant = 2030).conseil(2026)!!
+        assertEquals(2030, avant.boireAvant)
+        assertEquals(base.boireAPartirDe, avant.boireAPartirDe)
+        val des = b.copy(boireDes = 2028).conseil(2026)!!
+        assertEquals(2028, des.boireAPartirDe)
+        assertEquals(base.boireAvant, des.boireAvant)
+        assertEquals(2018, b.copy(boireAvant = 2018).conseil(2026)!!.boireAvant)
+    }
 }

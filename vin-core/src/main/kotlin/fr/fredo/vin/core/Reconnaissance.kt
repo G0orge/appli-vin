@@ -14,6 +14,8 @@ data class Identification(
     val contenance: String? = null,
     /** Vin de la base X-Wines reconnu (domaine + cuvée), pour préremplir la cuvée, les cépages et le degré. */
     val vin: VinConnu? = null,
+    /** L'appellation existe en plusieurs couleurs et rien sur l'étiquette ne dit laquelle : c'est une supposition. */
+    val couleurSupposee: Boolean = false,
 )
 
 /** Une ligne lue par l'appareil photo, avec sa position dans l'image (pour recoller les morceaux d'un nom). */
@@ -70,11 +72,21 @@ object Reconnaissance {
         }
         if (appellation?.nom == "Porto") appellation = typeDePorto(norm) ?: appellation
         val noms = corrigerAvecConnus(lignes, candidatsProducteur(lignes, appellation), connus, VinsConnus.domaines)
-        val vin = noms.take(2).firstNotNullOfOrNull { VinsConnus.trouver(it, appellation, norm) }
+        var vin = noms.take(2).firstNotNullOfOrNull { VinsConnus.trouver(it, appellation, norm) }
+        val memeNom = BaseAppellations.toutes.filter { it.nom == appellation?.nom }
+        val couleurSupposee = memeNom.size > 1 && couleurLue(norm) == null
+        if (couleurSupposee) {
+            // Couleur non écrite : celle du vin de la base (« Meursault » rouge de tel domaine) vaut mieux qu'une supposition.
+            if (vin == null) vin = noms.take(2).firstNotNullOfOrNull { n ->
+                memeNom.firstNotNullOfOrNull { VinsConnus.trouver(n, it, norm) }
+            }
+            memeNom.firstOrNull { it.couleur == vin?.couleur }?.let { appellation = it }
+        }
         // Appellation illisible mais cuvée reconnue : on reprend l'appellation de la cuvée.
         if (appellation == null && vin != null) appellation = VinsConnus.appellationDe(vin)
         return Identification(noms.firstOrNull().orEmpty(), appellation, millesime, texte, noms.drop(1).take(5),
-            degre = trouverDegre(lignes), contenance = trouverContenance(lignes), vin = vin)
+            degre = trouverDegre(lignes), contenance = trouverContenance(lignes), vin = vin,
+            couleurSupposee = couleurSupposee)
     }
 
     /** « Porto » seul désigne le vintage ; tawny, LBV, ruby et blanc ont leur propre fiche. */
@@ -134,16 +146,25 @@ object Reconnaissance {
     private fun choisirCouleur(trouvee: Appellation, norm: String): Appellation {
         val memeNom = BaseAppellations.toutes.filter { it.nom == trouvee.nom }
         if (memeNom.size == 1) return trouvee
-        val couleurLue = when {
-            motsRose.any { it in norm } -> Couleur.ROSE
-            motsBlanc.any { it in norm } -> Couleur.BLANC
-            motsRouge.any { it in norm } -> Couleur.ROUGE
-            else -> couleurParCepages(norm)
-        }
-        return memeNom.firstOrNull { it.couleur == couleurLue }
+        return memeNom.firstOrNull { it.couleur == couleurLue(norm) }
+            ?: memeNom.firstOrNull { it.couleur == couleurHabituelle[it.nom] }
             ?: memeNom.firstOrNull { it.couleur == Couleur.ROUGE }
             ?: trouvee
     }
+
+    /** La couleur écrite sur l'étiquette, ou celle des cépages cités ; null si rien ne la donne. */
+    private fun couleurLue(norm: String): Couleur? = when {
+        motsRose.any { it in norm } -> Couleur.ROSE
+        motsBlanc.any { it in norm } -> Couleur.BLANC
+        motsRouge.any { it in norm } -> Couleur.ROUGE
+        else -> couleurParCepages(norm)
+    }
+
+    /** Appellations de plusieurs couleurs où le rouge n'est pas le cas le plus courant. */
+    private val couleurHabituelle = mapOf(
+        "Meursault" to Couleur.BLANC, "Chassagne-Montrachet" to Couleur.BLANC, "Saint-Aubin" to Couleur.BLANC,
+        "Vin de Savoie" to Couleur.BLANC, "Côtes de Provence" to Couleur.ROSE,
+    )
 
     // La couleur écrite sur l'étiquette, en français et dans les langues des vins européens.
     private val motsRose = listOf(" ROSE ", " ROSADO ", " ROSATO ", " CHIARETTO ", " RAMATO ", " OEIL DE PERDRIX ")

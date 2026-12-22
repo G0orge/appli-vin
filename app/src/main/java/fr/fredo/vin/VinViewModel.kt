@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import fr.fredo.vin.core.AVerifier
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.Domaines
@@ -18,6 +19,7 @@ import fr.fredo.vin.core.Identification
 import fr.fredo.vin.core.Producteurs
 import fr.fredo.vin.core.Reconnaissance
 import fr.fredo.vin.core.VinsConnus
+import fr.fredo.vin.core.aVerifier
 import fr.fredo.vin.core.cepagesReconnus
 import fr.fredo.vin.core.degreOuBase
 import fr.fredo.vin.core.nomAvecCuvee
@@ -47,6 +49,7 @@ sealed interface Ecran {
         val jpeg: ByteArray? = null,
         val autresNoms: List<String> = emptyList(),
         val codeBarres: String? = null,
+        val aVerifier: AVerifier = AVerifier(),
     ) : Ecran
     data class Erreur(val message: String) : Ecran
     /** Recherche inversée : quel vin avec mon plat ? */
@@ -340,7 +343,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                     b.copy(notesDomaine = Domaines.infosConnues(_cave.value, b)?.notesDomaine.orEmpty())
                 }
                 val fiche = Ecran.Fiche(brouillon, nouvelle = true, jpeg = premiere.jpeg,
-                    autresNoms = id.autresNoms, codeBarres = codes.firstOrNull())
+                    autresNoms = id.autresNoms, codeBarres = codes.firstOrNull(), aVerifier = id.aVerifier())
                 _ecran.value = fiche
                 chercherPhoto(fiche.codeBarres, brouillon.producteur, id.appellation?.nom, automatique = true)
             } catch (e: Exception) {

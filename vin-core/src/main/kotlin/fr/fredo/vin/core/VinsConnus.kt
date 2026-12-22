@@ -87,13 +87,63 @@ object VinsConnus {
         return candidats.firstOrNull { it.motsCuvee.isEmpty() && it.couleur == appellation.couleur && correspond(it, appellation) }
     }
 
-    private fun correspond(vin: VinConnu, ap: Appellation) =
-        (listOf(ap.nom) + ap.alias).any { Texte.normaliser(it) == vin.appellationNormalisee }
+    private fun correspond(vin: VinConnu, ap: Appellation) = appellationsDe(vin).any { it.nom == ap.nom }
 
-    /** L'appellation de la base de l'appli qui porte le nom de l'appellation du vin, dans sa couleur. */
-    fun appellationDe(vin: VinConnu): Appellation? = BaseAppellations.toutes.firstOrNull {
-        (vin.couleur == null || it.couleur == vin.couleur) && correspond(vin, it)
+    /** L'appellation de la base de l'appli qui correspond à celle du vin, dans sa couleur. */
+    fun appellationDe(vin: VinConnu): Appellation? =
+        appellationsDe(vin).firstOrNull { vin.couleur == null || it.couleur == vin.couleur }
+
+    /** Fiches de l'appli par nom et autres noms normalisés. */
+    private val fichesParNom: Map<String, List<Appellation>> by lazy {
+        val index = HashMap<String, MutableList<Appellation>>()
+        BaseAppellations.toutes.filter { it.pays == "France" }.forEach { ap ->
+            (listOf(ap.nom) + ap.alias).map(Texte::normaliser).distinct().forEach { index.getOrPut(it) { mutableListOf() } += ap }
+        }
+        index
     }
+
+    /**
+     * Les fiches (toutes couleurs) de l'appellation du vin. X-Wines ajoute souvent un climat ou un village :
+     * « Chablis 1er Cru 'Montmains' », « Saint-Chinian Roquebrun ». On cherche donc le nom complet, puis on retire
+     * les derniers mots un à un, jusqu'à la fiche la plus précise.
+     */
+    private fun appellationsDe(vin: VinConnu): List<Appellation> {
+        if (vin.appellationNormalisee in regionsVagues) return emptyList()
+        autresNoms[vin.appellationNormalisee to vin.couleur]?.let { return fichesParNom[it].orEmpty() }
+        val avantClimat = Texte.normaliser(vin.appellation.replace(climat, " "))
+        for (nom in listOf(vin.appellationNormalisee, avantClimat).distinct()) {
+            var n = nom
+            while (n.isNotEmpty()) {
+                val fiches = fichesParNom[n]
+                // Un nom raccourci doit exister dans la couleur du vin.
+                if (fiches != null && (n == nom || fiches.any { vin.couleur == null || it.couleur == vin.couleur })) return fiches
+                n = n.substringBeforeLast(' ', "")
+            }
+        }
+        return emptyList()
+    }
+
+    private val climat = "'[^']*'?|\"[^\"]*\"?".toRegex()
+
+    /** Grandes régions de X-Wines qui ne disent rien de l'appellation (souvent des IGP). */
+    private val regionsVagues = setOf("LANGUEDOC ROUSSILLON")
+
+    /** Noms de X-Wines qui désignent, selon la couleur, une appellation d'un autre nom. */
+    private val autresNoms = mapOf(
+        ("ALSACE" to Couleur.ROUGE) to "PINOT NOIR D ALSACE",
+        ("ALSACE" to Couleur.LIQUOREUX) to "VENDANGES TARDIVES",
+        ("ALSACE" to Couleur.EFFERVESCENT) to "CREMANT D ALSACE",
+        ("BOURGOGNE" to Couleur.EFFERVESCENT) to "CREMANT DE BOURGOGNE",
+        ("BORDEAUX" to Couleur.EFFERVESCENT) to "CREMANT DE BORDEAUX",
+        ("JURA" to Couleur.EFFERVESCENT) to "CREMANT DU JURA",
+        ("COTES DU JURA" to Couleur.EFFERVESCENT) to "CREMANT DU JURA",
+        ("COTES DU JURA" to Couleur.LIQUOREUX) to "VIN DE PAILLE DU JURA",
+        ("ANJOU" to Couleur.ROSE) to "ROSE D ANJOU",
+        ("PREMIERES COTES DE BLAYE" to Couleur.ROUGE) to "BLAYE COTES DE BORDEAUX",
+        ("PREMIERES COTES DE BLAYE" to Couleur.BLANC) to "BLAYE COTES DE BORDEAUX",
+        ("PREMIERES COTES DE BORDEAUX" to Couleur.ROUGE) to "CADILLAC COTES DE BORDEAUX",
+        ("MONTPEYROUX" to Couleur.ROUGE) to "LANGUEDOC",
+    )
 
     /**
      * Cépages du vin à reporter dans la fiche, seulement s'ils sont plausibles pour l'appellation
@@ -129,5 +179,35 @@ fun Identification.nomAvecCuvee(): String {
 /** Cépages de la cuvée reconnue, s'ils sont plausibles pour l'appellation (sinon vide). */
 fun Identification.cepagesReconnus(): String = vin?.let { VinsConnus.cepagesPourFiche(it, appellation) }.orEmpty()
 
-/** Degré lu sur l'étiquette, sinon celui de la cuvée reconnue. */
-fun Identification.degreOuBase(): String = degre ?: vin?.degre?.takeIf { it.isNotBlank() }?.let { "$it %" }.orEmpty()
+/**
+ * Degré lu sur l'étiquette, sinon celui de la cuvée reconnue, précédé de « env. » :
+ * la base n'en donne qu'un pour tous les millésimes, alors qu'il change d'une année à l'autre.
+ */
+fun Identification.degreOuBase(): String = degre ?: vin?.degre?.takeIf { it.isNotBlank() }?.let { "env. $it %" }.orEmpty()
+
+/** Ce que l'appli a rempli sans l'avoir lu sur la bouteille (vide : rien de tel). */
+data class AVerifier(val couleur: Couleur? = null, val degre: String = "", val cepages: String = "") {
+    /** La phrase à afficher tant que ces valeurs sont encore celles de la fiche ; null s'il n'y a rien à vérifier. */
+    fun phrase(couleurActuelle: Couleur?, degreActuel: String, cepagesActuels: String): String? {
+        val couleurSupposee = couleur != null && couleur == couleurActuelle
+        val repris = listOfNotNull(
+            "les cépages".takeIf { cepages.isNotBlank() && cepages == cepagesActuels },
+            "le degré".takeIf { degre.isNotBlank() && degre == degreActuel },
+        )
+        val phrases = listOfNotNull(
+            "la couleur n'est pas écrite sur l'étiquette, j'ai supposé ${couleur?.libelle?.lowercase()}".takeIf { couleurSupposee },
+            repris.takeIf { it.isNotEmpty() }?.let {
+                "${it.joinToString(" et ")} ${if (it.size > 1 || cepagesSeuls(it)) "viennent" else "vient"} de ma base, pas de l'étiquette"
+            },
+        )
+        return if (phrases.isEmpty()) null else "À vérifier : ${phrases.joinToString(" ; ")}."
+    }
+
+    private fun cepagesSeuls(repris: List<String>) = repris.singleOrNull() == "les cépages"
+}
+
+fun Identification.aVerifier() = AVerifier(
+    couleur = appellation?.couleur?.takeIf { couleurSupposee },
+    degre = if (degre == null) degreOuBase() else "",
+    cepages = cepagesReconnus(),
+)

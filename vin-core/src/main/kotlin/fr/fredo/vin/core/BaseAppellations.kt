@@ -266,7 +266,7 @@ object BaseAppellations {
         ap("Banyuls", "Roussillon", LIQUOREUX, "Grenache", 2, 5, 20, 40, MUTE),
         ap("Maury", "Roussillon", LIQUOREUX, "Grenache", 2, 5, 20, 40, MUTE),
         ap("Rivesaltes", "Roussillon", LIQUOREUX, "Grenache, Muscat", 2, 5, 20, 40, MUTE),
-        ap("Pays d'Oc", "Languedoc", ROUGE, "Cépages variés", 1, 2, 5, 7, ROUGE_NOUVEAU_MONDE, "IGP Pays d'Oc", "Vin de Pays d'Oc"),
+        ap("Pays d'Oc", "Languedoc", ROUGE, "Cépages variés", 1, 2, 5, 7, ROUGE_LANGUEDOC, "IGP Pays d'Oc", "Vin de Pays d'Oc"),
 
         // ---------------- Provence & Corse ----------------
         ap("Bandol", "Provence", ROUGE, "Mourvèdre 50-95 %, Grenache 0-30 %, Cinsault 0-20 %", 5, 8, 18, 25, ROUGE_RHONE_SUD),
@@ -330,6 +330,12 @@ object BaseAppellations {
         ap("Touraine", "Loire", ROUGE, "Gamay, Cabernet franc, Côt", 0, 1, 3, 5, ROUGE_LOIRE),
         ap("Touraine", "Loire", ROSE, "Gamay, Cabernet franc, Grolleau", 0, 0, 1, 2, ROSE_SEC),
         ap("Saumur", "Loire", ROUGE, "Cabernet franc", 1, 2, 5, 8, ROUGE_LOIRE),
+        ap("Saumur", "Loire", ROSE, "Cabernet franc, Cabernet sauvignon", 0, 0, 1, 2, ROSE_SEC),
+        ap("Touraine", "Loire", EFFERVESCENT, "Chenin blanc, Chardonnay, Cabernet franc", 0, 1, 2, 4, BULLES, "Touraine mousseux"),
+        ap("Meursault", "Bourgogne", ROUGE, PN, 3, 5, 12, 16, ROUGE_BOURGOGNE_GARDE),
+        ap("Nuits-Saint-Georges", "Bourgogne", BLANC, CH, 3, 5, 10, 15, BLANC_BOURGOGNE),
+        ap("Morey-Saint-Denis", "Bourgogne", BLANC, CH, 3, 5, 10, 15, BLANC_BOURGOGNE),
+        ap("Cabardès", "Languedoc", ROSE, "Merlot, Cabernet, Syrah, Grenache", 0, 0, 1, 2, ROSE_SEC),
         ap("Saumur", "Loire", EFFERVESCENT, "Chenin blanc, Chardonnay, Cabernet franc", 0, 1, 3, 5, BULLES, "Saumur brut"),
         ap("Vouvray", "Loire", EFFERVESCENT, "Chenin blanc", 0, 1, 4, 8, BULLES, "Vouvray pétillant", "Vouvray brut"),
         ap("Chinon", "Loire", BLANC, "Chenin blanc", 1, 2, 6, 10, BLANC_LOIRE_CHENIN),

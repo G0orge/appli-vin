@@ -36,13 +36,24 @@ data class BouteilleCave(
     /** Couleur affichée : celle corrigée à la main, sinon celle de l'appellation. */
     val couleur: Couleur? get() = couleurPerso ?: appellation?.couleur
 
-    fun conseil(anneeCourante: Int): ConseilGarde? =
-        if (boireDes != null && boireAvant != null) Garde.conseilFenetre(boireDes, boireAvant, anneeCourante)
-        else appellation?.let {
+    /**
+     * Garde de la bouteille : la fenêtre saisie par l'utilisateur passe avant celle de l'appellation.
+     * S'il n'a saisi qu'une des deux années, l'autre vient de l'appellation.
+     */
+    fun conseil(anneeCourante: Int): ConseilGarde? {
+        val base = appellation?.let {
             Garde.conseil(it, millesime, anneeCourante,
                 Garde.facteurContenance(contenance) * (if (secondVin) Garde.FACTEUR_SECOND_VIN else 1.0) *
                     Millesimes.facteur(it, millesime))
         }
+        if (boireDes == null && boireAvant == null) return base
+        val des = boireDes ?: base?.boireAPartirDe ?: millesime ?: return base
+        val avant = boireAvant ?: base?.boireAvant?.let { fin ->
+            // Prête plus tard que prévu : on garde la même durée de vie.
+            if (fin > des) fin else des + (fin - (base.boireAPartirDe ?: fin))
+        } ?: return base
+        return Garde.conseilFenetre(minOf(des, avant), avant, anneeCourante)
+    }
 
     /** Qualité de l'année dans la région (grande année, année difficile…), si on la connaît. */
     val infoMillesime: Millesimes.Info? get() = appellation?.let { Millesimes.info(it, millesime) }

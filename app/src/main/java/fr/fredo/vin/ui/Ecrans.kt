@@ -67,6 +67,7 @@ import fr.fredo.vin.core.SortieCave
 import fr.fredo.vin.core.gout
 import fr.fredo.vin.core.robeAttendue
 import fr.fredo.vin.core.StatutGarde
+import fr.fredo.vin.core.aVerifier
 import fr.fredo.vin.core.cepagesReconnus
 import fr.fredo.vin.core.degreOuBase
 import fr.fredo.vin.core.nomAvecCuvee
@@ -840,6 +841,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     var couleurPerso by remember(fiche) { mutableStateOf(fiche.bouteille.couleurPerso) }
     var texteLu by remember(fiche) { mutableStateOf(fiche.bouteille.texteLu) }
     var autresNoms by remember(fiche) { mutableStateOf(fiche.autresNoms) }
+    var aVerifier by remember(fiche) { mutableStateOf(fiche.aVerifier) }
     var texteVisible by remember { mutableStateOf(false) }
     var confirmerSuppression by remember { mutableStateOf(false) }
     // Fiche verrouillée par défaut ; une nouvelle bouteille s'ouvre directement en édition pour vérifier la lecture.
@@ -860,6 +862,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             id.millesime?.let { millesime = it.toString() }
             if (id.texteLu.isNotBlank()) texteLu = id.texteLu
             autresNoms = id.autresNoms
+            aVerifier = id.aVerifier()
             vm.reidentificationAppliquee()
         }
     }
@@ -1001,6 +1004,10 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         }
 
         if (edition) {
+        aVerifier.phrase(couleurVin, degre, cepagesPerso)?.let {
+            Text(it, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)).padding(12.dp),
+                style = MaterialTheme.typography.bodySmall)
+        }
         OutlinedTextField(producteur, { producteur = it }, Modifier.fillMaxWidth(),
             label = { Text("Domaine / château / cuvée") }, singleLine = true)
         if (autresNoms.isNotEmpty()) {
@@ -1129,7 +1136,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(degre, { degre = it }, Modifier.weight(1f), singleLine = true, label = { Text("Degré (ex. 13,5 %)") })
                 }
-                Text("Ta fenêtre de garde (guide, caviste, RVF…) : remplace la garde type de l'appellation.",
+                Text("Ta fenêtre de garde (guide, caviste, RVF…) : remplace la garde type de l'appellation. Une seule des deux années suffit.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(boireDes, { boireDes = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f), singleLine = true,
