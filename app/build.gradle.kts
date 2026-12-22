@@ -33,8 +33,14 @@ android {
     }
 
     buildTypes {
+        // Version publiée : même clé que les versions précédentes, donc elle s'installe par-dessus sans toucher à la cave.
         release {
-            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Processeurs des téléphones Android ; x86 ne sert qu'aux émulateurs (-Pemulateur pour l'ajouter).
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") + if (hasProperty("emulateur")) listOf("x86_64") else emptyList() }
         }
     }
 

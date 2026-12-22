@@ -6,27 +6,68 @@ import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.MotifSortie
 import fr.fredo.vin.core.SortieCave
 import fr.fredo.vin.core.Garde
+import fr.fredo.vin.core.CopieCave
+import fr.fredo.vin.core.MotifCopie
+import fr.fredo.vin.core.VersionsCave
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
+import java.time.LocalDate
+import java.time.ZoneId
+import java.text.DateFormat
+import java.util.Date
+
+/** « 21 décembre 2026 à 10:12 », dans la langue du téléphone. */
+fun dateEtHeure(ms: Long): String {
+    val d = Date(ms)
+    return "${DateFormat.getDateInstance(DateFormat.LONG).format(d)} à ${DateFormat.getTimeInstance(DateFormat.SHORT).format(d)}"
+}
 
 /** Enregistre la cave dans un fichier JSON privé de l'appli. */
 class DepotCave(context: Context) {
     private val fichier = File(context.filesDir, "cave.json")
 
+    /** [copie] : copie remise en place parce que la cave était illisible ; [perdue] : illisible, et aucune copie à remettre. */
+    class Chargement(val cave: List<BouteilleCave>, val copie: CopieCave? = null, val remise: Boolean = false, val perdue: Boolean = false)
+
+    /** Une version précédente que l'on peut remettre, avec le nombre de vins qu'elle contient. */
+    class Version(val copie: CopieCave, val vins: Int)
+
     /**
-     * Lit la cave. Si le fichier est abîmé, on en garde une copie (cave-illisible-….json) avant de renvoyer
-     * l'erreur : la prochaine sauvegarde ne pourra plus effacer les données pour de bon.
+     * Lit la cave. Si le fichier est abîmé, il est mis de côté (cave-illisible-….json) et la copie automatique
+     * la plus récente prend sa place. Une erreur d'accès au fichier est renvoyée telle quelle : rien n'est touché.
      */
-    fun charger(): List<BouteilleCave> {
-        if (!fichier.exists()) return emptyList()
-        return try {
-            depuisJson(fichier.readText())
-        } catch (e: Exception) {
-            runCatching { fichier.copyTo(File(fichier.parentFile, "cave-illisible-${System.currentTimeMillis()}.json")) }
-            throw e
+    @Synchronized
+    fun charger(): Chargement {
+        if (!fichier.exists()) return Chargement(emptyList())
+        val json = fichier.readText()
+        runCatching { depuisJson(json) }.onSuccess { return Chargement(it) }
+        fichier.copyTo(dans(VersionsCave.nom(MotifCopie.ILLISIBLE, System.currentTimeMillis())), overwrite = true)
+        for (nom in VersionsCave.aEssayer(noms())) {
+            val cave = runCatching { depuisJson(dans(nom).readText()) }.getOrNull() ?: continue
+            ecrire(versJson(cave))
+            effacerCopiesEnTrop()
+            return Chargement(cave, VersionsCave.lire(nom), remise = true)
         }
+        ecrire("[]")
+        effacerCopiesEnTrop()
+        return Chargement(emptyList(), perdue = true)
     }
+
+    /** Versions précédentes lisibles, de la plus récente à la plus ancienne. */
+    @Synchronized
+    fun versions(): List<Version> = VersionsCave.proposables(noms()).mapNotNull { c ->
+        runCatching { Version(c, depuisJson(dans(c.nom).readText()).size) }.getOrNull()
+    }
+
+    fun lireVersion(copie: CopieCave): List<BouteilleCave> = depuisJson(dans(copie.nom).readText())
+
+    private fun dans(nom: String) = File(fichier.parentFile, nom)
+
+    private fun noms(): List<String> = fichier.parentFile?.list()?.toList().orEmpty()
+
+    private fun effacerCopiesEnTrop() = VersionsCave.aEffacer(noms()).forEach { dans(it).delete() }
 
     /** Cave lue depuis son texte JSON (fichier de l'appli ou sauvegarde). */
     fun depuisJson(json: String): List<BouteilleCave> {
@@ -72,18 +113,35 @@ class DepotCave(context: Context) {
         }
     }
 
-    /** Copie de la cave actuelle (avant une restauration), au cas où on voudrait revenir en arrière. */
+    /** Copie de la cave actuelle, avant de la remplacer par une sauvegarde ou une version précédente. */
+    @Synchronized
     fun copieDeSecours() {
-        if (fichier.exists()) fichier.copyTo(File(fichier.parentFile, "cave-avant-restauration-${System.currentTimeMillis()}.json"))
+        if (!fichier.exists() || VersionsCave.estVide(fichier.readText())) return
+        fichier.copyTo(dans(VersionsCave.nom(MotifCopie.AVANT_RETOUR, System.currentTimeMillis())), overwrite = true)
+        effacerCopiesEnTrop()
+    }
+
+    /** Enregistre la cave, après avoir gardé son contenu précédent (et une copie par jour). */
+    @Synchronized
+    fun sauver(cave: List<BouteilleCave>) {
+        val actuel = if (fichier.exists()) fichier.readText() else null
+        if (VersionsCave.copieDuJourAFaire(noms(), debutDuJour(), actuel)) {
+            fichier.copyTo(dans(VersionsCave.nom(MotifCopie.JOUR, System.currentTimeMillis())), overwrite = true)
+            effacerCopiesEnTrop()
+        }
+        if (actuel != null && !VersionsCave.estVide(actuel)) fichier.copyTo(dans(VersionsCave.PRECEDENTE), overwrite = true)
+        ecrire(versJson(cave))
     }
 
     /** Écrit d'abord un fichier temporaire puis le renomme : un arrêt brutal ne laisse jamais une cave à moitié écrite. */
-    @Synchronized
-    fun sauver(cave: List<BouteilleCave>) {
-        val temp = File(fichier.parentFile, "cave.json.tmp")
-        temp.writeText(versJson(cave))
+    private fun ecrire(json: String) {
+        val temp = dans("cave.json.tmp")
+        FileOutputStream(temp).use { it.write(json.toByteArray()); it.fd.sync() }
         check(temp.renameTo(fichier)) { "Impossible d'enregistrer la cave" }
     }
+
+    private fun debutDuJour(): Long =
+        LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
     fun versJson(cave: List<BouteilleCave>): String {
         val tableau = JSONArray()

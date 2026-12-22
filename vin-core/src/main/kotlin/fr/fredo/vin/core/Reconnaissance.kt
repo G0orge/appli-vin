@@ -178,18 +178,40 @@ object Reconnaissance {
 
     fun trouverMillesime(lignes: List<String>, anneeCourante: Int): Int? {
         val candidats = mutableListOf<Int>()
+        var precedente = ""
         for (ligne in lignes) {
             val norm = Texte.normaliser(ligne)
             for (m in annee.findAll(norm)) {
                 val a = m.value.toInt()
                 if (a > anneeCourante) continue
-                if (avantAnneeAIgnorer.containsMatchIn(norm.substring(0, m.range.first))) continue
+                val avant = norm.substring(0, m.range.first)
+                if (avantAnneeAIgnorer.containsMatchIn(avant)) continue
+                if (annonceDateDeMise(avant)) continue
+                // Phrase coupée par la lecture : « Mis en bouteille en juin » puis « 2021 » à la ligne.
+                if (debutDeDate.matches(avant) && finDeDate.containsMatchIn("$precedente $avant") && annonceDateDeMise("$precedente $avant")) continue
                 candidats += a
             }
+            precedente = norm
         }
         if (candidats.isEmpty()) return null
         // Le millésime est en général l'année la plus récente (les dates de fondation sont plus anciennes).
         return candidats.max()
+    }
+
+    // Année de mise en bouteille ou de dégorgement : plus récente que le millésime, ce n'est pas lui.
+    // « Mis en bouteille au château 2018 » garde 2018 : il faut « en », « le », un mois ou un jour juste avant l'année.
+    private const val MOIS = "JANVIER|FEVRIER|MARS|AVRIL|MAI|JUIN|JUILLET|AOUT|SEPTEMBRE|OCTOBRE|NOVEMBRE|DECEMBRE"
+    // La lecture coupe souvent les mots (« boutei lle ») : la mention est cherchée sans tenir compte des espaces.
+    private val mention = Regex("(MISE?ENB[O0]UTE[I1L]{2,4}ES?|EMBOUTEILLEE?S?|DEGORGEE?S?|DEGORGEMENT)")
+    private val finDeDate = Regex("(^|\\s)(EN|LE|$MOIS|\\d{1,2})\\s*$")
+    private val finDeMois = Regex("($MOIS)$")
+    private val debutDeDate = Regex("(EN|LE|$MOIS|\\d{1,2}|\\s)*")
+
+    /** [avant] : texte normalisé qui précède une année. Vrai s'il annonce une date de mise en bouteille. */
+    private fun annonceDateDeMise(avant: String): Boolean {
+        val colle = avant.replace(" ", "")
+        val m = mention.findAll(colle).lastOrNull() ?: return false
+        return m.range.last == colle.lastIndex || finDeDate.containsMatchIn(avant) || finDeMois.containsMatchIn(colle)
     }
 
     private val misEnBouteille = Regex(
