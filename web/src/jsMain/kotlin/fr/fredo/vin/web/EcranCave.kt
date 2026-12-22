@@ -7,6 +7,7 @@ import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.RechercheInternet
 import fr.fredo.vin.core.StatutGarde
 import kotlinx.browser.document
+import kotlinx.browser.window
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 
@@ -19,7 +20,7 @@ fun ecranCave(contenu: HTMLElement) {
         boite.add("span", "recherche-icone") { innerHTML = Icones.LOUPE }
         val input = document.createElement("input") as HTMLInputElement
         input.type = "search"
-        input.placeholder = "Chercher un vin, un domaine…"
+        input.placeholder = "Chercher dans ma cave"
         input.value = App.recherche
         boite.appendChild(input)
         val filtreActif = App.classement != Cave.Classement.URGENCE || App.couleurFiltre != null
@@ -57,8 +58,20 @@ fun ecranCave(contenu: HTMLElement) {
             bouton("Restaurer une sauvegarde", "btn") { App.restaurer() }
         }
     }
-    // Bouton flottant, toujours visible en bas à droite.
+    // Bouton flottant en bas à droite. Il s'efface quand on descend dans la liste, pour ne pas couvrir + et −.
     contenu.add("button", "fab") {
+        val bouton = this
+        var avant = window.scrollY
+        lateinit var defilement: (org.w3c.dom.events.Event) -> Unit
+        defilement = {
+            val y = window.scrollY
+            when {
+                !document.body!!.contains(bouton) -> window.removeEventListener("scroll", defilement)
+                y < 40 || y < avant - 6 -> { bouton.classList.remove("efface"); avant = y }
+                y > avant + 6 -> { bouton.classList.add("efface"); avant = y }
+            }
+        }
+        window.addEventListener("scroll", defilement)
         setAttribute("type", "button")
         innerHTML = Icones.PLUS
         add("span", null, "Ajouter")
@@ -116,6 +129,10 @@ private fun listeCave(zone: HTMLElement) {
             }
         }
         zone.add("div", "puces") {
+            puce("Grandes cartes", !Reglages.vueCompacte) { Reglages.vueCompacte = false; App.rafraichir() }
+            puce("Vue compacte", Reglages.vueCompacte) { Reglages.vueCompacte = true; App.rafraichir() }
+        }
+        zone.add("div", "puces") {
             puce("Toutes", App.couleurFiltre == null) { App.couleurFiltre = null; App.rafraichir() }
             Couleur.entries.forEach { c ->
                 puce(c.libelle, App.couleurFiltre == c, fondCouleurVin(c), couleurForteVin(c)) {
@@ -126,7 +143,21 @@ private fun listeCave(zone: HTMLElement) {
     }
     Cave.grouper(affiches, App.classement, annee, App.couleurFiltre).forEach { (titre, bouteilles) ->
         zone.add("h2", "groupe", titre.uppercase())
-        bouteilles.forEach { ligneCave(zone, it) }
+        bouteilles.forEach { if (Reglages.vueCompacte) ligneCompacte(zone, it) else ligneCave(zone, it) }
+    }
+}
+
+/** Une ligne par vin, pour parcourir une grande cave ; tout le reste est dans la fiche. */
+private fun ligneCompacte(parent: HTMLElement, b: BouteilleCave) {
+    parent.add("article", if (b.quantite == 0) "vin-court compact epuise" else "vin-court compact") {
+        style.borderLeftColor = couleurForteVin(b.couleur)
+        add("div", "vin-texte") {
+            add("div", "gras une-ligne", b.titre)
+            add("div", "petit discret une-ligne", listOfNotNull(b.appellation?.nom, b.millesime?.toString()).joinToString(" · "))
+        }
+        b.conseil(App.annee)?.let { pastille(it.statut, it.anneesAAttendre) }
+        add("b", "quantite-court", "× ${b.quantite}")
+        ouvrable(b.titre) { App.ouvrir(b) }
     }
 }
 
@@ -146,6 +177,7 @@ private fun ligneCave(parent: HTMLElement, b: BouteilleCave) {
         }
     }
     corps.add("div", "vin-texte") {
+        ouvrable(listOfNotNull(b.titre, b.appellation?.libelle, b.millesime?.toString()).joinToString(", ")) { App.ouvrir(b) }
         val ap = b.appellation
         if (b.producteur.isNotBlank()) add("div", "vin-domaine", b.producteur)
         add("div", "vin-titre", ap?.let { "${it.nom} ${b.couleur?.libelle?.lowercase().orEmpty()}".trim() } ?: b.titre)
@@ -167,13 +199,11 @@ private fun ligneCave(parent: HTMLElement, b: BouteilleCave) {
     }
     // Compteur en colonne étroite (+ / nombre / −).
     corps.add("div", "compteur") {
-        bouton("+", "compteur-btn") { App.changerQuantite(b.id, +1) }
+        boutonCompteur("+", "Ajouter une bouteille") { App.changerQuantite(b.id, +1) }
         add("b", null, "${b.quantite}")
-        add("button", "compteur-btn", "−") {
-            setAttribute("type", "button")
-            if (b.quantite == 0) setAttribute("disabled", "")
-            // « − » : on sort une bouteille (bue, offerte…) ; une simple correction du nombre reste possible.
-            clic { dialogueSortie(b, corriger = { App.changerQuantite(b.id, -1) }) }
+        // « − » : on sort une bouteille (bue, offerte…) ; une simple correction du nombre reste possible.
+        boutonCompteur("−", "Sortir une bouteille", actif = b.quantite > 0) {
+            dialogueSortie(b, corriger = { App.changerQuantite(b.id, -1) })
         }
     }
 }

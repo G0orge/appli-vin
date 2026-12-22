@@ -139,6 +139,15 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------ Sauvegarde de la cave (fichier .zip choisi par l'utilisateur)
 
     private val preferences = app.getSharedPreferences("reglages", android.content.Context.MODE_PRIVATE)
+
+    /** Ma cave sur une ligne par vin, au choix ; retenu d'une ouverture à l'autre. */
+    var vueCompacte by mutableStateOf(preferences.getBoolean("vueCompacte", false))
+        private set
+
+    fun choisirVueCompacte(compacte: Boolean) {
+        vueCompacte = compacte
+        preferences.edit().putBoolean("vueCompacte", compacte).apply()
+    }
     private val _derniereSauvegarde = MutableStateFlow(preferences.getLong("derniereSauvegarde", 0L).takeIf { it > 0 })
     /** Date (en millisecondes) de la dernière sauvegarde réussie, null s'il n'y en a jamais eu. */
     val derniereSauvegarde: StateFlow<Long?> = _derniereSauvegarde

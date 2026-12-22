@@ -162,19 +162,20 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
     val blob = f.photoChoisie ?: f.jpeg
     if (blob != null) montrer(URL.createObjectURL(blob)) else portee.launch { montrer(Photos.url(f.bouteille.photo)) }
 
-    if (!f.edition) {
-        contenu.add("div", "fiche-entete") {
-            add("div") {
-                add("h2", null, f.producteur.ifBlank { f.appellation?.nom ?: "Vin sans nom" })
-                add("p", null, listOfNotNull(f.appellation?.libelle, f.annee?.toString()).joinToString(" · "))
-                add("p", "petit", "${f.quantite} ${pluriel(f.quantite, "bouteille")} en cave")
-            }
-            f.noteSur100.toIntOrNull()?.let { noteSur100(it, grande = true) }
-        }
-        if (f.bouteille.quantite > 0) contenu.bouton("Sortir une bouteille de la cave", "btn plein large") { dialogueSortie(f.bouteille) }
-    } else {
+    if (f.edition) {
         edition(contenu, f)
+        texteLu(contenu, f)
+        return
     }
+    contenu.add("div", "fiche-entete") {
+        add("div") {
+            add("h2", null, f.producteur.ifBlank { f.appellation?.nom ?: "Vin sans nom" })
+            add("p", null, listOfNotNull(f.appellation?.libelle, f.annee?.toString()).joinToString(" · "))
+            add("p", "petit", "${f.quantite} ${pluriel(f.quantite, "bouteille")} en cave")
+        }
+        f.noteSur100.toIntOrNull()?.let { noteSur100(it, grande = true) }
+    }
+    if (f.bouteille.quantite > 0) contenu.bouton("Sortir une bouteille de la cave", "btn plein large") { dialogueSortie(f.bouteille) }
 
     // Exactement le calcul de la cave (BouteilleCave.conseil), appliqué à la fiche telle qu'elle est saisie.
     val enCours = f.aEnregistrer()
@@ -186,7 +187,7 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
     }
     conseil?.let { courbeApogee(contenu, it, f.annee ?: enCours.boireDes ?: annee, annee) }
 
-    if (!f.edition) carteDegustations(contenu, f.bouteille)
+    carteDegustations(contenu, f.bouteille)
 
     // ---- Rubriques repliables, sur le modèle des fiches de vin des guides.
     val ap = f.appellation
@@ -200,11 +201,11 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
             conseil?.let { add("p", "petit", it.explication) }
         } else add("p", "petit", "Choisis l'appellation pour obtenir la description.")
         add("h4", null, "La vinification")
-        champOuTexte(f.edition, f.vinification, "Ex. vendanges manuelles, élevage 12 mois en fût…") { f.vinification = it }
+        texteOuVide(f.vinification)
         add("h4", null, "Récompenses")
-        champOuTexte(f.edition, f.recompenses, "Ex. 94/100 RVF, 1 étoile Guide RVF…") { f.recompenses = it }
+        texteOuVide(f.recompenses)
         add("h4", null, "Note perso")
-        champOuTexte(f.edition, f.note, "Emplacement en cave, prix, occasion…") { f.note = it }
+        texteOuVide(f.note)
     }
 
     contenu.carte("La fiche technique", ouverteAuDepart = true) {
@@ -230,16 +231,6 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
                 add("span", "technique-libelle", "• $l")
                 add("span", null, v)
             }
-        }
-        if (f.edition) {
-            add("p", "etiquette", "À compléter :")
-            champ("Degré (ex. 13,5 %)", f.degre) { f.degre = it }
-            add("p", "petit discret", "Ta fenêtre de garde (guide, caviste, RVF…) : remplace la garde type de l'appellation. Une seule des deux années suffit.")
-            add("div", "deux-champs") {
-                champ("Prêt dès (année)", f.boireDes, numerique = true, surFin = { App.rafraichir() }) { f.boireDes = it.filter(Char::isDigit).take(4) }
-                champ("À boire avant", f.boireAvant, numerique = true, surFin = { App.rafraichir() }) { f.boireAvant = it.filter(Char::isDigit).take(4) }
-            }
-            champ("Cépages exacts de ma bouteille (facultatif)", f.cepagesPerso) { f.cepagesPerso = it }
         }
     }
 
@@ -273,23 +264,11 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
     val dejaNote = Domaines.infosConnues(App.cave, ceVin)
     contenu.carte("Le domaine", ouverteAuDepart = false) {
         add("p", "gras", f.producteur.ifBlank { "Domaine non renseigné" })
-        var reprendre: HTMLElement? = null
-        if (!f.edition && f.notesDomaine.isBlank() && dejaNote != null) {
+        if (f.notesDomaine.isBlank() && dejaNote != null) {
             // Rien de noté sur ce vin, mais le domaine est déjà décrit sur un autre de ses vins.
             add("p", null, dejaNote.notesDomaine)
             add("p", "petit discret", "Noté sur « ${libelleVin(dejaNote)} »")
-        } else {
-            champOuTexte(f.edition, f.notesDomaine, "Ce que tu sais du domaine : terroir, vigneron, étoiles…") {
-                f.notesDomaine = it
-                // Le bouton « Reprendre » n'a de sens que tant que rien n'est saisi.
-                reprendre?.style?.display = if (it.isBlank()) "" else "none"
-            }
-        }
-        if (f.edition && f.notesDomaine.isBlank() && dejaNote != null) {
-            reprendre = bouton("Reprendre les infos notées sur « ${libelleVin(dejaNote)} »", "btn large") {
-                f.notesDomaine = dejaNote.notesDomaine; App.rafraichir()
-            }
-        }
+        } else texteOuVide(f.notesDomaine)
         if (autresDuDomaine.isNotEmpty()) {
             add("p", "petit discret", "Autres vins du domaine dans ta cave")
             autresDuDomaine.forEach { add("p", "petit", "• ${libelleVin(it)}") }
@@ -320,97 +299,144 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
         }
     }
 
-    if (f.edition) {
-        contenu.bouton("Annuler les modifications", "btn large") {
-            if (f.nouvelle) App.allerALaCave() else App.aller(Ecran.Fiche(EtatFiche(f.bouteille, nouvelle = false)))
-        }
-        if (!f.nouvelle) contenu.bouton("Retirer de la cave", "btn texte danger large") {
-            dialogue("Retirer ce vin ?", "La fiche et la photo seront supprimées. Pour noter une bouteille bue, utilise plutôt « − ».") { fermer ->
-                bouton("Retirer", "btn plein danger") { fermer(); App.supprimer(f.bouteille) }
-                bouton("Annuler", "btn texte") { fermer() }
-            }
-        }
-    } else {
-        contenu.bouton("Modifier la fiche", "btn large") { f.edition = true; App.rafraichir() }
-    }
-    if (f.texteLu.isNotBlank()) {
-        val texte = h("p", "petit texte-lu", f.texteLu) { if (!f.texteVisible) style.display = "none" }
-        contenu.bouton(if (f.texteVisible) "Masquer le texte lu" else "Voir le texte lu sur l'étiquette", "btn texte") {
-            f.texteVisible = !f.texteVisible; App.rafraichir()
-        }
-        contenu.appendChild(texte)
-    }
+    contenu.bouton("Modifier la fiche", "btn large") { f.edition = true; App.rafraichir() }
+    texteLu(contenu, f)
 }
 
+private fun texteLu(contenu: HTMLElement, f: EtatFiche) {
+    if (f.texteLu.isBlank()) return
+    contenu.bouton(if (f.texteVisible) "Masquer le texte lu" else "Voir le texte lu sur l'étiquette", "btn texte") {
+        f.texteVisible = !f.texteVisible; App.rafraichir()
+    }
+    if (f.texteVisible) contenu.add("p", "petit texte-lu", f.texteLu)
+}
+
+/** Formulaire court, en quatre blocs : le vin, la garde, mes notes, et le reste replié. */
 private fun edition(contenu: HTMLElement, f: EtatFiche) {
-    contenu.add("p", "bandeau-edition", "Mode édition : rien n'est enregistré tant que tu n'as pas touché « Enregistrer ».")
-    contenu.add("h4", null, "Photo")
-    contenu.add("div", "puces") {
+    contenu.add("div", "puces centrees") {
         puce("Reprendre la photo", false) { App.choisirPhoto(true) { nouvellePhoto(f, it) } }
         puce("Photothèque", false) { App.choisirPhoto(false) { nouvellePhoto(f, it) } }
-        if (f.photoChoisie != null) puce("↩ Photo d'origine", false) { f.photoChoisie = null; App.rafraichir() }
-    }
-    f.info?.let { contenu.add("p", "erreur", it) }
-    contenu.bouton(if (f.lectureEnCours) "Lecture en cours…" else "Relancer l'identification", "btn large") {
-        if (f.lectureEnCours) return@bouton
-        dialogue("Relancer l'identification",
-            "Le domaine, l'appellation, la couleur et le millésime seront relus. Tu pourras encore corriger avant d'enregistrer.") { fermer ->
-            bouton("Nouvelle photo de l'étiquette", "btn plein large") { fermer(); App.choisirPhoto(true) { reidentifier(f, it) } }
-            bouton("Depuis une photo", "btn large") { fermer(); App.choisirPhoto(false) { reidentifier(f, it) } }
-            bouton("↻  Relire l'étiquette déjà scannée", "btn large") { fermer(); reidentifier(f, null) }
-            bouton("Annuler", "btn texte") { fermer() }
+        if (f.photoChoisie != null) puce("Photo d'origine", false) { f.photoChoisie = null; App.rafraichir() }
+        puce(if (f.lectureEnCours) "Lecture en cours…" else "Relancer l'identification", false) {
+            if (!f.lectureEnCours) choisirRelecture(f)
         }
     }
+    f.info?.let { contenu.add("p", "erreur", it) }
     if (f.nouvelle && f.jpeg != null) {
         contenu.add("p", null, if (f.appellation == null) "Je n'ai pas reconnu l'appellation. Choisis-la ci-dessous."
             else "Vérifie ce que j'ai lu et corrige si besoin.")
     }
     f.aVerifier.phrase(f.couleurVin, f.degre, f.cepagesPerso)?.let { contenu.add("p", "bandeau-edition", it) }
-    contenu.champ("Domaine / château / cuvée", f.producteur) { f.producteur = it }
-    if (f.autresNoms.isNotEmpty()) {
-        contenu.add("p", "petit", "Autres noms lus sur l'étiquette (touche pour choisir) :")
-        contenu.add("div", "puces") { f.autresNoms.forEach { nom -> puce(nom, false) { f.producteur = nom; App.rafraichir() } } }
-    }
-    choixAppellation(contenu, f.appellation) { f.appellation = it; f.couleurPerso = null; App.rafraichir() }
-    contenu.add("h4", null, "Couleur")
-    contenu.add("div", "puces") {
-        Couleur.entries.forEach { c ->
-            puce(c.libelle, f.couleurVin == c, fondCouleurVin(c), couleurForteVin(c)) {
-                // Même appellation dans la bonne couleur si elle existe (garde et accords justes),
-                // sinon on garde l'appellation et on corrige seulement la couleur.
-                val variante = f.appellation?.let { BaseAppellations.enCouleur(it, c) }
-                if (variante != null) { f.appellation = variante; f.couleurPerso = null }
-                else f.couleurPerso = if (f.appellation?.couleur == c) null else c
-                App.rafraichir()
+
+    contenu.carte("Le vin") {
+        champ("Domaine / château / cuvée", f.producteur) { f.producteur = it }
+        if (f.autresNoms.isNotEmpty()) {
+            add("p", "petit", "Autres noms lus sur l'étiquette (touche pour choisir) :")
+            add("div", "puces") { f.autresNoms.forEach { nom -> puce(nom, false) { f.producteur = nom; App.rafraichir() } } }
+        }
+        choixAppellation(this, f.appellation) { f.appellation = it; f.couleurPerso = null; App.rafraichir() }
+        add("p", "champ-libelle", "Couleur")
+        add("div", "puces") {
+            Couleur.entries.forEach { c ->
+                puce(c.libelle, f.couleurVin == c, fondCouleurVin(c), couleurForteVin(c)) {
+                    // Même appellation dans la bonne couleur si elle existe (garde et accords justes),
+                    // sinon on garde l'appellation et on corrige seulement la couleur.
+                    val variante = f.appellation?.let { BaseAppellations.enCouleur(it, c) }
+                    if (variante != null) { f.appellation = variante; f.couleurPerso = null }
+                    else f.couleurPerso = if (f.appellation?.couleur == c) null else c
+                    App.rafraichir()
+                }
+            }
+        }
+        champ("Millésime", f.millesime, numerique = true, surFin = { App.rafraichir() }) { f.millesime = it.filter(Char::isDigit).take(4) }
+        add("div", "quantite") {
+            add("span", null, "Nombre de bouteilles")
+            boutonCompteur("−", "Une bouteille de moins") { if (f.quantite > 0) f.quantite--; App.rafraichir() }
+            add("b", null, "${f.quantite}")
+            boutonCompteur("+", "Une bouteille de plus") { f.quantite++; App.rafraichir() }
+        }
+        add("p", "champ-libelle", "Contenant")
+        add("div", "puces") {
+            Garde.contenances.sortedBy { it != "75 cl" }.forEach { c ->
+                puce(if (c == "75 cl") c else "$c · ${Garde.nomContenance(c)}", f.contenance == c) { f.contenance = c; App.rafraichir() }
             }
         }
     }
-    contenu.champ("Millésime", f.millesime, numerique = true, surFin = { App.rafraichir() }) { f.millesime = it.filter(Char::isDigit).take(4) }
-    contenu.add("div", "quantite") {
-        add("span", null, "Nombre de bouteilles")
-        bouton("−", "compteur-btn") { if (f.quantite > 0) f.quantite--; App.rafraichir() }
-        add("b", null, "${f.quantite}")
-        bouton("+", "compteur-btn") { f.quantite++; App.rafraichir() }
-    }
-    contenu.add("div", "puces") {
-        puce(if (f.secondVin) "✓ Second vin du château (garde plus courte)" else "Second vin du château ?", f.secondVin) {
-            f.secondVin = !f.secondVin; App.rafraichir()
-        }
-    }
-    contenu.champ("Ma note (sur 100)", f.noteSur100, numerique = true) { s ->
-        f.noteSur100 = s.filter(Char::isDigit).take(3).let { t -> if ((t.toIntOrNull() ?: 0) > 100) "100" else t }
-    }
-    contenu.add("p", "petit discret", "Les vins bien notés sont proposés en premier dans Mets & vins.")
-    contenu.add("h4", null, "Contenant")
-    contenu.add("div", "puces") {
-        Garde.contenances.forEach { c ->
-            puce(if (c == "75 cl") c else "$c · ${Garde.nomContenance(c)}", f.contenance == c) { f.contenance = c; App.rafraichir() }
-        }
-    }
-    if (f.contenance != "75 cl" && f.contenance in Garde.contenances) {
+
+    contenu.carte("La garde") {
+        val c = f.aEnregistrer().conseil(App.annee)
+        add("p", null, if (c?.boireAPartirDe != null && c.boireAvant != null)
+            "À boire de ${c.boireAPartirDe} à ${c.boireAvant}, idéalement ${c.apogee?.first}–${c.apogee?.last}."
+        else "Choisis l'appellation et le millésime pour obtenir une estimation.")
         val fc = Garde.facteurContenance(f.contenance)
-        contenu.add("p", "petit discret", if (fc > 1) "Un grand format vieillit plus lentement : la garde est allongée."
-            else if (fc < 1) "Une petite bouteille évolue plus vite : la garde est raccourcie." else "")
+        if (f.contenance in Garde.contenances && fc != 1.0) add("p", "petit discret",
+            if (fc > 1) "Un grand format vieillit plus lentement : la garde est allongée."
+            else "Une petite bouteille évolue plus vite : la garde est raccourcie.")
+        add("div", "puces") {
+            puce(if (f.secondVin) "✓ Second vin du château (garde plus courte)" else "Second vin du château ?", f.secondVin) {
+                f.secondVin = !f.secondVin; App.rafraichir()
+            }
+        }
+        add("p", "petit discret", "Une autre date en tête (guide, caviste, RVF…) ? Elle remplace l'estimation. Une seule des deux années suffit.")
+        add("div", "deux-champs") {
+            champ("Prêt dès (année)", f.boireDes, numerique = true, surFin = { App.rafraichir() }) { f.boireDes = it.filter(Char::isDigit).take(4) }
+            champ("À boire avant", f.boireAvant, numerique = true, surFin = { App.rafraichir() }) { f.boireAvant = it.filter(Char::isDigit).take(4) }
+        }
+    }
+
+    contenu.carte("Mes notes") {
+        champ("Ma note (sur 100)", f.noteSur100, numerique = true) { s ->
+            f.noteSur100 = s.filter(Char::isDigit).take(3).let { t -> if ((t.toIntOrNull() ?: 0) > 100) "100" else t }
+        }
+        zoneLibelle("Note perso", f.note, "Emplacement en cave, occasion…") { f.note = it }
+    }
+
+    // Ouvert d'office quand le degré ou les cépages viennent de la base : c'est là qu'ils se corrigent.
+    val aCorriger = f.aVerifier.phrase(null, f.degre, f.cepagesPerso) != null
+    contenu.carte("Plus de détails", ouverteAuDepart = aCorriger) {
+        champ("Degré (ex. 13,5 %)", f.degre) { f.degre = it }
+        champ("Cépages exacts de ma bouteille", f.cepagesPerso) { f.cepagesPerso = it }
+        zoneLibelle("Vinification", f.vinification, "Ex. vendanges manuelles, élevage 12 mois en fût…") { f.vinification = it }
+        zoneLibelle("Récompenses", f.recompenses, "Ex. 94/100 RVF, 1 étoile Guide RVF…") { f.recompenses = it }
+        var reprendre: HTMLElement? = null
+        zoneLibelle("Le domaine", f.notesDomaine, "Ce que tu sais du domaine : terroir, vigneron, étoiles…") {
+            f.notesDomaine = it
+            // Le bouton « Reprendre » n'a de sens que tant que rien n'est saisi.
+            reprendre?.style?.display = if (it.isBlank()) "" else "none"
+        }
+        val dejaNote = Domaines.infosConnues(App.cave, f.bouteille.copy(producteur = f.producteur))
+        if (f.notesDomaine.isBlank() && dejaNote != null) {
+            reprendre = bouton("Reprendre les infos notées sur « ${libelleVin(dejaNote)} »", "btn large") {
+                f.notesDomaine = dejaNote.notesDomaine; App.rafraichir()
+            }
+        }
+    }
+
+    contenu.bouton("Annuler les modifications", "btn large") {
+        if (f.nouvelle) App.allerALaCave() else App.aller(Ecran.Fiche(EtatFiche(f.bouteille, nouvelle = false)))
+    }
+    if (!f.nouvelle) contenu.bouton("Retirer de la cave", "btn texte danger large") {
+        dialogue("Retirer ce vin ?", "La fiche et la photo seront supprimées. Pour noter une bouteille bue, utilise plutôt « − ».") { fermer ->
+            bouton("Retirer", "btn plein danger") { fermer(); App.supprimer(f.bouteille) }
+            bouton("Annuler", "btn texte") { fermer() }
+        }
+    }
+}
+
+private fun choisirRelecture(f: EtatFiche) {
+    dialogue("Relancer l'identification",
+        "Le domaine, l'appellation, la couleur et le millésime seront relus. Tu pourras encore corriger avant d'enregistrer.") { fermer ->
+        bouton("Nouvelle photo de l'étiquette", "btn plein large") { fermer(); App.choisirPhoto(true) { reidentifier(f, it) } }
+        bouton("Depuis une photo", "btn large") { fermer(); App.choisirPhoto(false) { reidentifier(f, it) } }
+        bouton("↻  Relire l'étiquette déjà scannée", "btn large") { fermer(); reidentifier(f, null) }
+        bouton("Annuler", "btn texte") { fermer() }
+    }
+}
+
+private fun HTMLElement.zoneLibelle(libelle: String, valeur: String, exemple: String, change: (String) -> Unit) {
+    add("label", "champ") {
+        add("span", "champ-libelle", libelle)
+        zoneTexte(valeur, exemple, change)
     }
 }
 
@@ -480,12 +506,8 @@ private fun choixAppellation(parent: HTMLElement, actuelle: Appellation?, choix:
 private fun libelleVin(b: BouteilleCave): String =
     listOfNotNull(b.titre, b.appellation?.libelle, b.millesime?.toString()).joinToString(" · ")
 
-private fun HTMLElement.champOuTexte(edition: Boolean, valeur: String, exemple: String, change: (String) -> Unit) {
-    when {
-        edition -> zoneTexte(valeur, exemple, change)
-        valeur.isNotBlank() -> add("p", null, valeur)
-        else -> add("p", "petit discret", "Non renseigné")
-    }
+private fun HTMLElement.texteOuVide(valeur: String) {
+    if (valeur.isNotBlank()) add("p", null, valeur) else add("p", "petit discret", "Non renseigné")
 }
 
 /** Réponse à la question principale, toujours visible : faut-il l'ouvrir ou attendre ? */

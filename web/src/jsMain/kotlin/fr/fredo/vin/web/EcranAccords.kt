@@ -18,7 +18,7 @@ fun ecranAccords(contenu: HTMLElement) {
     // En-tête épuré : grand titre à empattements, filet doré, recherche arrondie (comme sur Android).
     val tete = contenu.add("div", "tete-accords")
     tete.add("span", "filet")
-    tete.add("h2", "serif titre-accords", "Quel vin pour votre plat ?")
+    tete.add("h2", "serif titre-accords", "Quel vin pour ton plat ?")
     val boite = tete.add("label", "recherche haute")
     boite.add("span", "recherche-icone") { innerHTML = Icones.LOUPE }
     val input = document.createElement("input") as HTMLInputElement
@@ -26,7 +26,7 @@ fun ecranAccords(contenu: HTMLElement) {
     input.placeholder = "Un plat, un ingrédient : gigot, huîtres…"
     input.value = App.plat
     boite.appendChild(input)
-    val zone = contenu.add("div")
+    val zone = contenu.add("div", "pile")
     fun remplir() { zone.vider(); resultats(zone, input) }
     input.addEventListener("input", { App.plat = input.value; remplir() })
     remplir()
@@ -101,7 +101,7 @@ private fun resultats(zone: HTMLElement, input: HTMLInputElement) {
                 }
             }
             add("b", "quantite-court", "× ${b.quantite}")
-            clic { App.ouvrir(b, depuis = Ecran.Accords) }
+            ouvrable(b.titre) { App.ouvrir(b, depuis = Ecran.Accords) }
         }
     }
     zone.add("h3", "section", "Les vins conseillés")

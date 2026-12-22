@@ -4,6 +4,7 @@ package fr.fredo.vin.web
 @JsNonModule
 private external object Sentry {
     fun init(options: dynamic)
+    fun captureMessage(message: String)
 }
 
 /**
@@ -20,6 +21,8 @@ object Plantages {
             o.sendDefaultPii = false
             o.environment = if (kotlinx.browser.window.location.hostname == "g0orge.github.io") "production" else "essai"
             Sentry.init(o)
+            // Adresse ouverte avec « ?test-rapport » : envoie un message d'essai, pour vérifier que les rapports arrivent.
+            if (kotlinx.browser.window.location.search == "?test-rapport") Sentry.captureMessage("Essai d'envoi depuis le téléphone")
         }
     }
 }

@@ -109,19 +109,29 @@ fun HTMLElement.carte(titre: String, ouverteAuDepart: Boolean? = null, fond: Str
     val corps = c.add("div", "carte-corps")
     corps.contenu()
     if (!ouverte) corps.style.display = "none"
-    entete.clic {
+    entete.setAttribute("role", "button"); entete.setAttribute("tabindex", "0")
+    entete.setAttribute("aria-expanded", "$ouverte")
+    signe.setAttribute("aria-hidden", "true")
+    val basculer = {
         val o = corps.style.display == "none"
         cartesOuvertes[titre] = o
         corps.style.display = if (o) "" else "none"
         signe.textContent = if (o) "−" else "+"
+        entete.setAttribute("aria-expanded", "$o")
     }
+    entete.clic(basculer)
+    entete.surEntree(basculer)
 }
+
+/** Couleurs de vin trop claires pour un texte blanc. */
+private val teintesClaires = Couleur.entries.filter { it != Couleur.ROUGE }.map(::couleurForteVin)
 
 /** Pastille de choix (filtres, couleurs, contenants). */
 fun HTMLElement.puce(texte: String, choisie: Boolean, fond: String? = null, fondChoisi: String = ENCRE, action: () -> Unit): HTMLElement =
     add("button", if (choisie) "puce choisie" else "puce", texte) {
         setAttribute("type", "button")
-        if (choisie) style.background = fondChoisi else if (fond != null) style.background = fond
+        setAttribute("aria-pressed", "$choisie")
+        if (choisie) { style.background = fondChoisi; if (fondChoisi in teintesClaires) style.color = ENCRE } else if (fond != null) style.background = fond
         clic(action)
     }
 
@@ -130,18 +140,44 @@ fun HTMLElement.puce(texte: String, choisie: Boolean, fond: String? = null, fond
 /** Fenêtre par-dessus l'écran (jamais alert(), qui bloque tout sur iPhone). */
 fun dialogue(titre: String, texte: String? = null, contenu: HTMLElement.(fermer: () -> Unit) -> Unit) {
     val voile = h("div", "voile")
-    val fermer = { voile.remove() }
-    val boite = voile.add("div", "dialogue")
+    val avant = document.activeElement as? HTMLElement
+    // Au clavier : Échap ferme, Tab reste dans la fenêtre.
+    lateinit var clavier: (org.w3c.dom.events.Event) -> Unit
+    val fermer = {
+        voile.remove()
+        document.removeEventListener("keydown", clavier)
+        if (avant != null && document.body!!.contains(avant)) avant.focus()
+    }
+    val boite = voile.add("div", "dialogue") {
+        setAttribute("role", "dialog"); setAttribute("aria-modal", "true"); setAttribute("aria-label", titre); setAttribute("tabindex", "-1")
+    }
+    clavier = { ev ->
+        if (!document.body!!.contains(voile)) document.removeEventListener("keydown", clavier)
+        else when (ev.asDynamic().key as String) {
+            "Escape" -> fermer()
+            "Tab" -> {
+                val cibles = boite.querySelectorAll("button, input, textarea, a[href]")
+                val premier = cibles.item(0) as? HTMLElement
+                val dernier = cibles.item(cibles.length - 1) as? HTMLElement
+                val arriere = ev.asDynamic().shiftKey as Boolean
+                val actif = document.activeElement
+                if (arriere && (actif == premier || actif == boite)) { ev.preventDefault(); dernier?.focus() }
+                else if (!arriere && actif == dernier) { ev.preventDefault(); premier?.focus() }
+            }
+        }
+    }
+    document.addEventListener("keydown", clavier)
     boite.addEventListener("click", { it.stopPropagation() })
     boite.add("h2", null, titre)
     if (texte != null) boite.add("p", null, texte)
     boite.add("div", "dialogue-boutons").contenu(fermer)
     voile.addEventListener("click", { fermer() })
     document.body!!.appendChild(voile)
+    boite.focus()
 }
 
 fun annoncer(texte: String) {
-    val t = h("div", "toast", texte)
+    val t = h("div", "toast", texte) { setAttribute("role", "status") }
     document.body!!.appendChild(t)
     window.setTimeout({ t.classList.add("visible") }, 10)
     window.setTimeout({ t.classList.remove("visible"); window.setTimeout({ t.remove() }, 400) }, 3500)

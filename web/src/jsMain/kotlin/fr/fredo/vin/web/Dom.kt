@@ -25,6 +25,25 @@ fun HTMLElement.clic(action: () -> Unit) {
 fun HTMLElement.bouton(texte: String, cls: String = "btn", action: () -> Unit): HTMLElement =
     add("button", cls, texte) { setAttribute("type", "button"); clic(action) }
 
+/** Bouton rond « + » ou « − », avec un nom pour les lecteurs d'écran. */
+fun HTMLElement.boutonCompteur(signe: String, nom: String, actif: Boolean = true, action: () -> Unit): HTMLElement =
+    bouton(signe, "compteur-btn", action).apply {
+        setAttribute("aria-label", nom)
+        if (!actif) setAttribute("disabled", "")
+    }
+
+/** Rend une carte utilisable au clavier et par un lecteur d'écran, comme un bouton. */
+fun HTMLElement.ouvrable(nom: String, action: () -> Unit) {
+    clic(action)
+    setAttribute("tabindex", "0"); setAttribute("role", "button"); setAttribute("aria-label", nom)
+    surEntree(action)
+}
+
+fun HTMLElement.surEntree(action: () -> Unit) = addEventListener("keydown", { ev ->
+    val touche = ev.asDynamic().key as String
+    if (ev.target == this && (touche == "Enter" || touche == " ")) { ev.preventDefault(); action() }
+})
+
 fun HTMLElement.vider(): HTMLElement { while (firstChild != null) removeChild(firstChild!!); return this }
 
 /** Champ de texte d'une ligne ; [surSaisie] à chaque frappe, [surFin] quand on quitte le champ. */

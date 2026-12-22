@@ -44,7 +44,7 @@ fun BarreOnglets(ecran: Ecran, vm: VinViewModel) {
                 label = { Text(o.libelle, fontWeight = if (actif) FontWeight.ExtraBold else FontWeight.Medium) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = Encre, selectedTextColor = Encre, indicatorColor = Color(0xFFEFE6E0),
-                    unselectedIconColor = Encre.copy(alpha = 0.55f), unselectedTextColor = Encre.copy(alpha = 0.55f),
+                    unselectedIconColor = Encre.copy(alpha = 0.72f), unselectedTextColor = Encre.copy(alpha = 0.72f),
                 ),
             )
         }
