@@ -24,6 +24,33 @@ class CasiersTest {
     }
 
     @Test
+    fun `chaque rangee a ses reglages`() {
+        val armoire = Casier("m", "Armoire", listOf(Clayette(6), Clayette(5, 4, 2)), culots = true)
+        assertEquals(46, armoire.capacite)
+        assertEquals(armoire.capacite, armoire.places().toSet().size)
+        assertTrue(armoire.places().all(armoire::contient))
+        assertTrue(!armoire.contient(Place("m", 0, 0, couche = 1)) && !armoire.contient(Place("m", 1, 5)))
+        assertEquals(listOf(armoire), Casiers.lire(Casiers.ecrire(listOf(armoire))))
+        val haute = Place("m", 1, 2, 1, 3)
+        assertEquals(haute, Place.lire(haute.texte))
+        assertEquals("Rangée 2, couche 4, place 3, au fond", armoire.nomPlace(haute))
+        assertEquals("Rangée 1, place 1", armoire.nomPlace(Place("m", 0, 0)))
+        assertEquals(listOf(Clayette(6), Clayette(5, 5, 2)), armoire.regler(1) { it.copy(couches = 5) }.clayettes)
+        assertEquals(listOf(8, 8), armoire.regler(null) { it.copy(couches = 99) }.clayettes.map { it.couches })
+        assertEquals(Clayette(5, 4, 2), armoire.avecRangees(3).clayettes.last())
+    }
+
+    @Test
+    fun `une cave construite avec la premiere version se relit a l identique`() {
+        // Texte et place tels que la version 125 les a enregistrés.
+        val ancien = Casiers.lire("s\t3\t4\t2\tCave du salon").single()
+        assertEquals(Casier("s", "Cave du salon", 3, 4, 2), ancien)
+        val p = Place.lire("s:2:3:1")!!
+        assertTrue(ancien.contient(p))
+        assertEquals("s:2:3:1", p.texte)
+    }
+
+    @Test
     fun `ranger une bouteille note aussi son emplacement`() {
         var cave = listOf(b("a", 2), b("z", 1))
         cave = Casiers.ranger(cave, casiers, "a", Place("s", 0, 0))
@@ -80,7 +107,7 @@ class CasiersTest {
         val places = listOf(Place("s", 0, 0), Place("s", 2, 0))
         val cave = listOf(b("a", 2, "Cave du salon, rangées 1 et 3", places))
         assertEquals("Bureau, rangées 1 et 3", Casiers.changer(cave, casiers, listOf(salon.copy(nom = "Bureau"))).single().emplacement)
-        val reduit = Casiers.changer(cave, casiers, listOf(salon.copy(rangees = 1))).single()
+        val reduit = Casiers.changer(cave, casiers, listOf(salon.avecRangees(1))).single()
         assertEquals(places.take(1), reduit.places)
         assertEquals(2, reduit.quantite)
         val supprime = Casiers.changer(cave, casiers, emptyList()).single()

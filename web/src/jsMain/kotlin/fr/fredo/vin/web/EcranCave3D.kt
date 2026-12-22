@@ -3,6 +3,7 @@ package fr.fredo.vin.web
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Casier
 import fr.fredo.vin.core.Casiers
+import fr.fredo.vin.core.Clayette
 import fr.fredo.vin.core.Facette
 import fr.fredo.vin.core.FiltreGarde
 import fr.fredo.vin.core.Peintre
@@ -24,7 +25,7 @@ private class ToileCave(val scene: SceneCave) : Peintre {
     var surPlace: ((Place?) -> Unit)? = null
     private val ctx = element.getContext("2d") as CanvasRenderingContext2D
     private val densite = window.devicePixelRatio.coerceIn(1.0, 3.0)
-    private val images = mutableMapOf<Teinte, HTMLCanvasElement>()
+    private val images = mutableMapOf<Pair<Teinte, Boolean>, HTMLCanvasElement>()
     private var versionImages = -1
     private var enRoute = false
     private var avant = 0.0
@@ -108,20 +109,20 @@ private class ToileCave(val scene: SceneCave) : Peintre {
         if (joint) { strokeStyle = couleur; lineWidth = 0.7; stroke() }
     }
 
-    private fun imageDe(teinte: Teinte): HTMLCanvasElement = images.getOrPut(teinte) {
+    private fun imageDe(teinte: Teinte, culot: Boolean): HTMLCanvasElement = images.getOrPut(teinte to culot) {
         val r = ceil(scene.rayonImage).toDouble()
         val c = document.createElement("canvas") as HTMLCanvasElement
         c.width = ceil(2 * r * densite).toInt(); c.height = c.width
         val g = c.getContext("2d") as CanvasRenderingContext2D
         g.setTransform(densite, 0.0, 0.0, densite, r * densite, r * densite)
-        scene.facettes(teinte).forEach { g.remplir(it, joint = true) }
+        scene.facettes(teinte, culot).forEach { g.remplir(it, joint = true) }
         c
     }
 
     override fun forme(f: Facette, alpha: Float) { ctx.globalAlpha = alpha.toDouble(); ctx.remplir(f, joint = false) }
 
-    override fun bouteille(teinte: Teinte, x: Float, y: Float, alpha: Float) {
-        val c = imageDe(teinte)
+    override fun bouteille(teinte: Teinte, culot: Boolean, x: Float, y: Float, alpha: Float) {
+        val c = imageDe(teinte, culot)
         val cote = c.width / densite
         val r = ceil(scene.rayonImage).toDouble()
         ctx.globalAlpha = alpha.toDouble()
@@ -348,7 +349,7 @@ private fun bouteilleChoisie(carte: HTMLElement, b: BouteilleCave, enVert: Int, 
         add("div") {
             add("div", "gras", b.titre)
             add("div", "petit discret", listOfNotNull(b.appellation?.nom, b.millesime?.toString()).joinToString(" · "))
-            add("div", "petit", "Rangée ${place.rangee + 1}, place ${place.colonne + 1}" + (if (place.fond > 0) ", au fond" else "") +
+            add("div", "petit", App.casiers.first { it.id == place.casier }.nomPlace(place) +
                 if (enVert > 1) " · $enVert bouteilles de ce vin ici" else "")
         }
         b.conseil(App.annee)?.let { pastille(it.statut, it.anneesAAttendre) }
@@ -382,26 +383,54 @@ private fun construction(contenu: HTMLElement, depart: Casier) {
     contenu.appendChild(t.element)
     val pied = contenu.add("div", "dialogue-boutons")
 
+    /** Rangée que l'on règle ; null : toutes à la fois. */
+    var rangee: Int? = null
+
     fun remplir() {
         reglages.vider()
-        fun compteur(nom: String, valeur: Int, maximum: Int, change: (Int) -> Unit) = reglages.add("div", "reglage-casier") {
+        if (rangee?.let { it >= casier.rangees } == true) rangee = null
+        fun compteur(nom: String, valeur: Int, maximum: Int, affichage: String = "$valeur", change: (Int) -> Unit) = reglages.add("div", "reglage-casier") {
             add("span", "gras", nom)
             fun choisir(v: Int) { change(v); e.brouillon = casier; remplir() }
             boutonCompteur("−", "$nom : une de moins", actif = valeur > 1) { choisir(valeur - 1) }
-            add("b", null, "$valeur")
+            add("b", null, affichage)
             boutonCompteur("+", "$nom : une de plus", actif = valeur < maximum) { choisir(valeur + 1) }
         }
-        compteur("Rangées", casier.rangees, Casier.RANGEES_MAX) { casier = casier.copy(rangees = it) }
-        compteur("Bouteilles par rangée", casier.colonnes, Casier.COLONNES_MAX) { casier = casier.copy(colonnes = it) }
-        compteur("Bouteilles en profondeur", casier.profondeur, Casier.PROFONDEUR_MAX) { casier = casier.copy(profondeur = it) }
-        reglages.add("p", "petit discret", "${casier.capacite} ${pluriel(casier.capacite, "place")}. La rangée 1 est en haut.")
+        compteur("Rangées", casier.rangees, Casier.RANGEES_MAX) { casier = casier.avecRangees(it) }
+        reglages.add("p", "etiquette", "Devant, on voit")
+        reglages.add("div", "puces") {
+            listOf("Les goulots" to false, "Les fonds de bouteille" to true).forEach { (nom, culots) ->
+                puce(nom, casier.culots == culots) { casier = casier.copy(culots = culots); e.brouillon = casier; remplir() }
+            }
+        }
+        reglages.add("p", "etiquette", "Rangée à régler")
+        reglages.add("div", "puces") {
+            puce("Toutes", rangee == null) { rangee = null; remplir() }
+            casier.clayettes.indices.forEach { r ->
+                val puce = puce("R${r + 1}", rangee == r) { rangee = r; remplir() }
+                // La rangée choisie sur le dessin peut être hors de l'écran.
+                if (rangee == r) window.requestAnimationFrame { scrollLeft = (puce.offsetLeft - clientWidth / 2).toDouble() }
+            }
+        }
+        val reglees = casier.clayettes.filterIndexed { i, _ -> rangee == null || rangee == i }
+        /** Un réglage de la rangée choisie ; « 5 à 6 » quand toutes ne sont pas pareilles. */
+        fun reglage(nom: String, maximum: Int, lire: (Clayette) -> Int, change: (Clayette, Int) -> Clayette) {
+            val petit = reglees.minOf(lire)
+            val grand = reglees.maxOf(lire)
+            compteur(nom, grand, maximum, if (petit == grand) "$grand" else "$petit à $grand") { v -> casier = casier.regler(rangee) { change(it, v) } }
+        }
+        reglage("Bouteilles côte à côte", Casier.COLONNES_MAX, { it.colonnes }) { c, v -> c.copy(colonnes = v) }
+        reglage("Couches empilées", Casier.COUCHES_MAX, { it.couches }) { c, v -> c.copy(couches = v) }
+        reglage("Bouteilles en profondeur", Casier.PROFONDEUR_MAX, { it.profondeur }) { c, v -> c.copy(profondeur = v) }
+        reglages.add("p", "petit discret", "${casier.capacite} ${pluriel(casier.capacite, "place")}. La rangée 1 est en haut. Touche une rangée du dessin pour la régler.")
         val occupants = Casiers.occupants(App.cave, casier)
         val perdues = (existant?.let { Casiers.occupants(App.cave, it).size } ?: 0) - occupants.size
         if (perdues > 0) reglages.add("p", "erreur", "$perdues ${pluriel(perdues, "bouteille n'aura plus de place", "bouteilles n'auront plus de place")} : à ranger de nouveau.")
         // Le casier se montre plein : bouteilles déjà rangées en couleur, les autres en pâle.
-        t.scene.montrer(casier, casier.places().associateWith { p -> occupants[p]?.let { Teinte.de(it.couleur) } ?: Teinte.PALE }, null, null, false)
-        t.surPlace = null
-        t.element.setAttribute("aria-label", "Aperçu du casier : ${casier.rangees} rangées de ${casier.colonnes * casier.profondeur}")
+        t.scene.montrer(casier, casier.places().associateWith { p -> occupants[p]?.let { Teinte.de(it.couleur) } ?: Teinte.PALE }, rangee?.let { casier.places(it).toSet() }, null, false)
+        // Toucher une rangée du dessin la choisit.
+        t.surPlace = { p -> rangee = p?.rangee; remplir() }
+        t.element.setAttribute("aria-label", "Aperçu du casier : ${casier.rangees} rangées, ${casier.capacite} places")
         t.ajuster(contenu.clientWidth - 32.0)
     }
     fun quitter() { e.brouillon = null; toile = null; App.aller(Ecran.Cave3D) }

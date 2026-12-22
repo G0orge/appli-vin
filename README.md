@@ -8,7 +8,7 @@ Application **gratuite et hors ligne** pour gérer sa cave à vin, sur Android e
    L'appli signale les vins qui arrivent à leur apogée ou qu'il faut boire bientôt : en haut de Ma cave et, sur Android, par une notification même quand elle est fermée.
 4. **Savoir avec quoi le servir** : accords mets-vins, plats à éviter, température et carafage.
 5. **Gérer sa cave** : chaque vin garde sa photo d'étiquette et son nombre de bouteilles (+ / −). Les vins à boire en premier sont en haut de la liste.
-6. **Voir sa cave en 3D** : on construit ses casiers (rangées, places, profondeur), on y range chaque bouteille, et celles qu'on cherche passent au vert.
+6. **Voir sa cave en 3D** : on construit ses casiers (rangée par rangée : bouteilles côte à côte, couches empilées, profondeur), on y range chaque bouteille, et celles qu'on cherche passent au vert.
 
 ## Installer sur le téléphone
 

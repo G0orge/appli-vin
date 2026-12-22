@@ -45,6 +45,7 @@ import fr.fredo.vin.VinViewModel
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Casier
 import fr.fredo.vin.core.Casiers
+import fr.fredo.vin.core.Clayette
 import fr.fredo.vin.core.Facette
 import fr.fredo.vin.core.FiltreGarde
 import fr.fredo.vin.core.Peintre
@@ -70,19 +71,19 @@ private fun DrawScope.remplir(f: Facette, alpha: Float, joint: Boolean) {
     if (joint) drawPath(chemin, couleur, style = Stroke(1.2f))
 }
 
-/** Une image de bouteille par teinte, refaite quand la cave tourne ou change de taille. */
+/** Une image de bouteille par teinte et par sens, refaite quand la cave tourne ou change de taille. */
 private class ImagesBouteilles(private val scene: SceneCave) {
-    private val images = mutableMapOf<Teinte, ImageBitmap>()
+    private val images = mutableMapOf<Pair<Teinte, Boolean>, ImageBitmap>()
     private var version = -1
 
-    fun de(teinte: Teinte): ImageBitmap {
+    fun de(teinte: Teinte, culot: Boolean): ImageBitmap {
         if (version != scene.version) { images.clear(); version = scene.version }
-        return images.getOrPut(teinte) {
+        return images.getOrPut(teinte to culot) {
             val cote = 2 * ceil(scene.rayonImage).toInt()
             ImageBitmap(cote, cote).also { image ->
                 CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Toile(image), androidx.compose.ui.geometry.Size(cote.toFloat(), cote.toFloat())) {
                     drawContext.transform.translate(cote / 2f, cote / 2f)
-                    scene.facettes(teinte).forEach { remplir(it, 1f, joint = true) }
+                    scene.facettes(teinte, culot).forEach { remplir(it, 1f, joint = true) }
                 }
             }
         }
@@ -131,8 +132,8 @@ private fun VueCave(scene: SceneCave, description: String, cle: Any, surPlace: (
             image // Relu à chaque image de l'animation.
             scene.dessiner(object : Peintre {
                 override fun forme(f: Facette, alpha: Float) = remplir(f, alpha, joint = false)
-                override fun bouteille(teinte: Teinte, x: Float, y: Float, alpha: Float) {
-                    val i = images.de(teinte)
+                override fun bouteille(teinte: Teinte, culot: Boolean, x: Float, y: Float, alpha: Float) {
+                    val i = images.de(teinte, culot)
                     drawImage(i, Offset(x - i.width / 2f, y - i.height / 2f), alpha)
                 }
                 override fun texte(texte: String, x: Float, y: Float, alpha: Float) {
@@ -289,7 +290,7 @@ fun EcranCave3D(vm: VinViewModel, cave: List<BouteilleCave>) {
                     Text("Touche une place verte. Encore $n ${pluriel(n, "bouteille")} à ranger.", style = MaterialTheme.typography.bodySmall)
                     OutlinedButton(onClick = e::reposer, Modifier.fillMaxWidth()) { Text("Terminé", color = Encre) }
                 } else if (choisi != null) {
-                    BouteilleChoisie(vm, choisi, choisie, visees.orEmpty().size, deplacement) { sortie = choisi to choisie }
+                    BouteilleChoisie(vm, choisi, casier, choisie, visees.orEmpty().size, deplacement) { sortie = choisi to choisie }
                 }
             }
         }
@@ -321,14 +322,14 @@ private fun rememberScene(): SceneCave {
 }
 
 @Composable
-private fun BouteilleChoisie(vm: VinViewModel, b: BouteilleCave, place: Place, enVert: Int, deplacement: Boolean, sortir: () -> Unit) {
+private fun BouteilleChoisie(vm: VinViewModel, b: BouteilleCave, casier: Casier, place: Place, enVert: Int, deplacement: Boolean, sortir: () -> Unit) {
     val e = vm.vue3D
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
             Text(b.titre, fontWeight = FontWeight.Bold)
             Text(listOfNotNull(b.appellation?.nom, b.millesime?.toString()).joinToString(" · "), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Rangée ${place.rangee + 1}, place ${place.colonne + 1}" + (if (place.fond > 0) ", au fond" else "") +
+            Text(casier.nomPlace(place) +
                 if (enVert > 1) " · $enVert bouteilles de ce vin ici" else "", style = MaterialTheme.typography.bodySmall)
         }
         b.conseil(vm.anneeCourante)?.let { Pastille(it.statut, it.anneesAAttendre) }
@@ -377,16 +378,40 @@ private fun ConstructionCasier(vm: VinViewModel, cave: List<BouteilleCave>, casi
     val existant = casiers.firstOrNull { it.id == casier.id }
     val occupants = remember(cave, casier) { Casiers.occupants(cave, casier) }
     var supprimer by remember { mutableStateOf(false) }
+    /** Rangée que l'on règle ; null : toutes à la fois. */
+    var choix by remember { mutableStateOf<Int?>(null) }
+    val rangee = choix?.takeIf { it < casier.rangees }
+    val reglees = casier.clayettes.filterIndexed { i, _ -> rangee == null || rangee == i }
     val scene = rememberScene()
     BackHandler { e.brouillon = null }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(casier.nom, { e.brouillon = casier.copy(nom = it) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nom") })
         Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.padding(16.dp)) {
-                Compteur("Rangées", casier.rangees, Casier.RANGEES_MAX) { e.brouillon = casier.copy(rangees = it) }
-                Compteur("Bouteilles par rangée", casier.colonnes, Casier.COLONNES_MAX) { e.brouillon = casier.copy(colonnes = it) }
-                Compteur("Bouteilles en profondeur", casier.profondeur, Casier.PROFONDEUR_MAX) { e.brouillon = casier.copy(profondeur = it) }
-                Text("${casier.capacite} ${pluriel(casier.capacite, "place")}. La rangée 1 est en haut.",
+                Compteur("Rangées", casier.rangees, Casier.RANGEES_MAX) { e.brouillon = casier.avecRangees(it) }
+                Text("Devant, on voit", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+                    Puce("Les goulots", !casier.culots) { e.brouillon = casier.copy(culots = false) }
+                    Puce("Les fonds de bouteille", casier.culots) { e.brouillon = casier.copy(culots = true) }
+                }
+                Text("Rangée à régler", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+                    Puce("Toutes", rangee == null) { choix = null }
+                    casier.clayettes.indices.forEach { r -> Puce("R${r + 1}", rangee == r) { choix = r } }
+                }
+                /** Un réglage de la rangée choisie ; « 5 à 6 » quand toutes ne sont pas pareilles. */
+                @Composable
+                fun Reglage(nom: String, maximum: Int, lire: (Clayette) -> Int, change: (Clayette, Int) -> Clayette) {
+                    val petit = reglees.minOf(lire)
+                    val grand = reglees.maxOf(lire)
+                    Compteur(nom, grand, maximum, if (petit == grand) "$grand" else "$petit à $grand") { v ->
+                        e.brouillon = casier.regler(rangee) { change(it, v) }
+                    }
+                }
+                Reglage("Bouteilles côte à côte", Casier.COLONNES_MAX, { it.colonnes }) { c, v -> c.copy(colonnes = v) }
+                Reglage("Couches empilées", Casier.COUCHES_MAX, { it.couches }) { c, v -> c.copy(couches = v) }
+                Reglage("Bouteilles en profondeur", Casier.PROFONDEUR_MAX, { it.profondeur }) { c, v -> c.copy(profondeur = v) }
+                Text("${casier.capacite} ${pluriel(casier.capacite, "place")}. La rangée 1 est en haut. Touche une rangée du dessin pour la régler.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val perdues = (existant?.let { Casiers.occupants(cave, it).size } ?: 0) - occupants.size
                 if (perdues > 0) Text("$perdues ${pluriel(perdues, "bouteille n'aura plus de place", "bouteilles n'auront plus de place")} : à ranger de nouveau.",
@@ -394,8 +419,8 @@ private fun ConstructionCasier(vm: VinViewModel, cave: List<BouteilleCave>, casi
             }
         }
         // Le casier se montre plein : bouteilles déjà rangées en couleur, les autres en pâle.
-        VueCave(scene, "Aperçu du casier : ${casier.rangees} rangées de ${casier.colonnes * casier.profondeur}", casier.copy(nom = ""), null) {
-            montrer(casier, casier.places().associateWith { p -> occupants[p]?.let { Teinte.de(it.couleur) } ?: Teinte.PALE }, null, null, false)
+        VueCave(scene, "Aperçu du casier : ${casier.rangees} rangées, ${casier.capacite} places", listOf(casier.copy(nom = ""), rangee), @DontMemoize { p -> choix = p?.rangee }) {
+            montrer(casier, casier.places().associateWith { p -> occupants[p]?.let { Teinte.de(it.couleur) } ?: Teinte.PALE }, rangee?.let { casier.places(it).toSet() }, null, false)
         }
         Button(onClick = {
             val fini = casier.copy(nom = casier.nom.trim().ifEmpty { "Ma cave" })
@@ -421,11 +446,11 @@ private fun ConstructionCasier(vm: VinViewModel, cave: List<BouteilleCave>, casi
 }
 
 @Composable
-private fun Compteur(nom: String, valeur: Int, maximum: Int, change: (Int) -> Unit) {
+private fun Compteur(nom: String, valeur: Int, maximum: Int, affichage: String = "$valeur", change: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(nom, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
         TextButton(onClick = { change(valeur - 1) }, enabled = valeur > 1, modifier = Modifier.semantics { contentDescription = "$nom : une de moins" }) { Text("−") }
-        Text("$valeur", Modifier.widthIn(min = 28.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+        Text(affichage, Modifier.widthIn(min = 28.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
         TextButton(onClick = { change(valeur + 1) }, enabled = valeur < maximum, modifier = Modifier.semantics { contentDescription = "$nom : une de plus" }) { Text("+") }
     }
 }
