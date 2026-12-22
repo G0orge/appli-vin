@@ -20,6 +20,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        Rappels.programmer(this)
         setContent {
             ThemeVin { EcranPrincipal(viewModel) }
         }

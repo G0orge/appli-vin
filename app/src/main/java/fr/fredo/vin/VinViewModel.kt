@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.fredo.vin.core.AVerifier
+import fr.fredo.vin.core.Alerte
+import fr.fredo.vin.core.Alertes
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.Domaines
@@ -148,6 +150,28 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         vueCompacte = compacte
         preferences.edit().putBoolean("vueCompacte", compacte).apply()
     }
+
+    // ------------------------------------------------ Vins à boire bientôt ou qui arrivent à leur apogée
+
+    /** Alertes que l'utilisateur a fermées : elles ne reviennent que l'année suivante. */
+    private var alertesFermees by mutableStateOf(preferences.getStringSet("alertesFermees", null).orEmpty())
+
+    fun alertes(cave: List<BouteilleCave>): List<Alerte> = Alertes.nouvelles(cave, anneeCourante, alertesFermees)
+
+    fun fermerAlertes(alertes: List<Alerte>) {
+        alertesFermees = Alertes.retenir(alertesFermees, alertes, anneeCourante)
+        preferences.edit().putStringSet("alertesFermees", alertesFermees).apply()
+    }
+
+    /** Vues à l'écran : pas besoin d'envoyer en plus une notification. */
+    fun alertesAffichees(alertes: List<Alerte>) = Rappels.retenir(getApplication(), alertes, anneeCourante)
+
+    /** Notifications tout juste acceptées : la première montre à quoi elles ressemblent. */
+    fun notificationsAcceptees() {
+        Rappels.notifier(getApplication(), Alertes.pour(_cave.value, anneeCourante))
+        annoncer("C'est noté : je te préviendrai quand un vin sera à boire.")
+    }
+
     private val _derniereSauvegarde = MutableStateFlow(preferences.getLong("derniereSauvegarde", 0L).takeIf { it > 0 })
     /** Date (en millisecondes) de la dernière sauvegarde réussie, null s'il n'y en a jamais eu. */
     val derniereSauvegarde: StateFlow<Long?> = _derniereSauvegarde
