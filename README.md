@@ -5,6 +5,7 @@ Application **gratuite et hors ligne** pour gérer sa cave à vin, sur Android e
 1. **Scanner l'étiquette** : le texte est lu sur le téléphone (ML Kit de Google, sans Internet, sans clé, sans abonnement).
 2. **Identifier la bouteille** : domaine, appellation, couleur et millésime, reconnus grâce à une base de plus de 950 appellations (France, Europe, États-Unis) et d'une liste d'environ 9 000 domaines français, intégrées à l'appli. Tout reste modifiable à la main.
 3. **Savoir quand l'ouvrir** : trop jeune (et combien d'années attendre), prêt, à son apogée, à boire vite.
+   L'appli signale les vins qui arrivent à leur apogée ou qu'il faut boire bientôt : en haut de Ma cave et, sur Android, par une notification même quand elle est fermée.
 4. **Savoir avec quoi le servir** : accords mets-vins, plats à éviter, température et carafage.
 5. **Gérer sa cave** : chaque vin garde sa photo d'étiquette et son nombre de bouteilles (+ / −). Les vins à boire en premier sont en haut de la liste.
 

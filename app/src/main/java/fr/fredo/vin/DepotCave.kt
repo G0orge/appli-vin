@@ -55,6 +55,10 @@ class DepotCave(context: Context) {
         return Chargement(emptyList(), perdue = true)
     }
 
+    /** Pour la vérification en arrière-plan : lit la cave sans jamais rien réparer ni écrire (null si elle est illisible). */
+    fun lireSansReparer(): List<BouteilleCave>? =
+        runCatching { if (fichier.exists()) depuisJson(fichier.readText()) else emptyList() }.getOrNull()
+
     /** Versions précédentes lisibles, de la plus récente à la plus ancienne. */
     @Synchronized
     fun versions(): List<Version> = VersionsCave.proposables(noms()).mapNotNull { c ->

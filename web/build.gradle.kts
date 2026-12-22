@@ -25,7 +25,9 @@ val copierCoeur by tasks.registering(Sync::class) {
 // Les tests de vin-core sont rejoués sur la version JavaScript : le web et Android doivent répondre pareil.
 val testsCoeur = layout.buildDirectory.dir("coeur/tests")
 val copierTestsCoeur by tasks.registering(Sync::class) {
-    from("../vin-core/src/test/kotlin")
+    from("../vin-core/src/test/kotlin") {
+        exclude("**/FichierVinsConnusTest.kt") // lit le fichier sur le disque (JVM)
+    }
     into(testsCoeur)
 }
 

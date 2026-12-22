@@ -119,4 +119,27 @@ class VinsConnusTest {
         VinsConnus.charger("Domaine Zorglub\t\tB\tMercurey\tChardonnay\t13")
         assertEquals(Couleur.BLANC, couleur("DOMAINE ZORGLUB", "MERCUREY", "2020"))
     }
+
+    @Test
+    fun `une appellation reprise de la base est signalee, et dite supposee quand elle l'est`() {
+        VinsConnus.charger("Domaine Zorglub\tLes Hauts Cailloux\tR\t~Côtes du Rhône\tSyrah, Grenache\t14\n" +
+            "Domaine Zorglub\tClos Perdu\tR\tVacqueyras\tSyrah, Grenache\t14")
+        fun phrase(vararg l: String): String? {
+            val id = Reconnaissance.identifier(l.toList(), annee)
+            return id.aVerifier().phrase(null, "", "", id.appellation)
+        }
+        assertEquals("À vérifier : je n'ai pas lu l'appellation, j'ai supposé Côtes du Rhône d'après la région du domaine.",
+            phrase("DOMAINE ZORGLUB", "LES HAUTS CAILLOUX", "2020"))
+        assertEquals("À vérifier : je n'ai pas lu l'appellation, Vacqueyras vient de ma base.", phrase("DOMAINE ZORGLUB", "CLOS PERDU", "2020"))
+        assertNull(phrase("DOMAINE ZORGLUB", "CLOS PERDU", "VACQUEYRAS", "2020"))
+    }
+
+    @Test
+    fun `une couleur ajoutee ne change pas la couleur habituelle`() {
+        fun couleur(nom: String) = Reconnaissance.identifier(listOf("DOMAINE INCONNU", nom, "2020"), annee).appellation?.couleur
+        assertEquals(Couleur.BLANC, couleur("PULIGNY-MONTRACHET"))
+        assertEquals(Couleur.BLANC, couleur("CÔTES DE THAU"))
+        assertEquals(Couleur.ROUGE, couleur("FIXIN"))
+        assertEquals(Couleur.ROUGE, couleur("CAIRANNE"))
+    }
 }

@@ -5,6 +5,7 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Share
@@ -59,6 +60,7 @@ fun MenuPrincipal(vm: VinViewModel, cave: List<BouteilleCave>) {
     var ouvert by remember { mutableStateOf(false) }
     val sauvegarde = rememberSauvegarde(vm)
     val contexte = LocalContext.current
+    val notifications = rememberNotifications(vm)
     IconButton(onClick = { ouvert = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = "Menu", tint = Encre) }
     DropdownMenu(expanded = ouvert, onDismissRequest = { ouvert = false }, containerColor = Color.White) {
         @Composable
@@ -71,6 +73,7 @@ fun MenuPrincipal(vm: VinViewModel, cave: List<BouteilleCave>) {
         Ligne("Restaurer une sauvegarde", Icons.Outlined.CloudDownload, sauvegarde.restaurer)
         Ligne("Versions précédentes", Icons.Outlined.History, sauvegarde.revenir)
         Ligne("Partager la liste de ma cave", Icons.Outlined.Share) { partagerCave(contexte, cave, vm.anneeCourante) }
+        if (!notifications.autorisees) Ligne("Me prévenir quand boire", Icons.Outlined.NotificationsNone, notifications.demander)
         Ligne("Chercher une mise à jour", Icons.Outlined.SystemUpdate) { vm.verifierMiseAJour(manuel = true) }
     }
 }

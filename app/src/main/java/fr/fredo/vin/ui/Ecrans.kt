@@ -261,6 +261,8 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
                     )
                 }
             }
+            // Seulement sur la liste complète : ni pendant une recherche, ni sur les autres onglets.
+            if (onglet == 0 && filtre == null && recherche.isBlank()) BandeauAlertes(vm, cave)
             infoMaj?.let { info ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(info, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -1075,7 +1077,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         val dejaNote = remember(cave, producteur) { Domaines.infosConnues(cave, ceVin) }
 
         if (edition) {
-            aVerifier.phrase(couleurVin, degre, cepagesPerso)?.let {
+            aVerifier.phrase(couleurVin, degre, cepagesPerso, ap)?.let {
                 Text(it, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)).padding(12.dp),
                     style = MaterialTheme.typography.bodySmall)
             }

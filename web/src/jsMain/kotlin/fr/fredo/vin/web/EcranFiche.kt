@@ -329,7 +329,7 @@ private fun edition(contenu: HTMLElement, f: EtatFiche) {
         contenu.add("p", null, if (f.appellation == null) "Je n'ai pas reconnu l'appellation. Choisis-la ci-dessous."
             else "Vérifie ce que j'ai lu et corrige si besoin.")
     }
-    f.aVerifier.phrase(f.couleurVin, f.degre, f.cepagesPerso)?.let { contenu.add("p", "bandeau-edition", it) }
+    f.aVerifier.phrase(f.couleurVin, f.degre, f.cepagesPerso, f.appellation)?.let { contenu.add("p", "bandeau-edition", it) }
 
     contenu.carte("Le vin") {
         champ("Domaine / château / cuvée", f.producteur) { f.producteur = it }

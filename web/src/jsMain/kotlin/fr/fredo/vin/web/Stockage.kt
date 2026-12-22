@@ -229,6 +229,11 @@ object Reglages {
         get() = window.localStorage.getItem("vueCompacte") == "oui"
         set(v) = window.localStorage.setItem("vueCompacte", if (v) "oui" else "non")
 
+    /** Alertes de garde que l'utilisateur a fermées : elles ne reviennent que l'année suivante. */
+    var alertesFermees: Set<String>
+        get() = window.localStorage.getItem("alertesFermees")?.split('\n')?.toSet().orEmpty()
+        set(v) = window.localStorage.setItem("alertesFermees", v.joinToString("\n"))
+
     var derniereSauvegarde: Double?
         get() = window.localStorage.getItem("derniereSauvegarde")?.toDoubleOrNull()
         set(v) { if (v == null) window.localStorage.removeItem("derniereSauvegarde") else window.localStorage.setItem("derniereSauvegarde", v.toString()) }

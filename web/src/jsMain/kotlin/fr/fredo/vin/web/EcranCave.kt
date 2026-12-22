@@ -1,11 +1,13 @@
 package fr.fredo.vin.web
 
+import fr.fredo.vin.core.Alertes
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.RechercheInternet
 import fr.fredo.vin.core.StatutGarde
+import fr.fredo.vin.core.TypeAlerte
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.HTMLElement
@@ -98,6 +100,8 @@ private fun listeCave(zone: HTMLElement) {
             }
         }
     }
+    // Seulement sur la liste complète : ni pendant une recherche, ni sur les autres onglets.
+    if (App.onglet == 0 && App.filtre == null && App.recherche.isBlank()) bandeauAlertes(zone)
     // Onglets : les vins en stock, chaque bouteille bue (avec sa date), et les vins épuisés (quantité 0).
     zone.add("div", "tabs") {
         listOf("En cave (${enCave.size})", "Consommées (${bues.size})", "Épuisées (${epuises.size})").forEachIndexed { i, t ->
@@ -144,6 +148,30 @@ private fun listeCave(zone: HTMLElement) {
     Cave.grouper(affiches, App.classement, annee, App.couleurFiltre).forEach { (titre, bouteilles) ->
         zone.add("h2", "groupe", titre.uppercase())
         bouteilles.forEach { if (Reglages.vueCompacte) ligneCompacte(zone, it) else ligneCave(zone, it) }
+    }
+}
+
+/** Vins à boire bientôt ou qui arrivent à leur apogée : une ligne par sujet, à toucher pour voir lesquels. */
+private fun bandeauAlertes(parent: HTMLElement) {
+    val annee = App.annee
+    val alertes = Alertes.nouvelles(App.cave, annee, Reglages.alertesFermees)
+    if (alertes.isEmpty()) return
+    parent.add("div", "alertes") {
+        add("div", "alertes-lignes") {
+            alertes.groupBy { it.type }.forEach { (type, l) ->
+                add("button", "alerte") {
+                    setAttribute("type", "button")
+                    add("span", "point") { style.background = (if (type == TypeAlerte.A_BOIRE) Phase.DECLIN else Phase.APOGEE).couleur }
+                    add("span", "alerte-texte", type.phrase(l.size))
+                    add("span", null, "›") { setAttribute("aria-hidden", "true") }
+                    clic { App.voirDansLaCave(type.libelle) { Alertes.type(it, annee) == type } }
+                }
+            }
+        }
+        bouton("✕", "alertes-fermer") {
+            Reglages.alertesFermees = Alertes.retenir(Reglages.alertesFermees, alertes, annee)
+            App.rafraichir()
+        }.setAttribute("aria-label", "Fermer jusqu'à l'an prochain")
     }
 }
 
