@@ -1,0 +1,10 @@
+{
+  "name": "appli-vin-web-tests",
+  "private": true,
+  "description": "Tests d'écran de l'appli web, dans un vrai navigateur, sur le site construit par assembler.sh.",
+  "scripts": { "test": "playwright test" },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "axe-core": "4.14.1"
+  }
+}

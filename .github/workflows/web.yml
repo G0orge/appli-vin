@@ -4,12 +4,15 @@ name: Appli iPhone (web)
 # https://g0orge.github.io/appli-vin/
 on:
   push:
-    branches: [sans-cle-et-cave, claude/project-thread-9pekq0]
+    branches: [sans-cle-et-cave]
+    paths: ['web/**', 'vin-core/src/**', 'vin-core/donnees/**', 'app/src/main/assets/plats/**', '.github/workflows/web.yml']
+  # Sur une demande de fusion : tout est construit et testé, rien n'est publié.
+  pull_request:
     paths: ['web/**', 'vin-core/src/**', 'vin-core/donnees/**', 'app/src/main/assets/plats/**', '.github/workflows/web.yml']
   workflow_dispatch:
 
 concurrency:
-  group: appli-web
+  group: appli-web-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -31,7 +34,14 @@ jobs:
         run: ./gradlew -p web jsNodeTest
       - name: Construire l'appli web
         run: web/assembler.sh "${GITHUB_SHA::7}"
+      - name: Tests d'écran dans un navigateur
+        working-directory: web/tests
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npx playwright test --reporter=line
       - name: Publier sur GitHub Pages (branche gh-pages)
+        if: github.event_name != 'pull_request'
         run: |
           cd web/site
           touch .nojekyll

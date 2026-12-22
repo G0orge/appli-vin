@@ -222,6 +222,11 @@ object Stockage {
 
 /** Petits réglages (date de la dernière sauvegarde…). */
 object Reglages {
+    /** Ma cave en lignes courtes plutôt qu'en grandes cartes. */
+    var vueCompacte: Boolean
+        get() = window.localStorage.getItem("vueCompacte") == "oui"
+        set(v) = window.localStorage.setItem("vueCompacte", if (v) "oui" else "non")
+
     var derniereSauvegarde: Double?
         get() = window.localStorage.getItem("derniereSauvegarde")?.toDoubleOrNull()
         set(v) { if (v == null) window.localStorage.removeItem("derniereSauvegarde") else window.localStorage.setItem("derniereSauvegarde", v.toString()) }

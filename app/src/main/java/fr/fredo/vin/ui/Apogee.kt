@@ -30,12 +30,12 @@ import fr.fredo.vin.core.ConseilGarde
 import fr.fredo.vin.core.StatutGarde
 
 /** Les 4 grandes étapes de la vie d'un vin. */
-enum class Phase(val libelle: String, val couleur: Color) {
+enum class Phase(val libelle: String, val couleur: Color, /** Même teinte, assez foncée pour du texte. */ val encre: Color) {
     // Mêmes mots que les pastilles de la cave et de la fiche.
-    JEUNESSE("À garder", Color(0xFF5B7DB1)),
-    MATURITE("Buvable, à garder", Color(0xFF4E8B4E)),
-    APOGEE("À son apogée", Color(0xFFC9A44C)),
-    DECLIN("À boire vite", Color(0xFFD0731E)),
+    JEUNESSE("À garder", Color(0xFF5B7DB1), Color(0xFF3C5A8A)),
+    MATURITE("Buvable, à garder", Color(0xFF4E8B4E), Color(0xFF3B6E3B)),
+    APOGEE("À son apogée", Color(0xFFC9A44C), Color(0xFF7E5E12)),
+    DECLIN("À boire vite", Color(0xFFD0731E), Color(0xFF94500F)),
 }
 
 fun phaseDe(statut: StatutGarde?): Phase? = when (statut) {
@@ -106,6 +106,7 @@ private fun LegendePhases(active: Phase?) {
 }
 
 /** Courbe de vie d'une bouteille, avec les années clés écrites sur le graphique. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CourbeApogee(conseil: ConseilGarde, millesime: Int, anneeCourante: Int) {
     val apogee = conseil.apogee ?: return
@@ -128,7 +129,6 @@ fun CourbeApogee(conseil: ConseilGarde, millesime: Int, anneeCourante: Int) {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("La vie de ce vin", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(conseil.statut.libelle, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
             Canvas(Modifier.fillMaxWidth().height(190.dp)) {
                 val l = size.width
                 val hautCourbe = 34.dp.toPx()          // place pour l'étiquette « 2026 »
@@ -186,34 +186,17 @@ fun CourbeApogee(conseil: ConseilGarde, millesime: Int, anneeCourante: Int) {
                     androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
                 drawText(bulle, topLeft = Offset(bx + 6.dp.toPx(), by + 2.dp.toPx()))
             }
-            // Légende : chaque étape avec ses années
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                LigneEtape(Phase.JEUNESSE, if (pret > millesime) "jusqu'en $pret" else "—", phase)
-                LigneEtape(Phase.MATURITE, "de $pret à ${apogee.first}", phase)
-                LigneEtape(Phase.APOGEE, "de ${apogee.first} à ${apogee.last}", phase)
-                LigneEtape(Phase.DECLIN, "de ${apogee.last} à $fin", phase)
+            // Légende des couleurs ; l'état et les années sont déjà dans le bandeau au-dessus et sous l'axe.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Phase.entries.forEach { p ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).background(p.couleur, CircleShape))
+                        Spacer(Modifier.width(6.dp))
+                        Text(p.libelle, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun LigneEtape(p: Phase, annees: String, active: Phase?) {
-    val actif = p == active
-    // L'étape en cours est surlignée (fond teinté), sans texte en plus qui serait tassé.
-    Row(
-        Modifier.fillMaxWidth()
-            .background(if (actif) p.couleur.copy(alpha = 0.15f) else Color.Transparent, MaterialTheme.shapes.small)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(10.dp).background(p.couleur, CircleShape))
-        Spacer(Modifier.width(8.dp))
-        Text(p.libelle, Modifier.width(120.dp), style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (actif) FontWeight.ExtraBold else FontWeight.Normal)
-        Text(annees, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (actif) FontWeight.ExtraBold else FontWeight.Normal,
-            color = if (actif) Encre else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -268,15 +251,32 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
                 }
             }
         }
-        item {
-            // Partage de la liste de la cave (message, mail…) : utile pour faire vérifier les gardes.
-            OutlinedButton(
-                onClick = { partagerCave(contexte, cave, annee) },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Partager la liste de ma cave") }
+        if (priorites.isNotEmpty()) {
+            item { Text("À ouvrir en priorité", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontFamily = PoliceTitre) }
+            items(priorites, key = { it.first.id }) { (b, c) ->
+                Card(
+                    Modifier.fillMaxWidth().clickable { vm.ouvrirDepuisStats(b) },
+                    shape = MaterialTheme.shapes.medium,
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                ) {
+                    Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(5.dp).fillMaxHeight().background(couleurForteVin(b.couleur)))
+                    Row(Modifier.padding(12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).background(phaseDe(c.statut)?.couleur ?: Color.Gray, CircleShape))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(b.titre, fontWeight = FontWeight.Bold)
+                            Text(listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(c.boireAvant?.let { "avant $it" } ?: "", style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold, color = Encre)
+                    }
+                    }
+                }
+            }
         }
-        item { CarteSauvegarde(vm) }
-        item { CarteHistorique(vm, cave) }
         item {
             // Carte vedette : combien de bouteilles sont à leur apogée.
             Column(
@@ -325,32 +325,6 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
                     modifier = Modifier.padding(top = 6.dp))
             }
         }
-        if (priorites.isNotEmpty()) {
-            item { Text("À ouvrir en priorité", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontFamily = PoliceTitre) }
-            items(priorites, key = { it.first.id }) { (b, c) ->
-                Card(
-                    Modifier.fillMaxWidth().clickable { vm.ouvrirDepuisStats(b) },
-                    shape = MaterialTheme.shapes.medium,
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                ) {
-                    Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(5.dp).fillMaxHeight().background(couleurForteVin(b.couleur)))
-                    Row(Modifier.padding(12.dp).weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(10.dp).background(phaseDe(c.statut)?.couleur ?: Color.Gray, CircleShape))
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(b.titre, fontWeight = FontWeight.Bold)
-                            Text(listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall)
-                        }
-                        Text(c.boireAvant?.let { "avant $it" } ?: "", style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold, color = Encre)
-                    }
-                    }
-                }
-            }
-        }
         if (total > 0) {
             item {
                 Text("Couleurs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, fontFamily = PoliceTitre)
@@ -375,6 +349,15 @@ fun EcranStats(vm: VinViewModel, cave: List<BouteilleCave>) {
         } else {
             item { Text("Ajoute des bouteilles pour voir tes statistiques.", textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
         }
+        item { CarteHistorique(vm, cave) }
+        item {
+            // Partage de la liste de la cave (message, mail…) : utile pour faire vérifier les gardes.
+            OutlinedButton(
+                onClick = { partagerCave(contexte, cave, annee) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Partager la liste de ma cave") }
+        }
+        item { CarteSauvegarde(vm) }
     }
 }
 
@@ -392,7 +375,7 @@ private fun TuilePhase(p: Phase, n: Int, modifier: Modifier, onClick: () -> Unit
                 Text(p.libelle, style = MaterialTheme.typography.labelLarge)
             }
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("$n", style = MaterialTheme.typography.headlineMedium, color = p.couleur)
+                Text("$n", style = MaterialTheme.typography.headlineMedium, color = p.encre)
                 Text(" bouteille${if (n > 1) "s" else ""}", style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(bottom = 6.dp))
             }

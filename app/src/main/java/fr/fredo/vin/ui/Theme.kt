@@ -103,6 +103,9 @@ fun couleurForteVin(couleur: Couleur?): Color = when (couleur) {
     null -> Color(0xFFB59AA1)
 }
 
+/** Texte lisible posé sur [couleurForteVin] : blanc sur le rouge, encre sur les teintes claires. */
+fun texteSurCouleurVin(couleur: Couleur?): Color = if (couleur == Couleur.ROUGE) Color.White else Encre
+
 /** Couleur de la pastille d'état de garde (cave, recherche par plat). */
 fun couleurStatut(statut: StatutGarde): Color = when (statut) {
     StatutGarde.TROP_JEUNE -> Color(0xFF5B7DB1)

@@ -8,11 +8,11 @@ import kotlin.js.Date
 import kotlin.math.roundToInt
 
 /** Les 4 grandes étapes de la vie d'un vin (mêmes mots que les pastilles). */
-enum class Phase(val libelle: String, val couleur: String) {
-    JEUNESSE("À garder", "#5B7DB1"),
-    MATURITE("Buvable, à garder", "#4E8B4E"),
-    APOGEE("À son apogée", "#C9A44C"),
-    DECLIN("À boire vite", "#D0731E"),
+enum class Phase(val libelle: String, val couleur: String, /** Même teinte, assez foncée pour du texte. */ val encre: String) {
+    JEUNESSE("À garder", "#5B7DB1", "#3C5A8A"),
+    MATURITE("Buvable, à garder", "#4E8B4E", "#3B6E3B"),
+    APOGEE("À son apogée", "#C9A44C", "#7E5E12"),
+    DECLIN("À boire vite", "#D0731E", "#94500F"),
 }
 
 fun phaseDe(s: StatutGarde?): Phase? = when (s) {
@@ -96,18 +96,12 @@ fun courbeApogee(parent: HTMLElement, c: ConseilGarde, millesime: Int, anneeCour
 
     parent.add("section", "carte") {
         add("p", "etiquette", "La vie de ce vin")
-        add("h3", "grand-titre", c.statut.libelle)
         add("div") { innerHTML = svg.toString() }
-        fun etape(p: Phase, annees: String) = add("div", if (p == phase) "etape active" else "etape") {
-            if (p == phase) style.background = p.couleur + "26"
-            add("span", "point") { style.background = p.couleur }
-            add("span", "etape-libelle", p.libelle)
-            add("span", null, annees)
+        add("div", "legende-phases") {
+            Phase.entries.forEach { p ->
+                add("span", null) { add("span", "point") { style.background = p.couleur }; add("span", null, p.libelle) }
+            }
         }
-        etape(Phase.JEUNESSE, if (pret > millesime) "jusqu'en $pret" else "—")
-        etape(Phase.MATURITE, "de $pret à ${apogee.first}")
-        etape(Phase.APOGEE, "de ${apogee.first} à ${apogee.last}")
-        etape(Phase.DECLIN, "de ${apogee.last} à $fin")
     }
 }
 
@@ -159,9 +153,10 @@ fun ecranStats(contenu: HTMLElement) {
             add("button") { setAttribute("type", "button"); add("b", null, v); add("span", null, l); clic(action) }
         }
     }
-    contenu.bouton("Partager la liste de ma cave", "btn large") { App.partagerListe() }
-    carteSauvegarde(contenu)
-    carteHistorique(contenu)
+    if (priorites.isNotEmpty()) {
+        contenu.add("h3", "section", "À ouvrir en priorité")
+        priorites.forEach { (b, c) -> ligneStat(contenu, b, c) }
+    }
 
     contenu.add("div", "vedette") {
         val n = parPhase[Phase.APOGEE] ?: 0
@@ -191,7 +186,7 @@ fun ecranStats(contenu: HTMLElement) {
                     add("span", null, " ${p.libelle}")
                 }
                 add("div") {
-                    add("span", "chiffre-phase", "$n") { style.color = p.couleur }
+                    add("span", "chiffre-phase", "$n") { style.color = p.encre }
                     add("span", "petit", " ${pluriel(n, "bouteille")}")
                 }
             }
@@ -201,10 +196,6 @@ fun ecranStats(contenu: HTMLElement) {
         "+ $pretesSansAnnee ${pluriel(pretesSansAnnee, "bouteille")} ${pluriel(pretesSansAnnee, "prête")} à boire (bulles sans année)")
     if (sansDate > 0) contenu.add("p", "petit discret", "+ $sansDate ${pluriel(sansDate, "bouteille")} sans millésime ou sans appellation")
 
-    if (priorites.isNotEmpty()) {
-        contenu.add("h3", "section", "À ouvrir en priorité")
-        priorites.forEach { (b, c) -> ligneStat(contenu, b, c) }
-    }
     if (total > 0) {
         contenu.add("h3", "section", "Couleurs")
         parCouleur.forEach { (c, n) -> barre(contenu, c?.libelle ?: "Inconnue", n, total, couleurForteVin(c)) {
@@ -215,6 +206,9 @@ fun ecranStats(contenu: HTMLElement) {
     } else {
         contenu.add("p", "centre-texte", "Ajoute des bouteilles pour voir tes statistiques.")
     }
+    carteHistorique(contenu)
+    contenu.bouton("Partager la liste de ma cave", "btn large") { App.partagerListe() }
+    carteSauvegarde(contenu)
 }
 
 private fun ligneStat(parent: HTMLElement, b: BouteilleCave, c: ConseilGarde) {
@@ -226,7 +220,7 @@ private fun ligneStat(parent: HTMLElement, b: BouteilleCave, c: ConseilGarde) {
             add("div", "petit", listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "))
         }
         add("b", "petit", c.boireAvant?.let { "avant $it" } ?: "")
-        clic { App.ouvrir(b, depuis = Ecran.Stats) }
+        ouvrable(b.titre) { App.ouvrir(b, depuis = Ecran.Stats) }
     }
 }
 
