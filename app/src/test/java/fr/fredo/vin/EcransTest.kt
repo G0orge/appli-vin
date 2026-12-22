@@ -47,7 +47,8 @@ class EcransTest {
         attendre { vm.cave.value.size == 2 }
     }
 
-    private fun attendre(condition: () -> Boolean) = regle.waitUntil(10_000) { condition() }
+    /** Large : le tout premier écran, à froid, prend près de 10 s sur une machine chargée. */
+    private fun attendre(condition: () -> Boolean) = regle.waitUntil(60_000) { condition() }
     private fun toucher(texte: String) = regle.onNodeWithText(texte).performClick()
     private fun champ(libelle: String) = regle.onNode(hasSetTextAction() and hasText(libelle))
     private fun surLeTelephone() = DepotCave(app).charger().cave
