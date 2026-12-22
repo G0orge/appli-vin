@@ -1071,7 +1071,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         val dejaNote = remember(cave, producteur) { Domaines.infosConnues(cave, ceVin) }
 
         if (edition) {
-            aVerifier.phrase(couleurVin, degre, cepagesPerso)?.let {
+            aVerifier.phrase(couleurVin, degre, cepagesPerso, ap)?.let {
                 Text(it, Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)).padding(12.dp),
                     style = MaterialTheme.typography.bodySmall)
             }

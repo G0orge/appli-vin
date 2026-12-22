@@ -12,6 +12,8 @@ class VinConnu(
     val appellation: String,
     val cepages: List<String>,
     val degre: String,
+    /** La base ne donne que la région du domaine : l'appellation en est la plus courante, à vérifier. */
+    val appellationSupposee: Boolean = false,
 ) {
     internal val motsDomaine: Set<String> = Domaines.mots(domaine)
     /** Mots qui distinguent la cuvée sur l'étiquette (« CHEMIN », « MOSCOU »). */
@@ -51,8 +53,9 @@ object VinsConnus {
         vins = texte.lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }.mapNotNull { l ->
             val c = l.split('\t')
             if (c.size < 6 || c[0].isBlank()) null
-            else VinConnu(c[0].trim(), c[1].trim(), couleur(c[2].trim()), c[3].trim(),
-                c[4].split(',').map { it.trim() }.filter { it.isNotEmpty() }, c[5].trim())
+            else VinConnu(c[0].trim(), c[1].trim(), couleur(c[2].trim()), c[3].trim().removePrefix("~"),
+                c[4].split(',').map { it.trim() }.filter { it.isNotEmpty() }, c[5].trim(),
+                appellationSupposee = c[3].trim().startsWith("~"))
         }.toList()
         domaines = vins.map { it.domaine }.distinct()
     }
@@ -186,15 +189,23 @@ fun Identification.cepagesReconnus(): String = vin?.let { VinsConnus.cepagesPour
 fun Identification.degreOuBase(): String = degre ?: vin?.degre?.takeIf { it.isNotBlank() }?.let { "env. $it %" }.orEmpty()
 
 /** Ce que l'appli a rempli sans l'avoir lu sur la bouteille (vide : rien de tel). */
-data class AVerifier(val couleur: Couleur? = null, val degre: String = "", val cepages: String = "") {
+data class AVerifier(
+    val couleur: Couleur? = null, val degre: String = "", val cepages: String = "",
+    /** Appellation reprise du vin connu, faute d'avoir pu la lire. */
+    val appellation: Appellation? = null, val appellationSupposee: Boolean = false,
+) {
     /** La phrase à afficher tant que ces valeurs sont encore celles de la fiche ; null s'il n'y a rien à vérifier. */
-    fun phrase(couleurActuelle: Couleur?, degreActuel: String, cepagesActuels: String): String? {
+    fun phrase(couleurActuelle: Couleur?, degreActuel: String, cepagesActuels: String, appellationActuelle: Appellation? = null): String? {
         val couleurSupposee = couleur != null && couleur == couleurActuelle
         val repris = listOfNotNull(
             "les cépages".takeIf { cepages.isNotBlank() && cepages == cepagesActuels },
             "le degré".takeIf { degre.isNotBlank() && degre == degreActuel },
         )
         val phrases = listOfNotNull(
+            appellation?.takeIf { it.id == appellationActuelle?.id }?.let {
+                if (appellationSupposee) "je n'ai pas lu l'appellation, j'ai supposé ${it.nom} d'après la région du domaine"
+                else "je n'ai pas lu l'appellation, ${it.nom} vient de ma base"
+            },
             "la couleur n'est pas écrite sur l'étiquette, j'ai supposé ${couleur?.libelle?.lowercase()}".takeIf { couleurSupposee },
             repris.takeIf { it.isNotEmpty() }?.let {
                 "${it.joinToString(" et ")} ${if (it.size > 1 || cepagesSeuls(it)) "viennent" else "vient"} de ma base, pas de l'étiquette"
@@ -210,4 +221,6 @@ fun Identification.aVerifier() = AVerifier(
     couleur = appellation?.couleur?.takeIf { couleurSupposee },
     degre = if (degre == null) degreOuBase() else "",
     cepages = cepagesReconnus(),
+    appellation = appellation.takeIf { appellationDeduite },
+    appellationSupposee = vin?.appellationSupposee == true,
 )
