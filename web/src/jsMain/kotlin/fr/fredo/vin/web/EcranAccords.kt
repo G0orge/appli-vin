@@ -95,6 +95,7 @@ private fun resultats(zone: HTMLElement, input: HTMLInputElement) {
             add("div", "vin-texte") {
                 add("div", "gras", b.titre)
                 add("div", "petit", listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "))
+                emplacement(b.rangement)
                 add("div", "vin-pastilles") {
                     c?.let { pastille(it.statut, it.anneesAAttendre) }
                     b.noteSur100?.let { noteSur100(it) }

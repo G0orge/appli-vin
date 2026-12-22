@@ -109,6 +109,7 @@ class DepotCave(context: Context) {
                         )
                     }
                 }.orEmpty(),
+                emplacement = o.optString("emplacement"),
             )
         }
     }
@@ -162,6 +163,7 @@ class DepotCave(context: Context) {
                 put("degre", b.degre)
                 put("contenance", b.contenance)
                 put("notesDomaine", b.notesDomaine)
+                put("emplacement", b.emplacement)
                 b.couleurPerso?.let { put("couleurPerso", it.name) }
                 b.boireDes?.let { put("boireDes", it) }
                 b.boireAvant?.let { put("boireAvant", it) }

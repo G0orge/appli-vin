@@ -122,6 +122,52 @@ class GardeEtCaveTest {
         assertEquals(0, ids("riesling").size)
     }
 
+    private fun range(id: String, lieu: String, millesime: Int = 2012, quantite: Int = 1, nom: String = "Château $id") =
+        BouteilleCave(id, 0, null, nom, pauillac.id, millesime, quantite, emplacement = lieu)
+
+    @Test
+    fun chercherParEmplacement() {
+        val cave = listOf(
+            range("a", "Casier 1, étagère du haut"), range("b", "casier 2", 2015), range("c", "Casier 10"),
+            range("d", "Casier 1, étagère du bas", nom = "Clos du Haut"), range("e", "", 2022), range("f", "Casier 2", quantite = 0),
+            range("g", "Frigo B"), range("h", "Côtes du Rhône"),
+            BouteilleCave("i", 0, null, "Guigal", BaseAppellations.toutes.first { it.nom == "Côtes du Rhône" }.id, 2021, 1),
+        )
+        fun ids(q: String) = Cave.rechercher(cave, q).joinToString("") { it.id }
+        assertEquals("abcd", ids("CASIER"))
+        assertEquals("b", ids("casier 2"))              // ni les millésimes en 2, ni la bouteille épuisée
+        assertEquals("ad", ids("casier 1"))             // pas le casier 10
+        assertEquals("a", ids("etagere du haut"))       // pas le « Clos du Haut » rangé en bas
+        assertEquals("b", ids("casier 2 pauillac"))
+        assertEquals("b", ids("2015 casier 2"))
+        assertEquals("", ids("casier 7"))
+        assertEquals("g", ids("frigo"))
+        assertEquals("c", Cave.rechercher(cave.drop(2).take(1), "casier 1").joinToString("") { it.id }) // en cours de frappe
+        assertEquals("hi", ids("cotes du rhone"))       // un casier porte le nom d'une appellation
+    }
+
+    @Test
+    fun classerParEmplacement() {
+        val cave = listOf(range("a", "Casier 10"), range("b", "Casier 2"), range("c", ""), range("d", "casier  2", quantite = 3))
+        assertEquals(listOf("Casier 2 · 4 bouteilles", "Casier 10 · 1 bouteille", "Sans emplacement · 1 bouteille"),
+            Cave.grouper(cave, Cave.Classement.EMPLACEMENT, 2026).map { it.first })
+        assertEquals(listOf("Casier 2", "Casier 10"), Cave.emplacements(cave))
+        assertEquals(listOf("Sans emplacement · 0 bouteille"),
+            Cave.grouper(listOf(range("f", "Casier 2", quantite = 0)), Cave.Classement.EMPLACEMENT, 2026).map { it.first })
+    }
+
+    @Test
+    fun doublonRangeAilleurs() {
+        fun apres(avant: String, nouveau: String, reste: Int = 1) = Cave.ajouterADoublon(range("a", avant, quantite = reste), 2, nouveau)
+        assertEquals("Casier 1 + Casier 2", apres("Casier 1", " Casier 2 ").emplacement)
+        assertEquals(3, apres("Casier 1", "Casier 2").quantite)
+        assertEquals("Casier 1", apres("Casier 1", "casier 1").emplacement)
+        assertEquals("Casier 10 + Casier 1", apres("Casier 10", "Casier 1").emplacement)
+        assertEquals("Casier 1", apres("Casier 1", "").emplacement)
+        assertEquals("Casier 2", apres("", "Casier 2").emplacement)
+        assertEquals("Casier 2", apres("Casier 1", "Casier 2", reste = 0).emplacement)
+    }
+
     @Test
     fun sortirUneBouteilleGardeLeVinEnCaveTantQuIlEnReste() {
         val b = BouteilleCave("x", 0, null, "Château X", pauillac.id, 2015, 2, noteSur100 = 90)

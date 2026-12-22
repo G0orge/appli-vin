@@ -457,6 +457,7 @@ private fun LigneCompacte(vm: VinViewModel, b: BouteilleCave) {
                     Text(listOfNotNull(b.appellation?.nom, b.millesime?.toString()).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Emplacement(b.rangement)
                 }
                 b.conseil(vm.anneeCourante)?.let { Pastille(it.statut, it.anneesAAttendre) }
                 Text("× ${b.quantite}", fontWeight = FontWeight.Bold)
@@ -526,6 +527,7 @@ private fun LigneCave(vm: VinViewModel, b: BouteilleCave) {
                                 style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Encre)
                         }
                     }
+                    Emplacement(b.rangement)
                     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         conseil?.let { Pastille(it.statut, it.anneesAAttendre) }
                         b.noteSur100?.let { NoteSur100(it) }
@@ -805,6 +807,7 @@ private fun EcranAccords(vm: VinViewModel, cave: List<BouteilleCave>) {
                             Text(b.titre, fontWeight = FontWeight.Bold)
                             Text(listOfNotNull(b.appellation?.libelle, b.millesime?.toString()).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall)
+                            Emplacement(b.rangement)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 c?.let { Pastille(it.statut, it.anneesAAttendre) }
                                 b.noteSur100?.let { NoteSur100(it) }
@@ -898,6 +901,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     var secondVin by remember(fiche) { mutableStateOf(fiche.bouteille.secondVin) }
     var noteSur100 by remember(fiche) { mutableStateOf(fiche.bouteille.noteSur100?.toString().orEmpty()) }
     var boireDes by remember(fiche) { mutableStateOf(fiche.bouteille.boireDes?.toString().orEmpty()) }
+    var emplacement by remember(fiche) { mutableStateOf(fiche.bouteille.emplacement) }
     var boireAvant by remember(fiche) { mutableStateOf(fiche.bouteille.boireAvant?.toString().orEmpty()) }
     var notesDomaine by remember(fiche) { mutableStateOf(fiche.bouteille.notesDomaine) }
     var couleurPerso by remember(fiche) { mutableStateOf(fiche.bouteille.couleurPerso) }
@@ -942,6 +946,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
         noteSur100 = noteSur100.toIntOrNull()?.coerceIn(0, 100),
         boireDes = boireDes.toIntOrNull()?.takeIf { it in 1900..2200 },
         boireAvant = boireAvant.toIntOrNull()?.takeIf { it in 1900..2200 },
+        emplacement = emplacement.trim(),
     )
     val photoChoisie by vm.photoChoisie.collectAsStateWithLifecycle()
     // Saisie en cours : photo scannée ou choisie, ou un champ différent de ce qu'il était à l'ouverture.
@@ -988,6 +993,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 }
                 noteSur100.toIntOrNull()?.let { NoteSur100(it, grande = true) }
             }
+            if (fiche.bouteille.quantite > 0) LigneEmplacement(vm, fiche.bouteille)
             var sortie by remember { mutableStateOf(false) }
             if (fiche.bouteille.quantite > 0) {
                 Button(onClick = { sortie = true }, Modifier.fillMaxWidth(),
@@ -1116,6 +1122,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                     Text("$quantite", style = MaterialTheme.typography.titleLarge)
                     TextButton(onClick = { quantite++ }, Modifier.semantics { contentDescription = "Une bouteille de plus" }) { Text("+") }
                 }
+                ChampEmplacement(emplacement, { emplacement = it }, remember(cave) { Cave.emplacements(cave) })
                 SousTitre("Contenant")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Garde.contenances.sortedBy { it != "75 cl" }.forEach { c ->
@@ -1161,7 +1168,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                     Modifier.fillMaxWidth(), singleLine = true, label = { Text("Ma note (sur 100)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
-                ChampLibre("Note perso", note, { note = it }, "Emplacement en cave, occasion…")
+                ChampLibre("Note perso", note, { note = it }, "Occasion, souvenir, avec qui…")
             }
 
             // Ouvert d'office quand le degré ou les cépages viennent de la base : c'est là qu'ils se corrigent.
@@ -1367,7 +1374,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 },
                 confirmButton = {
                     Column(horizontalAlignment = Alignment.End) {
-                        Button(onClick = { doublon = null; vm.ajouterADoublon(d, quantite) }) {
+                        Button(onClick = { doublon = null; vm.ajouterADoublon(d, quantite, emplacement) }) {
                             Text("Ajouter ${maxOf(1, quantite)} à la quantité")
                         }
                         TextButton(onClick = { doublon = null; enregistrerPuisProposer(aEnregistrer()) }) {

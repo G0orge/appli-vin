@@ -6,7 +6,7 @@ const pauillac = { id: 'p', ajouteeLe: 1, producteur: 'Château Lynch-Bages', ap
   quantite: 2, contenance: '75 cl', notesDomaine: 'Cinquième cru classé' };
 const chablis = { id: 'c', ajouteeLe: 2, producteur: 'William Fèvre', appellationId: 'CHABLIS-BLANC', millesime: 2020, quantite: 5, contenance: '75 cl' };
 const beaucoup = Array.from({ length: 12 }, (_, i) => ({ ...chablis, id: 'n' + i, producteur: 'Domaine ' + i, noteSur100: 90,
-  couleurPerso: ['ROUGE', 'BLANC', 'ROSE'][i % 3] }));
+  couleurPerso: ['ROUGE', 'BLANC', 'ROSE'][i % 3], emplacement: ['Casier 1', 'Casier 2, étagère du haut', ''][i % 3] }));
 
 const ecrire = (page, valeurs) => page.evaluate(v => new Promise((ok, ko) => {
   const r = indexedDB.open('appli-vin', 1);
@@ -53,6 +53,31 @@ test('modifier une fiche enregistre la cave sans toucher au reste', async ({ pag
   const [p, c] = await cave(page);
   expect(p).toMatchObject({ ...pauillac, producteur: 'Château Lynch-Moussas', note: 'Rangée du bas' });
   expect(c).toMatchObject(chablis);
+});
+
+test('ranger une bouteille puis la retrouver par son emplacement', async ({ page }) => {
+  await avecCave(page);
+  await page.locator('.vin', { hasText: 'Lynch-Bages' }).locator('.vin-titre').click();
+  await page.getByText('Noter l\'emplacement').click();
+  await champ(page, 'Emplacement').fill('Casier 2');
+  await page.getByText('Ranger ici').click();
+  await expect.poll(async () => (await cave(page))[0].emplacement).toBe('Casier 2');
+  expect((await cave(page))[0]).toMatchObject(pauillac);
+  await page.locator('.lien-retour').click();
+  await page.locator('input[type=search]').fill('casier 2');
+  await expect(page.locator('.vin')).toHaveCount(1);
+  await expect(page.locator('.vin')).toContainText('Lynch-Bages');
+  // L'emplacement déjà utilisé est proposé pour les autres vins.
+  await page.locator('input[type=search]').fill('');
+  await page.locator('.vin', { hasText: 'Fèvre' }).locator('.vin-titre').click();
+  await page.locator('.actions').getByText('Modifier').click();
+  await page.getByRole('button', { name: 'Casier 2', exact: true }).click();
+  await page.locator('.actions').getByText('Enregistrer').click();
+  await expect.poll(async () => (await cave(page)).map(b => b.emplacement)).toEqual(['Casier 2', 'Casier 2']);
+  await page.locator('.lien-retour').click();
+  await page.locator('.trier').click();
+  await page.getByRole('button', { name: 'Emplacement', exact: true }).click();
+  await expect(page.locator('.groupe')).toHaveText(['CASIER 2 · 7 BOUTEILLES']);
 });
 
 test('quitter une saisie sans l\'enregistrer demande confirmation', async ({ page }) => {

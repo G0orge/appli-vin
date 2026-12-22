@@ -30,6 +30,7 @@ class DepotCaveTest {
         degre = "13,5 %", contenance = "150 cl", notesDomaine = "Moulin à huile", couleurPerso = Couleur.ROSE,
         boireDes = 2024, boireAvant = 2031, secondVin = true, noteSur100 = 92,
         sorties = listOf(SortieCave("2026-12-01", MotifSortie.entries.last(), "Avec Paul", 90), SortieCave("2026-12-05", MotifSortie.BUE, "", null)),
+        emplacement = "Casier B, étagère 3",
     )
     private val minimale = BouteilleCave(id = "b2", ajouteeLe = 0, photo = null, producteur = "Vin inconnu", appellationId = null, millesime = null, quantite = 1)
 

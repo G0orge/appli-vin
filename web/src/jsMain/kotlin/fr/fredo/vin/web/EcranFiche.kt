@@ -44,6 +44,7 @@ class EtatFiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: B
     var noteSur100 = bouteille.noteSur100?.toString().orEmpty()
     var boireDes = bouteille.boireDes?.toString().orEmpty()
     var boireAvant = bouteille.boireAvant?.toString().orEmpty()
+    var emplacement = bouteille.emplacement
     var notesDomaine = bouteille.notesDomaine
     var couleurPerso = bouteille.couleurPerso
     var texteLu = bouteille.texteLu
@@ -69,6 +70,7 @@ class EtatFiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: B
         noteSur100 = noteSur100.toIntOrNull()?.coerceIn(0, 100),
         boireDes = boireDes.toIntOrNull()?.takeIf { it in 1900..2200 },
         boireAvant = boireAvant.toIntOrNull()?.takeIf { it in 1900..2200 },
+        emplacement = emplacement.trim(),
     )
 
     private val auDepart = aEnregistrer()
@@ -87,7 +89,7 @@ class EtatFiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: B
                 "est déjà en cave (${d.quantite} ${pluriel(d.quantite, "bouteille")}). Tu l'as peut-être déjà scannée.") { fermer ->
             bouton("Ajouter ${maxOf(1, quantite)} à la quantité", "btn plein large") {
                 fermer()
-                App.mettreAJour(App.cave.map { if (it.id == d.id) it.copy(quantite = it.quantite + maxOf(1, quantite)) else it })
+                App.mettreAJour(App.cave.map { if (it.id == d.id) Cave.ajouterADoublon(it, quantite, emplacement) else it })
                 App.aller(Ecran.Fiche(EtatFiche(App.cave.first { it.id == d.id }, nouvelle = false)))
             }
             bouton("C'est un autre vin : créer une fiche", "btn large") { fermer(); enregistrerPuisProposer(b) }
@@ -175,6 +177,7 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
         }
         f.noteSur100.toIntOrNull()?.let { noteSur100(it, grande = true) }
     }
+    if (f.bouteille.quantite > 0) ligneEmplacement(contenu, f.bouteille)
     if (f.bouteille.quantite > 0) contenu.bouton("Sortir une bouteille de la cave", "btn plein large") { dialogueSortie(f.bouteille) }
 
     // Exactement le calcul de la cave (BouteilleCave.conseil), appliqué à la fiche telle qu'elle est saisie.
@@ -355,6 +358,7 @@ private fun edition(contenu: HTMLElement, f: EtatFiche) {
             add("b", null, "${f.quantite}")
             boutonCompteur("+", "Une bouteille de plus") { f.quantite++; App.rafraichir() }
         }
+        champEmplacement(f.emplacement) { f.emplacement = it }
         add("p", "champ-libelle", "Contenant")
         add("div", "puces") {
             Garde.contenances.sortedBy { it != "75 cl" }.forEach { c ->
@@ -388,7 +392,7 @@ private fun edition(contenu: HTMLElement, f: EtatFiche) {
         champ("Ma note (sur 100)", f.noteSur100, numerique = true) { s ->
             f.noteSur100 = s.filter(Char::isDigit).take(3).let { t -> if ((t.toIntOrNull() ?: 0) > 100) "100" else t }
         }
-        zoneLibelle("Note perso", f.note, "Emplacement en cave, occasion…") { f.note = it }
+        zoneLibelle("Note perso", f.note, "Occasion, souvenir, avec qui…") { f.note = it }
     }
 
     // Ouvert d'office quand le degré ou les cépages viennent de la base : c'est là qu'ils se corrigent.

@@ -65,6 +65,30 @@ class EcransTest {
         assertEquals(pauillac.copy(producteur = b.producteur, note = b.note), b)
     }
 
+    @Test fun `ranger une bouteille puis la retrouver par son emplacement`() {
+        toucher("Château Lynch-Bages")
+        regle.onNodeWithText("Noter l'emplacement").assertIsDisplayed()
+        // La fenêtre « Où est cette bouteille ? » n'est pas ouverte ici : Robolectric se bloque sur un champ de texte dans une AlertDialog.
+        toucher("Modifier")
+        champ("Emplacement").performScrollTo().performTextInput("Casier 2")
+        toucher("Enregistrer")
+        attendre { surLeTelephone().first { it.id == "p" }.emplacement == "Casier 2" }
+        assertEquals(pauillac.copy(emplacement = "Casier 2"), surLeTelephone().first { it.id == "p" })
+        regle.runOnIdle { vm.ranger("p", " Casier 2 ") }
+        regle.onNodeWithText("Changer").assertIsDisplayed()
+        toucher("‹ Retour")
+        regle.onNode(hasSetTextAction()).performTextInput("casier 2")
+        regle.onNodeWithText("Château Lynch-Bages").assertIsDisplayed()
+        regle.onNodeWithText("William Fèvre").assertDoesNotExist()
+        // L'emplacement déjà utilisé est proposé pour les autres vins.
+        regle.onNode(hasSetTextAction()).performTextReplacement("")
+        toucher("William Fèvre")
+        toucher("Modifier")
+        regle.onNodeWithText("Casier 2").performScrollTo().performClick()
+        toucher("Enregistrer")
+        attendre { surLeTelephone().all { it.emplacement == "Casier 2" } }
+    }
+
     @Test fun `quitter une saisie sans l'enregistrer demande confirmation`() {
         toucher("Château Lynch-Bages")
         toucher("Modifier")

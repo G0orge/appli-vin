@@ -179,6 +179,7 @@ object Stockage {
                         noteSur100 = (x.noteSur100 as Number?)?.toInt(),
                     )
                 }.orEmpty(),
+                emplacement = texte("emplacement"),
             )
         }
     }
@@ -201,6 +202,7 @@ object Stockage {
             o.degre = b.degre
             o.contenance = b.contenance
             o.notesDomaine = b.notesDomaine
+            o.emplacement = b.emplacement
             b.couleurPerso?.let { o.couleurPerso = it.name }
             b.boireDes?.let { o.boireDes = it }
             b.boireAvant?.let { o.boireAvant = it }
