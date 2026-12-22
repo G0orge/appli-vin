@@ -12,9 +12,13 @@ import fr.fredo.vin.core.AVerifier
 import fr.fredo.vin.core.Alerte
 import fr.fredo.vin.core.Alertes
 import fr.fredo.vin.core.BouteilleCave
+import fr.fredo.vin.core.Casier
+import fr.fredo.vin.core.Casiers
 import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.Domaines
+import fr.fredo.vin.core.FiltreGarde
 import fr.fredo.vin.core.MotifSortie
+import fr.fredo.vin.core.Place
 import fr.fredo.vin.core.SortieCave
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.Identification
@@ -58,6 +62,24 @@ sealed interface Ecran {
     data object Accords : Ecran
     /** Statistiques de la cave : jeunesse, maturité, apogée, déclin. */
     data object Stats : Ecran
+    /** Les casiers en 3D, chaque bouteille à sa place. */
+    data object Cave3D : Ecran
+}
+
+/** Ce que l'on regarde ou range dans l'écran « Cave en 3D ». */
+class EtatCave3D {
+    var casier by mutableStateOf<String?>(null)
+    var recherche by mutableStateOf("")
+    var filtre by mutableStateOf<FiltreGarde?>(null)
+    /** Bouteille touchée : elle sort de son rang, et tout son vin passe au vert. */
+    var choisie by mutableStateOf<Place?>(null)
+    /** Vin dont on range les bouteilles : chaque place libre touchée en reçoit une. */
+    var aPlacer by mutableStateOf<String?>(null)
+    var deplacement by mutableStateOf(false)
+    /** Casier en construction ou en modification. */
+    var brouillon by mutableStateOf<Casier?>(null)
+
+    fun reposer() { choisie = null; aPlacer = null; deplacement = false }
 }
 
 class VinViewModel(app: Application) : AndroidViewModel(app) {
@@ -68,6 +90,10 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _cave = MutableStateFlow<List<BouteilleCave>>(emptyList())
     val cave: StateFlow<List<BouteilleCave>> = _cave
+
+    /** Casiers construits par l'utilisateur, pour la cave en 3D. */
+    private val _casiers = MutableStateFlow<List<Casier>>(emptyList())
+    val casiers: StateFlow<List<Casier>> = _casiers
 
     /** Action du bouton 💾 de la barre du haut (fiche en mode édition), null s'il n'y a rien à enregistrer. */
     var actionEnregistrer by mutableStateOf<(() -> Unit)?>(null)
@@ -180,7 +206,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _infoMaj.value = "Sauvegarde en cours…"
             try {
-                val n = withContext(Dispatchers.IO) { Sauvegarde.exporter(getApplication(), depot, _cave.value, destination) }
+                val n = withContext(Dispatchers.IO) { Sauvegarde.exporter(getApplication(), depot, _cave.value, _casiers.value, destination) }
                 val maintenant = System.currentTimeMillis()
                 preferences.edit().putLong("derniereSauvegarde", maintenant).apply()
                 _derniereSauvegarde.value = maintenant
@@ -199,11 +225,14 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _infoMaj.value = "Restauration en cours…"
             try {
-                val cave = withContext(Dispatchers.IO) {
+                val lue = withContext(Dispatchers.IO) {
                     val lue = Sauvegarde.importer(getApplication(), depot, source)
                     depot.copieDeSecours()
+                    lue.casiers?.let(depot::sauverCasiers)
                     lue
                 }
+                val cave = lue.cave
+                lue.casiers?.let { _casiers.value = it }
                 mettreAJour(cave)
                 _infoMaj.value = "Cave restaurée : ${cave.size} vin${if (cave.size > 1) "s" else ""}."
                 annoncer(_infoMaj.value)
@@ -260,6 +289,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { Photos.nettoyerPrises(getApplication()) }
             try {
+                _casiers.value = withContext(ecriture) { depot.casiers() }
                 val lu = withContext(ecriture) { depot.charger() }
                 _cave.value = lu.cave
                 caveChargee = true
@@ -288,6 +318,26 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     fun ouvrirDepuisStats(b: BouteilleCave) { ouvrir(b); origine = Ecran.Stats }
 
     fun ouvrirStats() { _ecran.value = Ecran.Stats }
+
+    fun ouvrirCave3D() { _ecran.value = Ecran.Cave3D }
+
+    fun ouvrirDepuisCave3D(b: BouteilleCave) { ouvrir(b); origine = Ecran.Cave3D }
+
+    /** État de l'écran « Cave en 3D », gardé quand on passe par une fiche ou un autre onglet. */
+    val vue3D = EtatCave3D()
+
+    /** Depuis une fiche : retrouver ce vin dans la cave en 3D, ou lui donner une place. */
+    fun montrerDansCave3D(b: BouteilleCave) {
+        val place = _casiers.value.firstNotNullOfOrNull { c -> Casiers.occupants(_cave.value, c).entries.firstOrNull { it.value.id == b.id }?.key }
+        vue3D.reposer()
+        vue3D.recherche = ""
+        vue3D.filtre = null
+        vue3D.brouillon = null
+        if (place != null) { vue3D.casier = place.casier; vue3D.choisie = place } else vue3D.aPlacer = b.id
+        origine = null
+        oublierPhotos()
+        ouvrirCave3D()
+    }
 
     /** Filtre posé depuis les Statistiques (« À boire », une couleur, une région…) et affiché dans Ma cave. */
     class FiltreCave(val libelle: String, val garder: (BouteilleCave) -> Boolean)
@@ -520,7 +570,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
             val avecCeVin = if (existe) _cave.value.map { if (it.id == b.id) b else it } else _cave.value + b
             mettreAJour(Domaines.recopier(avecCeVin, b, recopierDomaineSur))
             // Bouteille modifiée : on revient à sa fiche, verrouillée. Nouvelle bouteille : retour à la cave.
-            _ecran.value = if (existe) Ecran.Fiche(b, nouvelle = false) else Ecran.Cave
+            _ecran.value = if (existe) Ecran.Fiche(_cave.value.first { it.id == b.id }, nouvelle = false) else Ecran.Cave
         }
     }
 
@@ -536,8 +586,10 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Sort une bouteille (bue, offerte, abîmée) : stock −1 et ligne d'historique. Reste sur la fiche si elle est ouverte. */
-    fun sortir(id: String, motif: MotifSortie, commentaire: String, note: Int?) {
+    fun sortir(id: String, motif: MotifSortie, commentaire: String, note: Int?, place: Place? = null) {
         val sortie = SortieCave(java.time.LocalDate.now().toString(), motif, commentaire, note)
+        // Sortie depuis la cave en 3D : c'est cette place-là qui se libère (la dernière bouteille perd la sienne toute seule).
+        if (place != null && _cave.value.any { it.id == id && it.quantite > 1 }) _cave.value = Casiers.liberer(_cave.value, _casiers.value, place)
         remplacer(id) { Cave.sortir(it, sortie) }
     }
 
@@ -551,7 +603,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         mettreAJour(nouvelle)
         val e = _ecran.value
         if (e is Ecran.Fiche && e.bouteille.id == id && !e.nouvelle) {
-            nouvelle.firstOrNull { it.id == id }?.let { _ecran.value = e.copy(bouteille = it) }
+            _cave.value.firstOrNull { it.id == id }?.let { _ecran.value = e.copy(bouteille = it) }
         }
     }
 
@@ -563,11 +615,32 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Donne une place à une bouteille du vin [id]. */
+    fun placer(id: String, place: Place) = mettreAJour(Casiers.ranger(_cave.value, _casiers.value, id, place))
+
+    fun deplacer(de: Place, vers: Place) = mettreAJour(Casiers.deplacer(_cave.value, _casiers.value, de, vers))
+
+    fun liberer(place: Place) = mettreAJour(Casiers.liberer(_cave.value, _casiers.value, place))
+
+    /** Casiers construits, modifiés ou supprimés : les bouteilles qui perdent leur place sont à ranger. */
+    fun changerCasiers(nouveaux: List<Casier>) {
+        if (!caveLue()) return
+        val avant = _casiers.value
+        _casiers.value = nouveaux
+        viewModelScope.launch(ecriture) {
+            runCatching { depot.sauverCasiers(nouveaux) }.onFailure { _infoMaj.value = "Enregistrement impossible : ${it.message}" }
+        }
+        mettreAJour(Casiers.changer(_cave.value, avant, nouveaux))
+    }
+
+    fun nouveauCasier(nom: String) = Casier(UUID.randomUUID().toString(), nom, rangees = 5, colonnes = 6)
+
     private fun mettreAJour(nouvelle: List<BouteilleCave>) {
         if (!caveLue()) return
-        _cave.value = nouvelle
+        val accordee = Casiers.accorder(nouvelle, _casiers.value)
+        _cave.value = accordee
         viewModelScope.launch(ecriture) {
-            runCatching { depot.sauver(nouvelle) }.onFailure { _infoMaj.value = "Enregistrement impossible : ${it.message}" }
+            runCatching { depot.sauver(accordee) }.onFailure { _infoMaj.value = "Enregistrement impossible : ${it.message}" }
         }
     }
 

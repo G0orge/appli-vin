@@ -32,6 +32,8 @@ data class BouteilleCave(
     val sorties: List<SortieCave> = emptyList(),
     /** Où la bouteille est rangée, écrit librement : « Casier B, étagère 3 ». */
     val emplacement: String = "",
+    /** Places occupées dans les casiers dessinés (cave en 3D) : au plus une par bouteille en stock. */
+    val places: List<Place> = emptyList(),
 ) {
     /** Emplacement à afficher et à chercher : une bouteille épuisée n'est plus nulle part (il est gardé pour un rachat). */
     val rangement: String get() = if (quantite > 0) emplacement else ""

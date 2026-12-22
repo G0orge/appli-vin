@@ -142,7 +142,7 @@ class EtatFiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: B
             val avecCeVin = if (existe) App.cave.map { if (it.id == b.id) b else it } else App.cave + b
             App.mettreAJour(Domaines.recopier(avecCeVin, b, recopierDomaineSur))
             // Bouteille modifiée : retour à sa fiche, verrouillée. Nouvelle bouteille : retour à la cave.
-            if (existe) App.aller(Ecran.Fiche(EtatFiche(b, nouvelle = false))) else App.allerALaCave()
+            if (existe) App.aller(Ecran.Fiche(EtatFiche(App.cave.first { it.id == b.id }, nouvelle = false))) else App.allerALaCave()
         }
     }
 }
@@ -178,6 +178,7 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
         f.noteSur100.toIntOrNull()?.let { noteSur100(it, grande = true) }
     }
     if (f.bouteille.quantite > 0) ligneEmplacement(contenu, f.bouteille)
+    if (f.bouteille.quantite > 0) lienCave3D(contenu, f.bouteille)
     if (f.bouteille.quantite > 0) contenu.bouton("Sortir une bouteille de la cave", "btn plein large") { dialogueSortie(f.bouteille) }
 
     // Exactement le calcul de la cave (BouteilleCave.conseil), appliqué à la fiche telle qu'elle est saisie.

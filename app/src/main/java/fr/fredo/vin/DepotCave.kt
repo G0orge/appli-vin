@@ -2,12 +2,15 @@ package fr.fredo.vin
 
 import android.content.Context
 import fr.fredo.vin.core.BouteilleCave
+import fr.fredo.vin.core.Casier
+import fr.fredo.vin.core.Casiers
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.MotifSortie
 import fr.fredo.vin.core.SortieCave
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.CopieCave
 import fr.fredo.vin.core.MotifCopie
+import fr.fredo.vin.core.Place
 import fr.fredo.vin.core.VersionsCave
 import org.json.JSONArray
 import org.json.JSONObject
@@ -114,6 +117,7 @@ class DepotCave(context: Context) {
                     }
                 }.orEmpty(),
                 emplacement = o.optString("emplacement"),
+                places = o.optJSONArray("places")?.let { t -> (0 until t.length()).mapNotNull { Place.lire(t.optString(it)) } }.orEmpty(),
             )
         }
     }
@@ -138,11 +142,18 @@ class DepotCave(context: Context) {
         ecrire(versJson(cave))
     }
 
+    /** Casiers construits pour la cave en 3D (aucun tant que l'utilisateur n'en a pas fait). */
+    @Synchronized
+    fun casiers(): List<Casier> = dans(Casiers.FICHIER).let { if (it.exists()) Casiers.lire(it.readText()) else emptyList() }
+
+    @Synchronized
+    fun sauverCasiers(casiers: List<Casier>) = ecrire(Casiers.ecrire(casiers), dans(Casiers.FICHIER))
+
     /** Écrit d'abord un fichier temporaire puis le renomme : un arrêt brutal ne laisse jamais une cave à moitié écrite. */
-    private fun ecrire(json: String) {
-        val temp = dans("cave.json.tmp")
-        FileOutputStream(temp).use { it.write(json.toByteArray()); it.fd.sync() }
-        check(temp.renameTo(fichier)) { "Impossible d'enregistrer la cave" }
+    private fun ecrire(contenu: String, cible: File = fichier) {
+        val temp = dans(cible.name + ".tmp")
+        FileOutputStream(temp).use { it.write(contenu.toByteArray()); it.fd.sync() }
+        check(temp.renameTo(cible)) { "Impossible d'enregistrer la cave" }
     }
 
     private fun debutDuJour(): Long =
@@ -168,6 +179,7 @@ class DepotCave(context: Context) {
                 put("contenance", b.contenance)
                 put("notesDomaine", b.notesDomaine)
                 put("emplacement", b.emplacement)
+                if (b.places.isNotEmpty()) put("places", JSONArray(b.places.map { it.texte }))
                 b.couleurPerso?.let { put("couleurPerso", it.name) }
                 b.boireDes?.let { put("boireDes", it) }
                 b.boireAvant?.let { put("boireAvant", it) }

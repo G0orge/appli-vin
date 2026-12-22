@@ -350,3 +350,18 @@ h4 { margin: 12px 0 4px; font-size: 15px; }
 .alerte { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; border: 0; background: none; padding: 6px 0 6px 14px; text-align: left; font-size: 14.5px; font-weight: 600; color: var(--encre); }
 .alerte-texte { flex: 0 1 auto; }
 .alertes-fermer { flex: none; width: 44px; height: 44px; border: 0; background: none; color: var(--gris); font-size: 15px; }
+
+/* Cave en 3D : la page défile de haut en bas, la cave tourne de gauche à droite. */
+.toile-cave { display: block; width: 100%; touch-action: pan-y; -webkit-user-select: none; user-select: none; cursor: grab; }
+.resultat-cave { font-weight: 700; color: #0F6B40; }
+.panneau-cave { position: sticky; bottom: calc(var(--bas) + 84px); z-index: 5; }
+.panneau-cave .carte { box-shadow: 0 6px 24px rgba(31, 26, 28, .22); }
+.tete-choisie { display: flex; gap: 10px; align-items: flex-start; }
+.tete-choisie > div { flex: 1; min-width: 0; }
+.tete-choisie .pastille { flex: none; }
+.boutons-cave { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.boutons-cave .btn { flex: 1 0 auto; }
+.reglage-casier { display: flex; align-items: center; gap: 4px; min-height: 48px; }
+.reglage-casier .gras { flex: 1; }
+.reglage-casier b { min-width: 28px; text-align: center; font-size: 19px; }
+.vide-emoji svg { width: 72px; height: 72px; }

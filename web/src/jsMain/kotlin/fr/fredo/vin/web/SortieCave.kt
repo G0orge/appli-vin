@@ -3,6 +3,7 @@ package fr.fredo.vin.web
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.MotifSortie
+import fr.fredo.vin.core.Place
 import fr.fredo.vin.core.SortieCave
 import org.w3c.dom.HTMLElement
 
@@ -12,8 +13,9 @@ fun dateLisible(iso: String): String = iso.split("-").takeIf { it.size == 3 }?.r
 /**
  * Fenêtre « Sortir une bouteille » : bue, offerte ou abîmée, avec un mot et une note facultatifs.
  * [corriger] (facultatif) retire une bouteille sans rien noter dans l'historique (erreur de stock).
+ * [place] : la bouteille sortie est précisément celle-ci, dans la cave en 3D.
  */
-fun dialogueSortie(b: BouteilleCave, corriger: (() -> Unit)? = null) {
+fun dialogueSortie(b: BouteilleCave, corriger: (() -> Unit)? = null, place: Place? = null) {
     var motif = MotifSortie.BUE
     var commentaire = ""
     var note = ""
@@ -41,7 +43,7 @@ fun dialogueSortie(b: BouteilleCave, corriger: (() -> Unit)? = null) {
         remplir()
         bouton("Sortir de la cave", "btn plein large") {
             fermer()
-            App.sortir(b.id, motif, commentaire, if (motif == MotifSortie.BUE) note.toIntOrNull() else null)
+            App.sortir(b.id, motif, commentaire, if (motif == MotifSortie.BUE) note.toIntOrNull() else null, place)
         }
         corriger?.let { c -> bouton("Juste corriger le nombre (sans historique)", "btn texte petit-lien") { fermer(); c() } }
         bouton("Annuler", "btn texte") { fermer() }

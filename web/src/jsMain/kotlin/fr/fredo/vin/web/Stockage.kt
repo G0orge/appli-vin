@@ -5,8 +5,11 @@ import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.MotifSortie
 import fr.fredo.vin.core.SortieCave
+import fr.fredo.vin.core.Casier
+import fr.fredo.vin.core.Casiers
 import fr.fredo.vin.core.CopieCave
 import fr.fredo.vin.core.MotifCopie
+import fr.fredo.vin.core.Place
 import fr.fredo.vin.core.VersionsCave
 import kotlinx.browser.window
 import kotlinx.coroutines.await
@@ -123,6 +126,10 @@ object Stockage {
         effacerCopiesEnTrop()
     }
 
+    suspend fun chargerCasiers(): List<Casier> = Casiers.lire(texteDe(Casiers.FICHIER).orEmpty())
+
+    suspend fun sauverCasiers(casiers: List<Casier>) = ecrire(Casiers.FICHIER, Casiers.ecrire(casiers))
+
     private suspend fun noms(): List<String> =
         (requete(CAVE, false) { it.getAllKeys() } as Array<dynamic>).map { it.toString() }
 
@@ -180,6 +187,7 @@ object Stockage {
                     )
                 }.orEmpty(),
                 emplacement = texte("emplacement"),
+                places = (o["places"] as Array<dynamic>?)?.mapNotNull { Place.lire(it.toString()) }.orEmpty(),
             )
         }
     }
@@ -203,6 +211,7 @@ object Stockage {
             o.contenance = b.contenance
             o.notesDomaine = b.notesDomaine
             o.emplacement = b.emplacement
+            if (b.places.isNotEmpty()) o.places = b.places.map { it.texte }.toTypedArray()
             b.couleurPerso?.let { o.couleurPerso = it.name }
             b.boireDes?.let { o.boireDes = it }
             b.boireAvant?.let { o.boireAvant = it }

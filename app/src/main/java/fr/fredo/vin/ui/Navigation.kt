@@ -10,6 +10,7 @@ import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material.icons.outlined.WineBar
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,13 +22,14 @@ import fr.fredo.vin.Ecran
 import fr.fredo.vin.VinViewModel
 import fr.fredo.vin.core.BouteilleCave
 
-/** Les trois écrans principaux, accessibles par la barre d'onglets du bas. */
-fun Ecran.estOnglet(): Boolean = this is Ecran.Cave || this is Ecran.Accords || this is Ecran.Stats
+/** Les quatre écrans principaux, accessibles par la barre d'onglets du bas. */
+fun Ecran.estOnglet(): Boolean = this is Ecran.Cave || this is Ecran.Accords || this is Ecran.Stats || this is Ecran.Cave3D
 
 private class Onglet(val libelle: String, val icone: ImageVector, val ecran: Ecran, val ouvrir: (VinViewModel) -> Unit)
 
 private val onglets = listOf(
     Onglet("Ma cave", Icons.Outlined.WineBar, Ecran.Cave) { it.allerALaCave() },
+    Onglet("Cave 3D", Icons.Outlined.ViewInAr, Ecran.Cave3D) { it.ouvrirCave3D() },
     Onglet("Mets & vins", Icons.Outlined.Restaurant, Ecran.Accords) { it.ouvrirAccords() },
     Onglet("Statistiques", Icons.Outlined.BarChart, Ecran.Stats) { it.ouvrirStats() },
 )
@@ -42,7 +44,7 @@ fun BarreOnglets(ecran: Ecran, vm: VinViewModel) {
                 selected = actif,
                 onClick = { if (!actif) o.ouvrir(vm) },
                 icon = { Icon(o.icone, contentDescription = null) },
-                label = { Text(o.libelle, fontWeight = if (actif) FontWeight.ExtraBold else FontWeight.Medium) },
+                label = { Text(o.libelle, maxLines = 1, fontWeight = if (actif) FontWeight.ExtraBold else FontWeight.Medium) },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = Encre, selectedTextColor = Encre, indicatorColor = Color(0xFFEFE6E0),
                     unselectedIconColor = Encre.copy(alpha = 0.72f), unselectedTextColor = Encre.copy(alpha = 0.72f),

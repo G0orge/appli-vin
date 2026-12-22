@@ -1,6 +1,8 @@
 package fr.fredo.vin.web
 
 import fr.fredo.vin.core.BouteilleCave
+import fr.fredo.vin.core.Casier
+import fr.fredo.vin.core.Casiers
 import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.Domaines
@@ -31,6 +33,7 @@ sealed class Ecran {
     object Cave : Ecran()
     object Accords : Ecran()
     object Stats : Ecran()
+    object Cave3D : Ecran()
     class Lecture(val apercu: String, var message: String) : Ecran()
     /** Après la 1re photo : 2 = autre côté de l'étiquette, 3 = contre-étiquette. */
     class PhotoSuivante(
@@ -39,12 +42,15 @@ sealed class Ecran {
     class Fiche(val etat: EtatFiche) : Ecran()
     class Erreur(val message: String) : Ecran()
 
-    val estOnglet get() = this is Cave || this is Accords || this is Stats
+    val estOnglet get() = this is Cave || this is Accords || this is Stats || this is Cave3D
 }
 
 object App {
     val annee: Int = Date().getFullYear()
     var cave: List<BouteilleCave> = emptyList()
+    /** Casiers construits par l'utilisateur, pour la cave en 3D. */
+    var casiers: List<Casier> = emptyList()
+        private set
     var ecran: Ecran = Ecran.Cave
     private var origine: Ecran? = null
     var majDisponible: (() -> Unit)? = null
@@ -84,6 +90,7 @@ object App {
         }
         portee.launch {
             try {
+                casiers = Stockage.chargerCasiers()
                 val lu = Stockage.chargerCave()
                 cave = lu.cave
                 caveChargee = true
@@ -164,6 +171,7 @@ object App {
             is Ecran.Fiche -> if (e.etat.nouvelle) "Nouvelle bouteille" else "Ma bouteille"
             Ecran.Accords -> "Mets & vins"
             Ecran.Stats -> "Statistiques"
+            Ecran.Cave3D -> "Cave en 3D"
             is Ecran.Lecture, is Ecran.PhotoSuivante -> "Scanner une étiquette"
             else -> Cave.totalBouteilles(cave).let { n -> if (n > 0) "Ma cave ($n)" else "Ma cave" }
         })
@@ -187,6 +195,7 @@ object App {
             Ecran.Cave -> ecranCave(contenu)
             Ecran.Accords -> ecranAccords(contenu)
             Ecran.Stats -> ecranStats(contenu)
+            Ecran.Cave3D -> ecranCave3D(contenu)
             is Ecran.Lecture -> ecranLecture(contenu, e)
             is Ecran.PhotoSuivante -> ecranPhotoSuivante(contenu, e)
             is Ecran.Fiche -> ecranFiche(contenu, e.etat)
@@ -209,6 +218,7 @@ object App {
             }
         }
         onglet("Ma cave", Icones.VERRE, Ecran.Cave)
+        onglet("Cave 3D", Icones.CASIER, Ecran.Cave3D)
         onglet("Mets & vins", Icones.COUVERTS, Ecran.Accords)
         onglet("Statistiques", Icones.STATS, Ecran.Stats)
     }
@@ -238,10 +248,22 @@ object App {
 
     fun mettreAJour(nouvelle: List<BouteilleCave>) {
         if (!caveLue()) return
-        cave = nouvelle
+        val accordee = Casiers.accorder(nouvelle, casiers)
+        cave = accordee
         portee.launch {
-            runCatching { Stockage.sauverCave(nouvelle) }.onFailure { annoncer("Enregistrement impossible : ${it.message}") }
+            runCatching { Stockage.sauverCave(accordee) }.onFailure { annoncer("Enregistrement impossible : ${it.message}") }
         }
+    }
+
+    /** Casiers construits, modifiés ou supprimés : les bouteilles qui perdent leur place sont à ranger. */
+    fun changerCasiers(nouveaux: List<Casier>) {
+        if (!caveLue()) return
+        val avant = casiers
+        casiers = nouveaux
+        portee.launch {
+            runCatching { Stockage.sauverCasiers(nouveaux) }.onFailure { annoncer("Enregistrement impossible : ${it.message}") }
+        }
+        mettreAJour(Casiers.changer(cave, avant, nouveaux))
     }
 
     fun changerQuantite(id: String, delta: Int) {
@@ -250,8 +272,10 @@ object App {
     }
 
     /** Sort une bouteille (bue, offerte, abîmée) : stock −1 et ligne d'historique ; la fiche ouverte est mise à jour. */
-    fun sortir(id: String, motif: fr.fredo.vin.core.MotifSortie, commentaire: String, note: Int?) {
+    fun sortir(id: String, motif: fr.fredo.vin.core.MotifSortie, commentaire: String, note: Int?, place: fr.fredo.vin.core.Place? = null) {
         val sortie = fr.fredo.vin.core.SortieCave(dateLocale(), motif, commentaire, note)
+        // Sortie depuis la cave en 3D : c'est cette place-là qui se libère (la dernière bouteille perd la sienne toute seule).
+        if (place != null && cave.any { it.id == id && it.quantite > 1 }) cave = Casiers.liberer(cave, casiers, place)
         remplacer(id) { Cave.sortir(it, sortie) }
     }
 
@@ -293,7 +317,7 @@ object App {
         producteur = "", appellationId = null, millesime = null, quantite = 1,
     )
 
-    private fun nouvelId(): String =
+    fun nouvelId(): String =
         runCatching { window.asDynamic().crypto.randomUUID() as String }.getOrNull()
             ?: (Date.now().toLong().toString(36) + kotlin.random.Random.nextLong().toString(36))
 
@@ -408,7 +432,7 @@ object App {
         annoncer("Préparation de la sauvegarde…")
         portee.launch {
             try {
-                val zip = Sauvegarde.exporter(cave)
+                val zip = Sauvegarde.exporter(cave, casiers)
                 val nom = Sauvegarde.nomFichier()
                 val fichier = File(arrayOf(zip), nom, js("({ type: 'application/zip' })"))
                 val donnees: dynamic = js("({})")
@@ -507,7 +531,9 @@ object App {
             input.remove()
             if (f != null) portee.launch {
                 try {
-                    val (nouvelle, photos) = Sauvegarde.importer(f)
+                    val lue = Sauvegarde.importer(f)
+                    val nouvelle = lue.cave
+                    val photos = lue.photos
                     dialogue("Remplacer ta cave ?",
                         "La sauvegarde contient ${nouvelle.size} ${pluriel(nouvelle.size, "vin")}. Elle remplacera ta cave actuelle (${cave.size} ${pluriel(cave.size, "vin")}), dont une copie est gardée dans l'appli.") { fermer ->
                         bouton("Restaurer", "btn plein large") {
@@ -518,6 +544,7 @@ object App {
                                     return@restauration
                                 }
                                 photos.forEach { (nom, blob) -> Stockage.enregistrerPhoto(nom, blob); Photos.oublier(nom) }
+                                lue.casiers?.let { casiers = it; Stockage.sauverCasiers(it) }
                                 mettreAJour(nouvelle.map { b -> if (b.photo != null && b.photo !in photos) b.copy(photo = null) else b })
                                 annoncer("Cave restaurée : ${nouvelle.size} ${pluriel(nouvelle.size, "vin")}.")
                                 allerALaCave()

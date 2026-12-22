@@ -1,6 +1,8 @@
 package fr.fredo.vin.web
 
 import fr.fredo.vin.core.BouteilleCave
+import fr.fredo.vin.core.Casier
+import fr.fredo.vin.core.Casiers
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.await
@@ -32,10 +34,14 @@ object Sauvegarde {
 
     fun nomFichier(): String = "cave-a-vin-${Date().toISOString().take(10)}.zip"
 
-    suspend fun exporter(cave: List<BouteilleCave>): Blob {
+    /** Contenu d'une sauvegarde ; [casiers] est nul si elle date d'avant la cave en 3D. */
+    class Contenu(val cave: List<BouteilleCave>, val photos: Map<String, Blob>, val casiers: List<Casier>?)
+
+    suspend fun exporter(cave: List<BouteilleCave>, casiers: List<Casier>): Blob {
         jszip()
         val zip = js("new JSZip()")
         zip.file(CAVE, Stockage.versJson(cave))
+        zip.file(Casiers.FICHIER, Casiers.ecrire(casiers))
         cave.mapNotNull { it.photo }.distinct().forEach { nom ->
             Stockage.photo(nom)?.let { zip.file(PHOTOS + nom, it) }
         }
@@ -44,7 +50,7 @@ object Sauvegarde {
     }
 
     /** Lit une sauvegarde et la vérifie entièrement avant de renvoyer la cave : un fichier abîmé ne touche à rien. */
-    suspend fun importer(fichier: Blob): Pair<List<BouteilleCave>, Map<String, Blob>> {
+    suspend fun importer(fichier: Blob): Contenu {
         val JSZip = jszip()
         val zip = JSZip.loadAsync(fichier).unsafeCast<Promise<dynamic>>().await()
         val entreeCave = zip.file(CAVE) ?: error("ce fichier n'est pas une sauvegarde de cave")
@@ -59,6 +65,8 @@ object Sauvegarde {
             val octets = zip.file(chemin).async("uint8array").unsafeCast<Promise<dynamic>>().await()
             photos[nom] = Blob(arrayOf(octets), js("({ type: 'image/jpeg' })"))
         }
-        return cave to photos
+        val plan = zip.file(Casiers.FICHIER)
+        val casiers = if (plan == null) null else Casiers.lire(plan.async("string").unsafeCast<Promise<String>>().await())
+        return Contenu(cave, photos, casiers)
     }
 }
