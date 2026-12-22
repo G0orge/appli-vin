@@ -89,6 +89,25 @@ test('la vue compacte est retenue', async ({ page }) => {
   await expect(page.locator('.compact')).toHaveCount(2);
 });
 
+const annee = new Date().getFullYear();
+const aBoire = { ...chablis, id: 'v', producteur: 'Domaine Pressé', boireDes: annee - 5, boireAvant: annee + 1 };
+const apogee = { ...chablis, id: 'a', producteur: 'Domaine Prêt', boireDes: annee, boireAvant: annee + 3 };
+const aGarder = { ...chablis, id: 'g', producteur: 'Domaine Jeune', boireDes: annee + 5, boireAvant: annee + 20 };
+
+test('les vins à boire bientôt sont signalés, jusqu\'à ce qu\'on ferme le bandeau', async ({ page }) => {
+  await avecCave(page, [aBoire, apogee, aGarder]);
+  await expect(page.locator('.alerte')).toHaveText([/1 vin à boire bientôt/, /1 vin arrive à son apogée cette année/]);
+  await page.locator('.alerte').first().click();
+  await expect(page.locator('.vin-domaine')).toHaveText(['Domaine Pressé']);
+  await expect(page.locator('.alertes')).toHaveCount(0);
+  await page.locator('.pastille-filtre').click();
+  await page.locator('.alertes-fermer').click();
+  await expect(page.locator('.alertes')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.vin')).toHaveCount(3);
+  await expect(page.locator('.alertes')).toHaveCount(0);
+});
+
 test('« Ajouter » s\'efface en descendant et revient en remontant', async ({ page }) => {
   await avecCave(page, beaucoup);
   await expect(page.locator('.vin')).toHaveCount(12);
@@ -123,6 +142,7 @@ test('rien ne déborde sur un petit téléphone', async ({ page }) => {
 // Contrastes, noms des boutons, rôles : contrôle automatique sur chaque écran.
 const ecrans = {
   'Ma cave': async page => {},
+  'alertes': async page => { await ecrire(page, { 'cave.json': JSON.stringify([aBoire, apogee, aGarder]) }); await page.reload(); await page.locator('.alertes').waitFor(); },
   'tri ouvert': async page => { await page.locator('.trier').click(); await page.getByText('Rosé', { exact: true }).click(); },
   'fiche': async page => { await page.locator('.vin-titre').first().click(); await page.locator('.resume-garde').waitFor(); },
   'édition': async page => { await page.locator('.vin-titre').first().click(); await page.locator('.actions').getByText('Modifier').click();
