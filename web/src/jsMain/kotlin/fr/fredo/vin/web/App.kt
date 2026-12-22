@@ -255,6 +255,9 @@ object App {
         remplacer(id) { Cave.sortir(it, sortie) }
     }
 
+    /** Note où le vin est rangé, sans passer par la modification de la fiche. */
+    fun ranger(id: String, emplacement: String) = remplacer(id) { Cave.ranger(it, emplacement) }
+
     fun annulerDerniereSortie(id: String) = remplacer(id, Cave::annulerDerniereSortie)
 
     private fun remplacer(id: String, changement: (BouteilleCave) -> BouteilleCave) {

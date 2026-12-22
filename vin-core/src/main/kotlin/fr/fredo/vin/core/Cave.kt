@@ -30,7 +30,12 @@ data class BouteilleCave(
     val noteSur100: Int? = null,
     /** Bouteilles sorties de la cave (bues, offertes, cassées), de la plus ancienne à la plus récente. */
     val sorties: List<SortieCave> = emptyList(),
+    /** Où la bouteille est rangée, écrit librement : « Casier B, étagère 3 ». */
+    val emplacement: String = "",
 ) {
+    /** Emplacement à afficher et à chercher : une bouteille épuisée n'est plus nulle part (il est gardé pour un rachat). */
+    val rangement: String get() = if (quantite > 0) emplacement else ""
+
     val appellation: Appellation? get() = appellationId?.let(BaseAppellations::parId)
 
     /** Couleur affichée : celle corrigée à la main, sinon celle de l'appellation. */
@@ -121,6 +126,7 @@ object Cave {
 
     enum class Classement(val libelle: String) {
         URGENCE("À boire d'abord"), NOTE("Mieux notés"), APPELLATION("Appellation"), COULEUR("Couleur"), MILLESIME("Millésime"),
+        EMPLACEMENT("Emplacement"),
     }
 
     /** Groupes (titre, bouteilles) pour l'affichage ; dans chaque groupe, les plus urgentes d'abord. */
@@ -150,6 +156,10 @@ object Cave {
             Classement.APPELLATION -> par({ it.appellation?.nom }, { it }, "Appellation inconnue")
             Classement.COULEUR -> par({ it.couleur }, { it.libelle }, "Couleur inconnue")
             Classement.MILLESIME -> par({ it.millesime }, { it.toString() }, "Sans millésime", decroissant = true)
+            Classement.EMPLACEMENT -> {
+                val noms = emplacements(filtree).associateBy(::cleEmplacement)
+                par({ b -> cleEmplacement(b.rangement).ifEmpty { null } }, { noms.getValue(it) }, "Sans emplacement")
+            }
         }
         return groupes.map { (titre, l) ->
             val n = totalBouteilles(l)
@@ -168,22 +178,86 @@ object Cave {
     }
 
     /**
+     * Même clé pour « Casier 2 », « casier  2 » et « CASIER 2 ». Les nombres sont complétés par des zéros
+     * pour que le casier 2 se classe avant le casier 10.
+     */
+    private fun cleEmplacement(s: String): String = nombre.replace(Texte.normaliser(s)) { it.value.padStart(6, '0') }
+
+    private val nombre = Regex("[0-9]+")
+
+    /** Emplacements déjà utilisés, sans doublon et dans l'ordre : proposés pour ne pas les retaper. */
+    fun emplacements(cave: List<BouteilleCave>): List<String> =
+        cave.map { it.emplacement.trim() }.filter { cleEmplacement(it).isNotEmpty() }
+            .distinctBy(::cleEmplacement).sortedBy(::cleEmplacement)
+
+    /** Note où la bouteille est rangée (vide : on efface). */
+    fun ranger(b: BouteilleCave, emplacement: String): BouteilleCave = b.copy(emplacement = emplacement.trim())
+
+    /**
+     * Bouteille scannée en double : sa quantité s'ajoute à celle de la fiche existante. Si elle est rangée
+     * ailleurs, les deux emplacements sont gardés ; si la fiche était épuisée, seul le nouveau compte.
+     */
+    fun ajouterADoublon(b: BouteilleCave, quantite: Int, emplacement: String): BouteilleCave {
+        val nouveau = emplacement.trim()
+        val lieu = when {
+            nouveau.isEmpty() -> b.emplacement
+            b.rangement.isBlank() -> nouveau
+            contientEnDebutDeMot(Texte.normaliser(b.emplacement), Texte.normaliser(nouveau), motEntier = true) -> b.emplacement
+            else -> "${b.emplacement} + $nouveau"
+        }
+        return b.copy(quantite = b.quantite + maxOf(1, quantite), emplacement = lieu)
+    }
+
+    /** [texte] et [cherche] déjà normalisés : les mots de [cherche] se suivent dans [texte] (le dernier peut être un début de mot). */
+    private fun contientEnDebutDeMot(texte: String, cherche: String, motEntier: Boolean): Boolean =
+        if (motEntier) " $cherche " in " $texte " else " $cherche" in " $texte"
+
+    /**
+     * Regroupe un nom de rangement et son repère (« casier 2 », « étagère B ») : cherchés séparément,
+     * le « 2 » se trouverait dans presque tous les millésimes.
+     */
+    private fun termes(mots: List<String>, lieux: List<String>): List<String> {
+        val motsLieux = lieux.flatMap { it.split(' ') }.filter { it.length > 2 }.toSet()
+        val termes = mutableListOf<String>()
+        for (m in mots) {
+            if (m.length <= 2 && termes.isNotEmpty() && termes.last() in motsLieux) termes[termes.size - 1] = "${termes.last()} $m"
+            else termes += m
+        }
+        return termes
+    }
+
+    /**
      * Recherche dans la cave : chaque mot tapé doit se retrouver dans la fiche (domaine, appellation, région,
      * pays, couleur, millésime, cépages, notes…). Sans accents ni majuscules, avec une faute de frappe tolérée
      * sur les mots de 5 lettres ou plus (« chateauneuf » trouve « Châteauneuf-du-Pape », « giscour » trouve « Giscours »).
+     * Un emplacement tapé tel qu'il est noté (« casier 2 », « étagère du haut ») donne ce qui y est rangé, et rien d'autre.
      */
     fun rechercher(cave: List<BouteilleCave>, saisie: String): List<BouteilleCave> {
         val mots = Texte.normaliser(saisie).split(' ').filter { it.isNotEmpty() }
         if (mots.isEmpty()) return cave
+        val lieux = cave.map { Texte.normaliser(it.rangement) }
+        /** Vrai si [cherche] est un emplacement ; « casier 1 » ne donne le casier 10 que s'il n'y a pas de casier 1. */
+        fun auLieu(cherche: String): (String) -> Boolean {
+            val exact = lieux.any { contientEnDebutDeMot(it, cherche, motEntier = true) }
+            return { lieu -> contientEnDebutDeMot(lieu, cherche, motEntier = exact) }
+        }
+        val termes = termes(mots, lieux)
+        val phrase = mots.joinToString(" ")
+        val phraseAuLieu = auLieu(phrase)
+        val phraseEstUnLieu = mots.size > 1 && lieux.any(phraseAuLieu)
+        val termesAuLieu = termes.filter { ' ' in it }.associateWith(::auLieu)
         return cave.filter { b ->
+            val lieu = Texte.normaliser(b.rangement)
             val texte = Texte.normaliser(listOfNotNull(
                 b.producteur, b.appellation?.nom, b.appellation?.region, b.appellation?.pays, b.couleur?.libelle,
                 b.millesime?.toString(), b.cepagesPerso, b.appellation?.cepages?.joinToString(" "),
                 b.note, b.notesDomaine, b.recompenses, b.vinification,
             ).joinToString(" "))
-            val motsFiche = texte.split(' ')
-            mots.all { m ->
-                m in texte || (m.length >= 5 && motsFiche.any { kotlin.math.abs(it.length - m.length) <= 1 && Texte.distance(it, m, 1) <= 1 })
+            // « Côtes du Rhône » peut être un casier et une appellation : on garde les deux.
+            if (phraseEstUnLieu) return@filter phraseAuLieu(lieu) || phrase in texte
+            val motsFiche = texte.split(' ') + lieu.split(' ')
+            termes.all { m ->
+                m in texte || (termesAuLieu[m]?.invoke(lieu) ?: (m in lieu)) || (m.length >= 5 && motsFiche.any { kotlin.math.abs(it.length - m.length) <= 1 && Texte.distance(it, m, 1) <= 1 })
             }
         }
     }
@@ -201,7 +275,7 @@ object Cave {
             } ?: "garde inconnue"
             listOf(b.titre, listOfNotNull(b.appellation?.nom, b.couleur?.libelle?.lowercase()).joinToString(" "),
                 b.millesime?.toString() ?: "sans millésime", "${b.quantite} × ${b.contenance}", garde)
-                .plus(listOfNotNull(b.noteSur100?.let { "ma note $it/100" }))
+                .plus(listOfNotNull(b.noteSur100?.let { "ma note $it/100" }, b.rangement.ifBlank { null }))
                 .joinToString(" | ")
         }
 

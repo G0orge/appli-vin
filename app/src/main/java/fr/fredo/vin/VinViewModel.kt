@@ -525,8 +525,8 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Bouteille scannée en double : on ajoute sa quantité à celle déjà en cave, sans créer de nouvelle fiche. */
-    fun ajouterADoublon(existante: BouteilleCave, quantite: Int) {
-        changerQuantite(existante.id, maxOf(1, quantite))
+    fun ajouterADoublon(existante: BouteilleCave, quantite: Int, emplacement: String) {
+        mettreAJour(_cave.value.map { if (it.id == existante.id) Cave.ajouterADoublon(it, quantite, emplacement) else it })
         oublierPhotos()
         _ecran.value = Ecran.Fiche(_cave.value.first { it.id == existante.id }, nouvelle = false)
     }
@@ -540,6 +540,9 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         val sortie = SortieCave(java.time.LocalDate.now().toString(), motif, commentaire, note)
         remplacer(id) { Cave.sortir(it, sortie) }
     }
+
+    /** Note où le vin est rangé, sans passer par la modification de la fiche. */
+    fun ranger(id: String, emplacement: String) = remplacer(id) { Cave.ranger(it, emplacement) }
 
     fun annulerDerniereSortie(id: String) = remplacer(id, Cave::annulerDerniereSortie)
 

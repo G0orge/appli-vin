@@ -15,5 +15,6 @@ object Icones {
     val LOUPE = svg("<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/>")
     val REGLAGE = svg("<path d=\"M4 7h10\"/><path d=\"M18 7h2\"/><circle cx=\"16\" cy=\"7\" r=\"2\"/><path d=\"M4 17h4\"/><path d=\"M12 17h8\"/><circle cx=\"10\" cy=\"17\" r=\"2\"/>")
     val MAJ = svg("<path d=\"M12 4v11\"/><path d=\"M7.5 10.5L12 15l4.5-4.5\"/><path d=\"M5 20h14\"/>")
+    val LIEU = svg("<path d=\"M12 21c4.5-4.6 6.5-8 6.5-11a6.5 6.5 0 0 0-13 0c0 3 2 6.4 6.5 11z\"/><circle cx=\"12\" cy=\"10\" r=\"2.3\"/>")
     val PLUS = svg("<path d=\"M12 5v14\"/><path d=\"M5 12h14\"/>")
 }

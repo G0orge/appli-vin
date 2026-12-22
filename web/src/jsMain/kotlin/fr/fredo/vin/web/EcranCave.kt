@@ -182,6 +182,7 @@ private fun ligneCompacte(parent: HTMLElement, b: BouteilleCave) {
         add("div", "vin-texte") {
             add("div", "gras une-ligne", b.titre)
             add("div", "petit discret une-ligne", listOfNotNull(b.appellation?.nom, b.millesime?.toString()).joinToString(" · "))
+            emplacement(b.rangement)
         }
         b.conseil(App.annee)?.let { pastille(it.statut, it.anneesAAttendre) }
         add("b", "quantite-court", "× ${b.quantite}")
@@ -220,6 +221,7 @@ private fun ligneCave(parent: HTMLElement, b: BouteilleCave) {
                 add("div", "vin-apogee", if (passee) "Apogée ${apo.first}–${apo.last} · à boire avant $avant" else "Apogée ${apo.first}–${apo.last}")
             }
         }
+        emplacement(b.rangement)
         add("div", "vin-pastilles") {
             conseil?.let { pastille(it.statut, it.anneesAAttendre) }
             b.noteSur100?.let { noteSur100(it) }

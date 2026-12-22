@@ -122,6 +122,13 @@ h4 { margin: 12px 0 4px; font-size: 15px; }
 .vin-titre { font-size: 16.5px; font-weight: 800; color: var(--texte); }
 .vin-region { font-size: 13px; color: var(--gris); }
 .vin-apogee { font-size: 13px; font-weight: 600; color: var(--encre); }
+.emplacement { display: flex; align-items: center; gap: 3px; font-size: 13px; font-weight: 600; color: var(--encre); }
+.emplacement-icone { display: flex; flex: none; }
+.emplacement svg { width: 15px; height: 15px; }
+.ligne-emplacement { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--encre); font-size: 15px; text-align: left; }
+.ligne-emplacement .gras { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ligne-emplacement svg { width: 20px; height: 20px; }
+.puce.encre { background: var(--encre); }
 .vin-pastilles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
 .pastille { color: #fff; font-size: 12.5px; font-weight: 700; border-radius: 12px; padding: 3px 10px; }
 .note { background: var(--encre); border-radius: 12px; padding: 2px 9px; display: inline-flex; align-items: baseline; }

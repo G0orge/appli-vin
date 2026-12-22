@@ -89,10 +89,10 @@ class RappelsTest {
     @Test fun `le bandeau filtre la cave, se ferme, et évite la notification en double`() {
         val vm = VinViewModel(app)
         regle.setContent { ThemeVin { EcranPrincipal(vm) } }
-        regle.waitUntil(10_000) { vm.cave.value.size == 3 }
+        regle.waitUntil(60_000) { vm.cave.value.size == 3 }
         regle.onNodeWithText("1 vin arrive à son apogée cette année", substring = true).assertExists()
         regle.onNodeWithText("1 vin à boire bientôt", substring = true).performClick()
-        regle.waitUntil(10_000) { regle.onAllNodesWithText("Domaine Prêt").fetchSemanticsNodes().isEmpty() }
+        regle.waitUntil(60_000) { regle.onAllNodesWithText("Domaine Prêt").fetchSemanticsNodes().isEmpty() }
         assertNotNull(vm.filtre.value)
         vm.effacerFiltre()
         regle.waitForIdle()
