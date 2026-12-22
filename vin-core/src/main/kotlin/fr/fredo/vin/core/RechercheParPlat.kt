@@ -54,13 +54,13 @@ object RechercheParPlat {
 
     val familles: List<FamillePlat> = listOf(
         // ---------------------------------------------------------------- Viandes rouges
-        f("Bœuf grillé ou rôti", "boeuf, bœuf, entrecote, cote de boeuf, steak, bavette, rumsteck, tournedos, filet de boeuf, roti de boeuf, onglet, hampe, faux filet, viande rouge, chateaubriand, steak frites, wellington",
+        f("Bœuf grillé ou rôti", "boeuf, bœuf, entrecote, cote de boeuf, steak, bavette, rumsteck, tournedos, filet de boeuf, roti de boeuf, onglet, hampe, faux filet, viande rouge, chateaubriand, steak frites, wellington, rosbif, roast beef, roastbeef, contre filet, pave de boeuf, tomahawk, picanha, basse cote, paleron, fondue bourguignonne, pierrade, steak bleu, entrecote bleue",
             "Plus la viande est grillée et persillée, plus le vin peut être tannique : les tanins s'assouplissent au contact des protéines et du gras.",
             ROUGE_BORDEAUX_GARDE, ROUGE_RHONE_NORD, ROUGE_SUD_OUEST, ROUGE_NOUVEAU_MONDE, ROUGE_ESPAGNE, ROUGE_BORDEAUX_SIMPLE),
         f("Viande crue (tartare, carpaccio)", "tartare, carpaccio, steak tartare",
             "La viande crue est délicate et souvent relevée (câpres, moutarde) : un rouge fruité, peu tannique, servi frais.",
             ROUGE_PINOT_LEGER, ROUGE_LOIRE, ROSE_GASTRO),
-        f("Plats mijotés au vin rouge", "bourguignon, coq au vin, pot au feu, civet, estouffade, joue, daube, carbonade, boeuf carottes, gardiane, meurette, braise",
+        f("Plats mijotés au vin rouge", "bourguignon, coq au vin, pot au feu, civet, estouffade, joue, daube, carbonade, boeuf carottes, gardiane, meurette, braise, carbonnade, goulash, stroganoff, mironton, ragout, hochepot, alouettes sans tete, oiseaux sans tete",
             "Règle d'or : servir le même type de vin que celui de la sauce, en un peu meilleur.",
             ROUGE_BOURGOGNE_GARDE, ROUGE_RHONE_NORD, ROUGE_RHONE_SUD, ROUGE_BORDEAUX_MERLOT),
         f("Agneau", "agneau, gigot, mouton, souris, mechoui, carre d agneau, epaule, navarin, cotelettes d agneau, noisette d agneau",
@@ -69,29 +69,29 @@ object RechercheParPlat {
         f("Gibier à poil", "gibier, chevreuil, sanglier, biche, cerf, lievre, marcassin, venaison",
             "Chair puissante et sauces corsées : un rouge de caractère, idéalement avec quelques années de bouteille.",
             ROUGE_RHONE_NORD, ROUGE_BOURGOGNE_GARDE, ROUGE_SUD_OUEST, ROUGE_ITALIE_GARDE, ROUGE_BORDEAUX_GARDE),
-        f("Gibier à plume", "faisan, perdreau, perdrix, pigeon, caille, becasse, colvert, palombe",
+        f("Gibier à plume", "faisan, perdreau, perdrix, pigeon, caille, becasse, colvert, palombe, canard sauvage",
             "Chair fine et goûteuse : un pinot noir ou un bordeaux évolué, aux arômes de sous-bois.",
             ROUGE_BOURGOGNE_GARDE, ROUGE_BORDEAUX_GARDE, ROUGE_BORDEAUX_MERLOT, ROUGE_RHONE_NORD),
-        f("Canard", "canard, magret, confit, aiguillettes, canette, parmentier de canard",
+        f("Canard", "canard, magret, confit, aiguillettes, canette, parmentier de canard, canard a l orange, canard aux cerises, pommes sarladaises, cassoulet au canard",
             "Le gras du canard demande des tanins : Sud-Ouest pour le confit, merlot pour les sauces aux fruits.",
             ROUGE_SUD_OUEST, ROUGE_BORDEAUX_MERLOT, ROUGE_RHONE_SUD, ROUGE_BOURGOGNE_GARDE),
         f("Foie gras", "foie gras, foie gras poele, terrine de foie gras",
             "Froid : un liquoreux pas trop sucré ou un blanc aromatique. Poêlé : un rouge tannique du Sud-Ouest marche aussi.",
             LIQUOREUX, BLANC_AROMATIQUE, EFFERVESCENT, ROUGE_SUD_OUEST),
-        f("Abats", "rognons, ris de veau, foie de veau, tete de veau, langue, tripes, andouillette, boudin noir",
+        f("Abats", "rognons, ris de veau, foie de veau, tete de veau, langue, tripes, andouillette, boudin noir, andouille, boudin, gesier",
             "Goût franc et texture riche : un vin avec de la fraîcheur pour ne pas alourdir.",
             ROUGE_PINOT_LEGER, ROUGE_LOIRE, ROUGE_RHONE_NORD, BLANC_BOURGOGNE),
         // ---------------------------------------------------------------- Viandes blanches et volailles
-        f("Volaille rôtie", "poulet, volaille, chapon, pintade, dinde, poularde, coquelet, poulet roti, poulet basquaise, oie",
+        f("Volaille rôtie", "poulet, volaille, chapon, pintade, dinde, poularde, coquelet, poulet roti, poulet basquaise, oie, cuisse de poulet, nuggets, poulet au citron, poulet frites, poulet yassa",
             "Une volaille simple va avec presque tout ; une belle volaille fermière mérite un pinot noir ou un chardonnay de Bourgogne.",
             ROUGE_BOURGOGNE_GARDE, ROUGE_PINOT_LEGER, BLANC_BOURGOGNE, ROUGE_BORDEAUX_MERLOT, ROUGE_LOIRE),
-        f("Plats à la crème", "creme, morille, sauce blanche, blanquette, vol au vent, gratin, supreme, fricassee, sauce au roquefort",
+        f("Plats à la crème", "creme, morille, sauce blanche, blanquette, vol au vent, gratin, supreme, fricassee, sauce au roquefort, bouchee a la reine, ficelle picarde, waterzooi, boeuf a la creme, champignons a la creme",
             "Une sauce crémée appelle un blanc ample, idéalement élevé en fût : la rondeur répond à la rondeur.",
             BLANC_BOURGOGNE, BLANC_LOIRE_CHENIN, BLANC_RHONE, EFFERVESCENT),
-        f("Porc", "porc, filet mignon, cotelette, cote de porc, travers, roti de porc, rouelle, saucisse, petit sale, echine, jambon braise, cochon de lait",
+        f("Porc", "porc, filet mignon, cotelette, cote de porc, travers, roti de porc, rouelle, saucisse, petit sale, echine, jambon braise, cochon de lait, jambonneau, jarret, palette, morteau, potjevleesch",
             "Le porc est accommodant : rouge léger, blanc d'Alsace ou rouge souple selon la sauce.",
             ROUGE_PINOT_LEGER, ROUGE_LOIRE, ROUGE_BORDEAUX_MERLOT, BLANC_ALSACE_SEC, ROUGE_ESPAGNE),
-        f("Veau", "veau, escalope, osso buco, paupiette, roti de veau, cote de veau, saltimbocca, vitello tonnato",
+        f("Veau", "veau, escalope, osso buco, paupiette, roti de veau, cote de veau, saltimbocca, vitello tonnato, cordon bleu, blanquette de veau, noix de veau",
             "Viande fine : éviter les tanins trop fermes. Un rouge souple ou un blanc ample selon la sauce.",
             ROUGE_LOIRE, BLANC_BOURGOGNE, ROUGE_ITALIE_GARDE, ROUGE_PINOT_LEGER, ROUGE_BORDEAUX_MERLOT),
         f("Lapin", "lapin, lapin moutarde, lapin aux pruneaux, lapereau, civet de lapin",
@@ -103,26 +103,29 @@ object RechercheParPlat {
         f("Spécialités alsaciennes", "choucroute, tarte flambee, flammekueche, baeckeoffe, presskopf, knack",
             "Accord régional : le riesling sec coupe le gras, le pinot gris accompagne les plats plus riches.",
             BLANC_ALSACE_SEC, ROUGE_PINOT_LEGER, BLANC_AROMATIQUE),
-        f("Spécialités lyonnaises", "quenelle, cervelas, saucisson brioche, tablier de sapeur, gratin dauphinois, cardons",
+        f("Spécialités lyonnaises", "quenelle, cervelas, saucisson brioche, saucisson en brioche, tablier de sapeur, gratin dauphinois, cardons, quenelles de brochet",
             "Accord régional : beaujolais et côtes-du-rhône, servis frais.",
             ROUGE_PINOT_LEGER, ROUGE_RHONE_NORD, BLANC_BOURGOGNE),
         f("Plats du Sud mijotés", "cassoulet, tajine, couscous, garbure, ratatouille, paella, aioli, pieds paquets, piperade, axoa",
             "Plats généreux et parfumés : un vin solaire, rouge du Sud ou rosé de gastronomie.",
             ROUGE_SUD_OUEST, ROUGE_RHONE_SUD, ROSE_GASTRO, ROUGE_LANGUEDOC, ROUGE_ESPAGNE),
-        f("Plats montagnards", "raclette, fondue, tartiflette, croziflette, berthoud, diots, crozets",
+        f("Plats montagnards", "raclette, fondue, tartiflette, croziflette, berthoud, diots, crozets, aligot, truffade, morbiflette, gratin savoyard, boite chaude, fondue savoyarde",
             "Fromage fondu et charcuterie : un blanc vif de Savoie ou un rouge léger pour la fraîcheur.",
             BLANC_MINERAL, ROUGE_PINOT_LEGER, BLANC_BOURGOGNE, BLANC_ALSACE_SEC),
-        f("Plats familiaux", "hachis parmentier, gratin, lasagne, chili, moussaka, pot au feu, potee, poule au pot, endives au jambon, quiche",
+        f("Plats familiaux", "hachis parmentier, gratin, lasagne, chili, moussaka, pot au feu, potee, poule au pot, endives au jambon, quiche, croque monsieur, croque madame, welsh, hot dog, poutine, flamiche, endive, chicon, tomates farcies, courgettes farcies, legumes farcis, chou farci, puree, pomme de terre, frites, sandwich, panini, bagel, macaronis au fromage",
             "Des plats simples qui veulent des vins de plaisir, fruités et sans prétention.",
             ROUGE_BORDEAUX_SIMPLE, ROUGE_PINOT_LEGER, ROUGE_LANGUEDOC, ROUGE_RHONE_SUD),
+        f("Galettes de sarrasin", "galette bretonne, galette de sarrasin, galette de ble noir, galette complete, galette saucisse, galette au jambon, crepe salee, crepe au jambon, crepe au fromage",
+            "Le goût de noisette du sarrasin aime un blanc vif de Loire ou des bulles ; un rouge léger avec la saucisse.",
+            BLANC_MINERAL, BLANC_LOIRE_CHENIN, EFFERVESCENT, ROUGE_LOIRE),
         // ---------------------------------------------------------------- Poissons et fruits de mer
-        f("Poisson grillé ou poêlé", "poisson, bar, loup, dorade, daurade, sardine, maquereau, truite, cabillaud, colin, merlu, lieu, rouget, poisson pane, perche, fish and chips",
+        f("Poisson grillé ou poêlé", "poisson, bar, loup, dorade, daurade, sardine, maquereau, truite, cabillaud, colin, merlu, lieu, rouget, poisson pane, perche, fish and chips, truite au bleu, raie, limande, carrelet, eglefin, hareng, anguille, friture",
             "Un poisson simplement cuisiné veut un blanc vif et minéral ; l'iode et le citron aiment l'acidité.",
             BLANC_MINERAL, BLANC_SUD, BLANC_BORDEAUX, BLANC_ALSACE_SEC),
-        f("Poisson noble en sauce", "sole, turbot, saint pierre, sandre, brochet, beurre blanc, lotte, barbue, sole meuniere, filet de sole",
+        f("Poisson noble en sauce", "sole, turbot, saint pierre, sandre, brochet, beurre blanc, lotte, barbue, sole meuniere, filet de sole, omble, quenelles de brochet",
             "Chair fine et sauce au beurre : un grand blanc ample, chardonnay ou chenin.",
             BLANC_BOURGOGNE, BLANC_LOIRE_CHENIN, BLANC_BORDEAUX, BLANC_RHONE, EFFERVESCENT),
-        f("Saumon et thon", "saumon, thon, espadon, pave de saumon, saumon grille",
+        f("Saumon et thon", "saumon, thon, espadon, pave de saumon, saumon grille, thon mi cuit, tataki",
             "Poissons gras et goûteux : un blanc ample, ou un rouge léger peu tannique (pinot noir).",
             BLANC_BOURGOGNE, ROUGE_PINOT_LEGER, ROSE_GASTRO, BLANC_LOIRE_CHENIN),
         f("Poisson fumé et caviar", "saumon fume, truite fumee, haddock, caviar, oeufs de poisson, tarama, blinis, anchois",
@@ -135,13 +138,13 @@ object RechercheParPlat {
             "Riz vinaigré, poisson cru et sauce soja : un blanc vif, un champagne brut ou un riesling sec. " +
                 "Avec le saumon ou une sauce teriyaki, un rosé sec ou un pinot noir léger servi frais marche aussi.",
             BLANC_MINERAL, EFFERVESCENT, BLANC_ALSACE_SEC, ROSE, ROUGE_PINOT_LEGER, BLANC_LOIRE_CHENIN),
-        f("Huîtres et coquillages", "huitre, moule, coquillage, bulot, bigorneau, palourde, couteau, moules frites, moules marinieres, praire",
+        f("Huîtres et coquillages", "huitre, moule, coquillage, bulot, bigorneau, palourde, couteau, moules frites, moules marinieres, praire, oursin",
             "Iode et sel : un blanc très sec et minéral (muscadet, chablis, picpoul) ou un champagne brut.",
             BLANC_MINERAL, EFFERVESCENT, BLANC_SUD),
-        f("Fruits de mer", "crevette, fruits de mer, plateau, gambas, encornet, calamar, poulpe, seiche, tempura",
+        f("Fruits de mer", "crevette, fruits de mer, plateau, gambas, encornet, calamar, poulpe, seiche, tempura, oursin, tielle, supion, chipiron",
             "Chair sucrée et iodée : un blanc vif ou des bulles.",
             BLANC_MINERAL, EFFERVESCENT, BLANC_SUD, BLANC_BORDEAUX),
-        f("Crustacés et Saint-Jacques", "homard, langouste, langoustine, saint jacques, coquille saint jacques, crabe, araignee, tourteau",
+        f("Crustacés et Saint-Jacques", "homard, langouste, langoustine, saint jacques, coquille saint jacques, crabe, araignee, tourteau, noix de saint jacques, ecrevisse",
             "Chair fine et sucrée : un grand blanc ample, ou un champagne blanc de blancs.",
             BLANC_BOURGOGNE, EFFERVESCENT, BLANC_BORDEAUX, BLANC_RHONE, BLANC_LOIRE_CHENIN),
         f("Soupe de poisson", "bouillabaisse, soupe de poisson, bourride, cotriade, waterzoi",
@@ -151,7 +154,7 @@ object RechercheParPlat {
             "Le sel de la morue aime les blancs du Sud ou un rosé vineux.",
             BLANC_SUD, BLANC_RHONE, ROSE_GASTRO),
         // ---------------------------------------------------------------- Cuisines du monde
-        f("Burgers", "burger, hamburger, cheeseburger, smash burger, bacon burger",
+        f("Burgers", "burger, hamburger, cheeseburger, smash burger, bacon burger, hot dog, pulled pork, poutine",
             "Viande hachée, fromage fondu et sauce : un rouge fruité et généreux, peu boisé, servi un peu frais. " +
                 "Côtes-du-rhône, languedoc, malbec ou zinfandel ; un rosé de gastronomie l'été.",
             ROUGE_RHONE_SUD, ROUGE_LANGUEDOC, ROUGE_NOUVEAU_MONDE, ROUGE_SUD_OUEST, ROUGE_BORDEAUX_SIMPLE, ROSE_GASTRO),
@@ -159,7 +162,7 @@ object RechercheParPlat {
             "Sucré-salé et laqué : un blanc aromatique ou un riesling. Le canard laqué aime aussi un pinot noir léger ; " +
                 "le Sichuan pimenté veut un vin frais et peu alcoolisé.",
             BLANC_AROMATIQUE, BLANC_ALSACE_SEC, ROUGE_PINOT_LEGER, EFFERVESCENT, ROSE),
-        f("Cuisine thaïe et vietnamienne", "thai, thaie, thailandais, vietnamien, pad thai, curry vert, curry rouge, tom yum, tom kha, bo bun, pho, nems, rouleaux de printemps, banh mi, lait de coco, larb",
+        f("Cuisine thaïe et vietnamienne", "thai, thaie, thailandais, vietnamien, pad thai, curry vert, curry rouge, tom yum, tom kha, bo bun, pho, nems, rouleaux de printemps, banh mi, lait de coco, larb, tigre qui pleure, rouleau de printemps",
             "Citronnelle, coriandre, piment et lait de coco : un blanc aromatique, un riesling ou un chenin demi-sec. " +
                 "Évitez le boisé et les tanins, que le piment rend amers.",
             BLANC_AROMATIQUE, BLANC_ALSACE_SEC, BLANC_LOIRE_CHENIN, ROSE, BLANC_MINERAL),
@@ -173,38 +176,41 @@ object RechercheParPlat {
         f("Cuisine asiatique", "asiatique, wok, fondue chinoise, sauce soja, gingembre",
             "Sucré, salé, acide, épicé à la fois : un blanc aromatique ou un riesling, jamais un rouge tannique.",
             BLANC_AROMATIQUE, BLANC_ALSACE_SEC, BLANC_MINERAL, ROSE),
-        f("Cuisine indienne et currys", "curry, indien, tandoori, biryani, tikka, massala, korma, dahl",
+        f("Cuisine indienne et currys", "curry, indien, tandoori, biryani, tikka, massala, korma, dahl, naan, butter chicken, vindaloo, samoussa",
             "Les épices apaisées par un vin aromatique, légèrement moelleux ; éviter l'alcool et les tanins forts.",
             BLANC_AROMATIQUE, BLANC_RHONE, ROSE_GASTRO, LIQUOREUX),
-        f("Cuisine orientale", "tajine, couscous, pastilla, mezze, houmous, falafel, kefta, libanais, marocain, taboule",
+        f("Cuisine créole et antillaise", "creole, antillais, antillaise, reunionnais, rougail, colombo, carry, boudin creole, boudin antillais, poulet boucane, accras, rougail saucisse",
+            "Épices douces, piment et tomate : un vin fruité et frais, sans tanins, ou un blanc aromatique.",
+            ROSE_GASTRO, BLANC_AROMATIQUE, ROUGE_PINOT_LEGER, ROUGE_RHONE_SUD),
+        f("Cuisine orientale", "tajine, couscous, pastilla, mezze, houmous, falafel, kefta, libanais, marocain, taboule, chakchouka, shakshuka, shawarma, harira, brick a l oeuf, brick au thon, feuille de vigne",
             "Épices douces et fruits secs : un rouge solaire et fruité, ou un rosé de gastronomie.",
             ROUGE_RHONE_SUD, ROSE_GASTRO, ROUGE_LANGUEDOC, BLANC_AROMATIQUE, ROUGE_MEDITERRANEE),
-        f("Plats épicés", "epice, epicee, chili, mexicain, tacos, piment, fajitas, burritos, cajun",
+        f("Plats épicés", "epice, epicee, chili, mexicain, tacos, piment, fajitas, burritos, cajun, chili con carne, guacamole, enchilada, quesadilla, nachos",
             "Le piment amplifie l'alcool et les tanins : choisir un vin fruité, frais et pas trop fort.",
             ROUGE_NOUVEAU_MONDE, BLANC_AROMATIQUE, ROSE_GASTRO, ROUGE_ESPAGNE),
-        f("Cuisine italienne", "pates, pizza, lasagne, spaghetti, tagliatelle, bolognaise, carbonara, raviolis, gnocchi, penne, vitello, osso buco, antipasti",
+        f("Cuisine italienne", "pates, pizza, lasagne, spaghetti, tagliatelle, bolognaise, carbonara, raviolis, gnocchi, penne, vitello, osso buco, antipasti, pesto, arancini, polenta, cannelloni, linguine, rigatoni, macaroni, coquillette, farfalle, fettuccine, burrata, mozzarella, focaccia, calzone, bruschetta, salade caprese, parmigiana, ravioles, boulette",
             "Sauce tomate = acidité : un rouge italien ou du Sud, lui aussi vif. Sauce crème = blanc ample.",
             ROUGE_ITALIE_GARDE, ROUGE_MEDITERRANEE, ROUGE_LANGUEDOC, ROSE, ROUGE_PINOT_LEGER, BLANC_SUD),
         f("Risotto", "risotto, risotto aux champignons, risotto aux asperges, risotto aux fruits de mer",
             "La texture crémeuse du riz veut un blanc ample ; aux cèpes ou à la truffe, un rouge fin.",
             BLANC_BOURGOGNE, ROUGE_ITALIE_GARDE, BLANC_RHONE, BLANC_SUD),
-        f("Cuisine espagnole", "tapas, paella, pintxos, pata negra, jamon, patatas bravas, gaspacho, chorizo",
+        f("Cuisine espagnole", "tapas, paella, pintxos, pata negra, jamon, patatas bravas, gaspacho, chorizo, tortilla, empanada, croquetas",
             "Accord de pays : tempranillo pour la charcuterie, rosé ou blanc frais pour la paëlla.",
             ROUGE_ESPAGNE, ROSE_GASTRO, BLANC_SUD, VIN_SOUS_VOILE),
         f("Barbecue et grillades", "barbecue, bbq, grillade, brochette, merguez, chipolata, ribs, plancha, kebab",
             "Le fumé et la caramélisation aiment les rouges fruités et généreux, ou un rosé bien frais.",
             ROUGE_NOUVEAU_MONDE, ROUGE_LANGUEDOC, ROUGE_BORDEAUX_SIMPLE, ROSE, ROUGE_ESPAGNE, ROUGE_MEDITERRANEE),
         // ---------------------------------------------------------------- Légumes, œufs, entrées
-        f("Salades et cuisine d'été", "salade, crudites, tomate, quiche, tarte salee, tapenade, pissaladiere, salade nicoise, melon, gaspacho",
+        f("Salades et cuisine d'été", "salade, crudites, tomate, quiche, tarte salee, tapenade, pissaladiere, salade nicoise, melon, gaspacho, tarte aux poireaux, tarte a l oignon, tarte aux oignons, tarte a la tomate, tarte a la moutarde, tarte au fromage, tarte au maroilles, tarte aux legumes, feta, concombre, carottes rapees",
             "Fraîcheur, vinaigrette et légumes crus : un rosé ou un blanc vif, servis bien frais.",
             ROSE, BLANC_SUD, ROUGE_PINOT_LEGER, BLANC_MINERAL),
-        f("Légumes et cuisine végétarienne", "legumes, vegetarien, vegan, tofu, legumes grilles, tian, ratatouille, poivron, aubergine, courgette, lentilles, pois chiches",
+        f("Légumes et cuisine végétarienne", "legumes, vegetarien, vegan, tofu, legumes grilles, tian, ratatouille, poivron, aubergine, courgette, lentilles, pois chiches, soja, tempeh, seitan, epinard, poireau, courge, potiron, potimarron, butternut, chou fleur, brocoli, haricot, avocat, quinoa, betterave, carotte, petits pois, fenouil, patate douce, blette, caponata",
             "Sans viande, les tanins paraissent plus durs : un rouge souple, un rosé ou un blanc du Sud.",
             BLANC_SUD, ROSE, ROUGE_PINOT_LEGER, ROUGE_RHONE_SUD),
         f("Asperges et artichauts", "asperge, artichaut",
             "Légumes difficiles qui rendent les vins métalliques : un sauvignon, un muscat sec ou un riesling.",
             BLANC_MINERAL, BLANC_AROMATIQUE, BLANC_ALSACE_SEC),
-        f("Œufs", "oeuf, omelette, oeufs brouilles, oeuf cocotte, oeufs en meurette, souffle, oeuf mimosa",
+        f("Œufs", "oeuf, omelette, oeufs brouilles, oeuf cocotte, oeufs en meurette, souffle, oeuf mimosa, frittata, oeuf a la coque",
             "Le jaune d'œuf tapisse la bouche : un blanc frais, ou le vin de la sauce pour les œufs en meurette.",
             BLANC_BOURGOGNE, BLANC_MINERAL, ROUGE_BOURGOGNE_GARDE, EFFERVESCENT),
         f("Escargots et grenouilles", "escargot, cuisses de grenouille, grenouilles",
@@ -217,7 +223,7 @@ object RechercheParPlat {
             "On boit peu avec la soupe : un blanc sec léger, ou le vin du plat suivant.",
             BLANC_MINERAL, BLANC_ALSACE_SEC, ROUGE_PINOT_LEGER),
         // ---------------------------------------------------------------- Fromages
-        f("Fromages à pâte dure", "comte, parmesan, emmental, gruyere, cantal, mimolette, ossau iraty, manchego, beaufort, abondance, tomme, salers, laguiole",
+        f("Fromages à pâte dure", "comte, parmesan, emmental, gruyere, cantal, mimolette, ossau iraty, manchego, beaufort, abondance, tomme, salers, laguiole, morbier, tete de moine",
             "Avec le fromage, le blanc l'emporte plus souvent qu'on ne le croit : un vieux comté adore le vin jaune et le chardonnay.",
             BLANC_BOURGOGNE, ROUGE_BORDEAUX_GARDE, EFFERVESCENT, ROUGE_ESPAGNE, LIQUOREUX, VIN_SOUS_VOILE),
         f("Fromages de chèvre", "chevre, crottin, sainte maure, valencay, selles sur cher, picodon, pelardon, rocamadour, banon",
@@ -229,23 +235,23 @@ object RechercheParPlat {
         f("Fromages à croûte lavée", "munster, epoisses, maroilles, langres, livarot, pont l eveque, mont d or, vacherin, reblochon",
             "Fromages puissants qui écrasent les rouges : un blanc aromatique, un vieux bourgogne pour les régionaux.",
             BLANC_AROMATIQUE, ROUGE_BOURGOGNE_GARDE, BLANC_ALSACE_SEC, BLANC_BOURGOGNE),
-        f("Fromages à pâte molle", "brie, camembert, saint nectaire, coulommiers, chaource, saint marcellin, fromage",
+        f("Fromages à pâte molle", "brie, camembert, saint nectaire, coulommiers, chaource, saint marcellin, fromage, neufchatel, brillat savarin",
             "Croûte fleurie : un rouge souple peu tannique, ou un champagne pour le brie et le chaource.",
             ROUGE_BORDEAUX_MERLOT, ROUGE_PINOT_LEGER, BLANC_BOURGOGNE, EFFERVESCENT),
         f("Plateau de fromages", "plateau de fromages, fromages varies",
             "Un plateau varié s'accorde mieux avec un blanc sec et ample qu'avec un grand rouge.",
             BLANC_BOURGOGNE, ROUGE_PINOT_LEGER, BLANC_RHONE),
         // ---------------------------------------------------------------- Desserts
-        f("Desserts aux fruits", "dessert, tarte, fruits, pomme, abricot, poire, tatin, crumble, clafoutis, peche, mirabelle, coing",
+        f("Desserts aux fruits", "dessert, tarte, fruits, pomme, abricot, poire, tatin, crumble, clafoutis, peche, mirabelle, coing, salade de fruits, poire au vin",
             "Le vin doit être au moins aussi sucré que le dessert, sinon il paraît aigre.",
             LIQUOREUX, EFFERVESCENT, BLANC_AROMATIQUE, BLANC_LOIRE_CHENIN),
         f("Fruits rouges", "fraise, framboise, fruits rouges, cerise, charlotte, fraisier, soupe de fruits rouges",
             "Un champagne rosé ou un vin doux naturel rouge, pour le fruit et la fraîcheur.",
             EFFERVESCENT, MUTE),
-        f("Desserts aux agrumes", "tarte au citron, citron, orange, agrumes, crepe suzette, pamplemousse",
+        f("Desserts aux agrumes", "tarte au citron, citron, orange, agrumes, crepe suzette, pamplemousse, crepes suzette",
             "L'acidité du dessert veut un liquoreux qui a lui-même de la vivacité (Jurançon, Loire, Sauternes jeune).",
             LIQUOREUX, BLANC_LOIRE_CHENIN, EFFERVESCENT),
-        f("Desserts crémeux et pâtisseries", "creme brulee, creme caramel, flan, ile flottante, tiramisu, millefeuille, eclair, paris brest, gateau, galette des rois, macaron, buche",
+        f("Desserts crémeux et pâtisseries", "creme brulee, creme caramel, flan, ile flottante, tiramisu, millefeuille, eclair, paris brest, gateau, galette des rois, macaron, buche, pain perdu, brioche, riz au lait, panna cotta, profiterole, cheesecake, gaufre, crepe, beignet, churros, cannele, kouign amann, baba au rhum, far breton, madeleine, saint honore, baklava, glace, sorbet, omelette norvegienne",
             "Vanille, caramel et beurre : un liquoreux ou un vin muté tuilé.",
             LIQUOREUX, MUTE, EFFERVESCENT),
         f("Chocolat", "chocolat, fondant, brownie, mousse au chocolat, moelleux au chocolat, foret noire",
@@ -309,26 +315,71 @@ object RechercheParPlat {
         CategoriePlat("Pâtisseries", "creme brulee", "", "Desserts"),
     )
 
-    fun familles(plat: String): List<FamillePlat> {
-        val mots = Texte.normaliser(plat).split(' ').filter { it.isNotEmpty() }
-        if (mots.isEmpty()) return emptyList()
-        val phrase = " " + mots.joinToString(" ") + " "
-        fun motTrouve(cle: String) =
-            mots.any { m -> m == cle || (cle.length >= 4 && (m.startsWith(cle) || (m.length >= 5 && cle.startsWith(m)))) }
-        // Expressions de plusieurs mots reconnues (« creme brulee », « tarte au citron », « soupe de poisson »…) :
-        // elles l'emportent sur les mots seuls qu'elles contiennent (« creme », « tarte », « poisson »).
-        val expressions = familles.flatMap { it.motsCles }.filter { ' ' in it && phrase.contains(" $it ") }
-        val couverts = expressions.flatMap { it.split(' ') }.toSet()
-        return familles.filter { fam ->
-            fam.motsCles.any { cle ->
-                if (' ' in cle) phrase.contains(" $cle ")
-                else motTrouve(cle) && (cle !in couverts || mots.count { it.startsWith(cle) } > expressions.count { cle in it.split(' ') })
+    /** Viandes et poissons : quand l'un d'eux est cité, un fruit ou des olives dans l'intitulé n'en font ni un dessert ni un apéritif. */
+    private val platsPrincipaux = setOf(
+        "Bœuf grillé ou rôti", "Agneau", "Gibier à poil", "Gibier à plume", "Canard", "Foie gras", "Abats", "Volaille rôtie",
+        "Porc", "Veau", "Lapin", "Poisson grillé ou poêlé", "Poisson noble en sauce", "Saumon et thon",
+        "Crustacés et Saint-Jacques", "Fruits de mer",
+    )
+    private val accompagnements = setOf(
+        "Apéritif", "Desserts aux fruits", "Fruits rouges", "Desserts aux agrumes", "Desserts crémeux et pâtisseries", "Chocolat", "Fruits secs et noix",
+    )
+
+    // « pâté » et « pâtes » se confondent une fois les accents retirés : on remplace le premier avant de normaliser.
+    private val pateDeViande = "[pP][âÂaA][tT][éÉ][sS]?".toRegex()
+
+    private fun singulier(mot: String) = if (mot.length > 3 && (mot.endsWith('S') || mot.endsWith('X'))) mot.dropLast(1) else mot
+
+    /** Un mot tapé répond à un mot-clé : le même, son pluriel, ou un début de mot (« champi » pour « champignon »). */
+    private fun memeMot(mot: String, cle: String): Boolean = when {
+        mot == cle -> true
+        cle == "PATE" || cle.length < 4 -> false
+        mot.startsWith(cle) -> cle.length >= 6 || mot.length - cle.length <= 2 // « poire » n'est pas « poireaux »
+        else -> mot.length >= 5 && cle.startsWith(mot)
+    }
+
+    /** Les mots du plat, et parmi eux ceux qui font partie d'une expression connue (« cordon bleu », « tarte au citron »). */
+    private class Lecture(val mots: List<String>, val expressions: Set<String>, val libres: List<String>)
+
+    private fun lire(plat: String): Lecture {
+        val mots = Texte.normaliser(plat.replace(pateDeViande, "terrine")).split(' ').filter { it.isNotEmpty() }
+        val simples = mots.map(::singulier)
+        val pris = BooleanArray(mots.size)
+        val trouvees = HashSet<String>()
+        for (cle in expressionsConnues) {
+            val c = cle.split(' ').map(::singulier)
+            for (i in 0..simples.size - c.size) if (simples.subList(i, i + c.size) == c) {
+                trouvees += cle
+                for (j in i until i + c.size) pris[j] = true
             }
         }
+        return Lecture(mots, trouvees, mots.filterIndexed { i, _ -> !pris[i] })
+    }
+
+    private val expressionsConnues: List<String> by lazy { familles.flatMap { it.motsCles }.filter { ' ' in it }.distinct() }
+
+    private val motsSeuls: Set<String> by lazy { familles.flatMap { it.motsCles }.filter { ' ' !in it }.toSet() }
+
+    /** Mots de cuisson ou de liaison, trop vagues pour choisir l'explication d'un accord. */
+    private val motsVagues = setOf("ROTI", "ROTIE", "ROTIS", "GRILLE", "GRILLEE", "GRILLES", "SAUCE", "AVEC", "FOUR", "POELE", "POELEE", "VANILLE", "MAISON")
+
+    fun familles(plat: String): List<FamillePlat> = familles(lire(plat))
+
+    /** Une expression reconnue l'emporte sur les mots seuls qu'elle contient (« cordon bleu » n'est pas un fromage bleu). */
+    private fun familles(lu: Lecture): List<FamillePlat> {
+        val trouvees = familles.filter { fam ->
+            fam.motsCles.any { cle ->
+                if (' ' in cle) cle in lu.expressions
+                // Un mot complet (« poire ») n'est pas le début d'un autre (« poireau »).
+                else lu.libres.any { memeMot(it, cle) && (it.startsWith(cle) || singulier(it) !in motsSeuls) }
+            }
+        }
+        return if (trouvees.any { it.nom in platsPrincipaux }) trouvees.filter { it.nom !in accompagnements } else trouvees
     }
 
     fun chercher(plat: String, cave: List<BouteilleCave>, anneeCourante: Int): ResultatPlat {
-        val trouvees = familles(plat)
+        val lu = lire(plat)
+        val trouvees = familles(lu)
         val points = LinkedHashMap<Style, Int>()
         val raison = HashMap<Style, String>()
         for (fam in trouvees) {
@@ -339,7 +390,7 @@ object RechercheParPlat {
         }
         // Repli : chercher le plat dans les accords décrits pour chaque style.
         if (points.isEmpty()) {
-            val mots = Texte.normaliser(plat).split(' ').filter { it.length >= 4 }
+            val mots = Texte.normaliser(plat).split(' ').filter { it.length >= 4 && it !in motsVagues }
             Styles.tous.forEach { st ->
                 st.accords.firstOrNull { a -> mots.any { Texte.normaliser(a.plat).contains(it) } }?.let { a ->
                     points[st] = 1
@@ -349,7 +400,7 @@ object RechercheParPlat {
         }
         val classement = points.entries.sortedByDescending { it.value }.map { it.key }
         // Si le plat est cité tel quel dans les accords du style, on affiche cette explication plus précise.
-        val motsPlat = Texte.normaliser(plat).split(' ').filter { it.length >= 4 }
+        val motsPlat = lu.libres.filter { it.length >= 4 && it !in motsVagues } + lu.expressions
         val styles = classement.map { st ->
             val precis = st.accords.firstOrNull { a -> motsPlat.any { Texte.normaliser(a.plat).contains(it) } }
             StyleConseille(

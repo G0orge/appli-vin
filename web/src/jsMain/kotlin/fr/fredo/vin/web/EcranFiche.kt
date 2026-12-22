@@ -1,5 +1,6 @@
 package fr.fredo.vin.web
 
+import fr.fredo.vin.core.AVerifier
 import fr.fredo.vin.core.RechercheInternet
 import fr.fredo.vin.core.Appellation
 import fr.fredo.vin.core.BaseAppellations
@@ -12,6 +13,7 @@ import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.StatutGarde
 import fr.fredo.vin.core.gout
 import fr.fredo.vin.core.robeAttendue
+import fr.fredo.vin.core.aVerifier
 import fr.fredo.vin.core.cepagesReconnus
 import fr.fredo.vin.core.degreOuBase
 import fr.fredo.vin.core.nomAvecCuvee
@@ -26,7 +28,8 @@ import org.w3c.files.Blob
 import kotlin.js.Date
 
 /** Fiche d'une bouteille en cours d'affichage ou d'édition (équivalent des « remember » de la fiche Android). */
-class EtatFiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: Blob? = null, var autresNoms: List<String> = emptyList()) {
+class EtatFiche(val bouteille: BouteilleCave, val nouvelle: Boolean, val jpeg: Blob? = null, var autresNoms: List<String> = emptyList(),
+                var aVerifier: AVerifier = AVerifier()) {
     var producteur = bouteille.producteur
     var appellation: Appellation? = bouteille.appellation
     var millesime = bouteille.millesime?.toString().orEmpty()
@@ -231,7 +234,7 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
         if (f.edition) {
             add("p", "etiquette", "À compléter :")
             champ("Degré (ex. 13,5 %)", f.degre) { f.degre = it }
-            add("p", "petit discret", "Ta fenêtre de garde (guide, caviste, RVF…) : remplace la garde type de l'appellation.")
+            add("p", "petit discret", "Ta fenêtre de garde (guide, caviste, RVF…) : remplace la garde type de l'appellation. Une seule des deux années suffit.")
             add("div", "deux-champs") {
                 champ("Prêt dès (année)", f.boireDes, numerique = true, surFin = { App.rafraichir() }) { f.boireDes = it.filter(Char::isDigit).take(4) }
                 champ("À boire avant", f.boireAvant, numerique = true, surFin = { App.rafraichir() }) { f.boireAvant = it.filter(Char::isDigit).take(4) }
@@ -362,6 +365,7 @@ private fun edition(contenu: HTMLElement, f: EtatFiche) {
         contenu.add("p", null, if (f.appellation == null) "Je n'ai pas reconnu l'appellation. Choisis-la ci-dessous."
             else "Vérifie ce que j'ai lu et corrige si besoin.")
     }
+    f.aVerifier.phrase(f.couleurVin, f.degre, f.cepagesPerso)?.let { contenu.add("p", "bandeau-edition", it) }
     contenu.champ("Domaine / château / cuvée", f.producteur) { f.producteur = it }
     if (f.autresNoms.isNotEmpty()) {
         contenu.add("p", "petit", "Autres noms lus sur l'étiquette (touche pour choisir) :")
@@ -436,6 +440,7 @@ private fun reidentifier(f: EtatFiche, fichier: org.w3c.files.File?) {
                 id.millesime?.let { f.millesime = it.toString() }
                 if (id.texteLu.isNotBlank()) f.texteLu = id.texteLu
                 f.autresNoms = id.autresNoms
+                f.aVerifier = id.aVerifier()
                 if (id.appellation == null) f.info = "Appellation toujours pas reconnue : choisis-la dans la liste."
             }
         } catch (e: Throwable) {

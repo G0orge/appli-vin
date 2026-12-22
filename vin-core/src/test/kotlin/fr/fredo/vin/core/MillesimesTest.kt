@@ -28,13 +28,17 @@ class MillesimesTest {
         val pauillac = ap("Pauillac")
         assertNull(Millesimes.info(pauillac, null))
         assertNull(Millesimes.info(pauillac, 1990))
-        assertNull(Millesimes.info(pauillac, 2025))
-        assertEquals(1.0, Millesimes.facteur(ap("Bandol"), 2010))
+        assertNull(Millesimes.info(pauillac, 2026))
+        assertEquals(1.0, Millesimes.facteur(ap("Patrimonio"), 2010)) // Corse : pas de tableau
+        assertNull(Millesimes.info(ap("Arbois"), 2003)) // Jura : notes à partir de 2009
     }
 
     @Test
     fun `chaque region a une note par annee`() {
-        listOf(2000, 2024).forEach { assertTrue(Millesimes.info(ap("Chablis", Couleur.BLANC), it) != null) }
+        listOf(2000, 2024, 2025).forEach { assertTrue(Millesimes.info(ap("Chablis", Couleur.BLANC), it) != null) }
+        listOf("Madiran", "Faugères", "Collioure", "Bandol", "Morgon", "Barolo", "Brunello di Montalcino", "Rioja").forEach { nom ->
+            (2000..2024).filter { nom != "Rioja" || it != 2023 }.forEach { assertTrue(Millesimes.info(ap(nom), it) != null, "$nom $it") }
+        }
     }
 
     @Test
@@ -45,5 +49,22 @@ class MillesimesTest {
         assertTrue(grande.boireAvant!! > normale.boireAvant!!)
         val petite = BouteilleCave("b", 0, null, "B", pauillac.id, 2013, 1).conseil(2026)!!
         assertTrue(petite.boireAvant!! < Garde.conseil(pauillac, 2013, 2026).boireAvant!!)
+    }
+
+    @Test
+    fun `les regions du sud et le beaujolais ont leurs millesimes`() {
+        assertEquals(Millesimes.Qualite.EXCEPTIONNEL, Millesimes.info(ap("Cahors"), 2005)?.qualite)
+        assertEquals(Millesimes.Qualite.DIFFICILE, Millesimes.info(ap("Bandol"), 2002)?.qualite)
+        assertEquals("Languedoc-Roussillon", Millesimes.regionDe(ap("Pic Saint-Loup")))
+        assertNull(Millesimes.regionDe(ap("Banyuls", Couleur.LIQUOREUX)))
+        assertEquals("Napa Valley", Millesimes.regionDe(ap("Oakville")))
+        assertEquals("Ribera del Duero", Millesimes.regionDe(ap("Ribera del Duero")))
+    }
+
+    @Test
+    fun `2025 est annonce comme provisoire`() {
+        assertEquals("Année exceptionnelle dans le Sud-Ouest (19/20) : garde allongée.", Millesimes.info(ap("Cahors"), 2005)!!.phrase)
+        assertTrue("note provisoire" in Millesimes.info(ap("Pauillac"), 2025)!!.phrase)
+        assertTrue("provisoire" !in Millesimes.info(ap("Pauillac"), 2024)!!.phrase)
     }
 }

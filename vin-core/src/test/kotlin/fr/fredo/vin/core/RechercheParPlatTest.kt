@@ -149,4 +149,25 @@ class RechercheParPlatTest {
         assertEquals(listOf("cdr"), r.aDefaut.map { it.id })
         assertTrue(r.aDefaut.none { it.id == "pauillac" })
     }
+
+    @Test
+    fun `plats courants reconnus`() {
+        listOf("rosbif", "aligot", "hot dog", "croque-monsieur", "galette bretonne", "truffade", "flamiche", "endives", "oursins",
+            "tielle", "poutine", "pain perdu", "soja", "welsh", "waterzooi", "bouchée à la reine", "rougail saucisse", "carbonnade flamande")
+            .forEach { assertTrue(RechercheParPlat.familles(it).isNotEmpty(), it) }
+    }
+
+    @Test
+    fun `plats qui ne se confondent plus`() {
+        fun noms(p: String) = RechercheParPlat.familles(p).map { it.nom }
+        assertEquals(listOf("Veau"), noms("cordon bleu"))
+        assertEquals(listOf("Cuisine italienne"), noms("pâtes au pesto"))
+        assertEquals(listOf("Charcuterie"), noms("pâtés"))
+        assertEquals(listOf("Canard"), noms("canard à l'orange"))
+        assertEquals(listOf("Volaille rôtie"), noms("poulet au citron"))
+        assertEquals(listOf("Salades et cuisine d'été"), noms("tarte aux poireaux"))
+        assertEquals(listOf("Plats familiaux"), noms("pommes de terre"))
+        assertEquals(listOf("Desserts aux fruits"), noms("tarte aux pommes"))
+        assertEquals(listOf("Fromages bleus"), noms("bleu"))
+    }
 }

@@ -5,6 +5,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class VinsConnusTest {
     private val annee = 2026
@@ -75,9 +76,47 @@ class VinsConnusTest {
     fun `nom de la fiche avec la cuvee, degre et cepages preremplis`() {
         val id = Reconnaissance.identifier(listOf("DOMAINE GAYDA", "CHEMIN DE MOSCOU", "2022", "PAYS D'OC"), annee)
         assertEquals("Gayda – Chemin de Moscou", id.nomAvecCuvee())
-        assertEquals("14,5 %", id.degreOuBase())
+        assertEquals("env. 14,5 %", id.degreOuBase())
         assertEquals("Syrah, Grenache, Cinsault", id.cepagesReconnus())
         val lu = Reconnaissance.identifier(listOf("DOMAINE GAYDA", "CHEMIN DE MOSCOU", "PAYS D'OC", "13 % vol"), annee)
         assertEquals("13 %", lu.degreOuBase())
+    }
+
+    private fun vin(appellation: String, couleur: Couleur) = VinConnu("X", "", couleur, appellation, emptyList(), "")
+
+    @Test
+    fun `un climat ou un village n'empeche pas de trouver l'appellation`() {
+        fun nom(a: String, c: Couleur) = VinsConnus.appellationDe(vin(a, c))?.nom
+        assertEquals("Chablis Premier Cru", nom("Chablis 1er Cru 'Montmains'", Couleur.BLANC))
+        assertEquals("Meursault", nom("Meursault 1er Cru 'Charmes'", Couleur.BLANC))
+        assertEquals("Corton", nom("Corton Grand Cru", Couleur.ROUGE))
+        assertEquals("Saint-Chinian", nom("Saint-Chinian Roquebrun", Couleur.ROUGE))
+        assertEquals("Crémant d'Alsace", nom("Alsace", Couleur.EFFERVESCENT))
+        assertEquals("Cadillac - Côtes de Bordeaux", nom("Premières Côtes de Bordeaux", Couleur.ROUGE))
+        assertNull(nom("Languedoc-Roussillon", Couleur.ROUGE)) // une région, pas une appellation
+        assertNull(nom("Southern Rhône", Couleur.ROUGE))
+    }
+
+    @Test
+    fun `ce qui vient de la base est signale jusqu'a ce qu'on le corrige`() {
+        val id = Reconnaissance.identifier(listOf("DOMAINE GAYDA", "CHEMIN DE MOSCOU", "2022", "PAYS D'OC"), annee)
+        val v = id.aVerifier()
+        assertTrue(id.couleurSupposee)
+        assertEquals("À vérifier : la couleur n'est pas écrite sur l'étiquette, j'ai supposé rouge ; les cépages et le degré viennent de ma base, pas de l'étiquette.",
+            v.phrase(Couleur.ROUGE, "env. 14,5 %", "Syrah, Grenache, Cinsault"))
+        assertEquals("À vérifier : les cépages viennent de ma base, pas de l'étiquette.",
+            v.phrase(Couleur.BLANC, "14 %", "Syrah, Grenache, Cinsault"))
+        assertNull(v.phrase(Couleur.BLANC, "14 %", "Syrah"))
+        val lu = Reconnaissance.identifier(listOf("CHÂTEAU INCONNU", "PAUILLAC", "2018", "13 % vol"), annee)
+        assertNull(lu.aVerifier().phrase(Couleur.ROUGE, "13 %", ""))
+    }
+
+    @Test
+    fun `sans couleur ecrite celle du vin connu ou la plus courante`() {
+        fun couleur(vararg l: String) = Reconnaissance.identifier(l.toList(), annee).appellation?.couleur
+        assertEquals(Couleur.BLANC, couleur("DOMAINE INCONNU", "MEURSAULT", "2020"))
+        assertEquals(Couleur.ROUGE, couleur("DOMAINE INCONNU", "MEURSAULT ROUGE", "2020"))
+        VinsConnus.charger("Domaine Zorglub\t\tB\tMercurey\tChardonnay\t13")
+        assertEquals(Couleur.BLANC, couleur("DOMAINE ZORGLUB", "MERCUREY", "2020"))
     }
 }

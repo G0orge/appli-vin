@@ -10,6 +10,7 @@ import fr.fredo.vin.core.MotifCopie
 import fr.fredo.vin.core.Producteurs
 import fr.fredo.vin.core.Reconnaissance
 import fr.fredo.vin.core.VinsConnus
+import fr.fredo.vin.core.aVerifier
 import fr.fredo.vin.core.cepagesReconnus
 import fr.fredo.vin.core.degreOuBase
 import fr.fredo.vin.core.nomAvecCuvee
@@ -369,7 +370,7 @@ object App {
                     // Domaine déjà dans la cave : on reprend ce qui a été noté sur lui.
                     b.copy(notesDomaine = Domaines.infosConnues(cave, b)?.notesDomaine.orEmpty())
                 }
-                aller(Ecran.Fiche(EtatFiche(brouillon, nouvelle = true, jpeg = e.jpeg, autresNoms = id.autresNoms)))
+                aller(Ecran.Fiche(EtatFiche(brouillon, nouvelle = true, jpeg = e.jpeg, autresNoms = id.autresNoms, aVerifier = id.aVerifier())))
             } catch (ex: Throwable) {
                 erreurLecture(ex)
             }
