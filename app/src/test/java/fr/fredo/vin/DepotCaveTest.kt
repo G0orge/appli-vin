@@ -2,8 +2,10 @@ package fr.fredo.vin
 
 import android.content.Context
 import fr.fredo.vin.core.BouteilleCave
+import fr.fredo.vin.core.Casier
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.MotifSortie
+import fr.fredo.vin.core.Place
 import fr.fredo.vin.core.SortieCave
 import fr.fredo.vin.core.VersionsCave
 import org.junit.Assert.assertEquals
@@ -30,13 +32,22 @@ class DepotCaveTest {
         degre = "13,5 %", contenance = "150 cl", notesDomaine = "Moulin à huile", couleurPerso = Couleur.ROSE,
         boireDes = 2024, boireAvant = 2031, secondVin = true, noteSur100 = 92,
         sorties = listOf(SortieCave("2026-12-01", MotifSortie.entries.last(), "Avec Paul", 90), SortieCave("2026-12-05", MotifSortie.BUE, "", null)),
-        emplacement = "Casier B, étagère 3",
+        emplacement = "Casier B, étagère 3", places = listOf(Place("k", 0, 3), Place("k", 1, 0, 1)),
     )
     private val minimale = BouteilleCave(id = "b2", ajouteeLe = 0, photo = null, producteur = "Vin inconnu", appellationId = null, millesime = null, quantite = 1)
 
     @Test fun `tout ce qui est saisi se retrouve à la relecture`() {
         depot.sauver(listOf(complete, minimale))
         assertEquals(listOf(complete, minimale), DepotCave(contexte).charger().cave)
+    }
+
+    @Test fun `les casiers se retrouvent à la relecture`() {
+        assertTrue(depot.casiers().isEmpty())
+        val casiers = listOf(Casier("k", "Cave du salon", 6, 4, 2), Casier("l", "Cellier", 3, 3))
+        depot.sauverCasiers(casiers)
+        assertEquals(casiers, DepotCave(contexte).casiers())
+        // Ce n'est pas une version de la cave : jamais proposé pour revenir en arrière.
+        assertTrue(depot.versions().isEmpty())
     }
 
     @Test fun `première ouverture, cave vide et rien d'abîmé`() {

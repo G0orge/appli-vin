@@ -114,6 +114,97 @@ test('la vue compacte est retenue', async ({ page }) => {
   await expect(page.locator('.compact')).toHaveCount(2);
 });
 
+// ---- Cave en 3D
+const enPlace = [{ ...pauillac, places: ['s:0:0:0', 's:1:2:0'], emplacement: 'Salon, rangées 1 et 2' }, { ...chablis, places: ['s:0:1:0'], emplacement: 'Salon, rangée 1' }];
+const avec3D = async (page, c = enPlace, casiers = 's\t4\t6\t1\tSalon') => {
+  await ouvrir(page, { 'cave.json': JSON.stringify(c), 'casiers.txt': casiers });
+  await page.locator('.onglet', { hasText: 'Cave 3D' }).click();
+  await page.waitForTimeout(1600);
+};
+/** Combien de points de la toile sont du vert des bouteilles cherchées. */
+const vert = page => page.locator('.toile-cave').evaluate(t => {
+  const d = t.getContext('2d').getImageData(0, 0, t.width, t.height).data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i + 1] > 90 && d[i + 1] > d[i] * 1.8 && d[i + 1] > d[i + 2] * 1.25) n++;
+  return n;
+});
+
+test('construire sa cave puis y ranger une bouteille', async ({ page }) => {
+  await avecCave(page);
+  await page.locator('.onglet', { hasText: 'Cave 3D' }).click();
+  await page.getByText('Construire ma cave').click();
+  await champ(page, 'Nom').fill('Cave du salon');
+  await page.getByRole('button', { name: 'Rangées : une de moins' }).click();
+  await expect(page.getByText('24 places')).toBeVisible();
+  await page.getByText('Construire', { exact: true }).click();
+  await page.getByText('7 bouteilles à ranger').click();
+  await page.getByRole('dialog').getByText('Lynch-Bages').click();
+  await page.waitForTimeout(1600);
+  // Le milieu de la toile tombe entre deux rangées : on descend jusqu'à toucher une place.
+  const toile = page.locator('.toile-cave');
+  for (let y = 0.4; y < 0.7 && !(await cave(page))[0].places; y += 0.03) {
+    const { width, height } = await toile.boundingBox();
+    await toile.click({ position: { x: width / 2, y: height * y } });
+    await page.waitForTimeout(80);
+  }
+  const p = (await cave(page))[0];
+  expect(p.places).toHaveLength(1);
+  expect(p.emplacement).toMatch(/^Cave du salon, rangée [23]$/);
+  await expect(page.locator('.panneau-cave')).toContainText('Encore 1 bouteille');
+  // Le casier et la place survivent à la fermeture de l'appli.
+  await page.reload();
+  await page.locator('.onglet', { hasText: 'Cave 3D' }).click();
+  await expect(toile).toHaveAttribute('aria-label', /^Cave du salon en 3D : 1 bouteille sur 24 places/);
+});
+
+test('les bouteilles cherchées passent au vert, puis reprennent leur couleur', async ({ page }) => {
+  await avec3D(page);
+  expect(await vert(page)).toBe(0);
+  await page.locator('input[type=search]').fill('lynch');
+  await expect(page.locator('.resultat-cave')).toHaveText('2 bouteilles en vert.');
+  await expect.poll(() => vert(page)).toBeGreaterThan(500);
+  await page.locator('input[type=search]').fill('');
+  await expect.poll(() => vert(page)).toBe(0);
+});
+
+test('retrouver un vin en 3D depuis sa fiche, puis le sortir de sa place', async ({ page }) => {
+  await avec3D(page);
+  await page.locator('.onglet', { hasText: 'Ma cave' }).click();
+  await page.locator('.vin', { hasText: 'Lynch-Bages' }).locator('.vin-titre').click();
+  await page.getByText('Voir dans la cave 3D').click();
+  await expect(page.locator('.panneau-cave')).toContainText('Rangée 1, place 1 · 2 bouteilles de ce vin ici');
+  await expect.poll(() => vert(page)).toBeGreaterThan(500);
+  await page.locator('.panneau-cave').getByText('Sortir').click();
+  await page.getByText('Sortir de la cave').click();
+  await expect.poll(async () => (await cave(page))[0].quantite).toBe(1);
+  expect((await cave(page))[0]).toMatchObject({ places: ['s:1:2:0'], emplacement: 'Salon, rangée 2' });
+  expect((await cave(page))[1]).toMatchObject(enPlace[1]);
+});
+
+test('glisser fait tourner la cave sans rien toucher', async ({ page }) => {
+  await avec3D(page);
+  const image = () => page.locator('.toile-cave').evaluate(t => t.toDataURL().length);
+  const avant = await image();
+  const c = await page.locator('.toile-cave').boundingBox();
+  await page.mouse.move(c.x + 200, c.y + 120);
+  await page.mouse.down();
+  await page.mouse.move(c.x + 60, c.y + 120, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  expect(await image()).not.toBe(avant);
+  await expect(page.locator('.panneau-cave')).toBeEmpty();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('supprimer un casier garde les bouteilles', async ({ page }) => {
+  await avec3D(page);
+  await page.getByText('Modifier ce casier').click();
+  await page.getByText('Supprimer ce casier').click();
+  await page.getByText('Supprimer le casier').click();
+  await expect(page.getByText('Construire ma cave')).toBeVisible();
+  await expect.poll(async () => (await cave(page)).map(b => [b.quantite, b.places, b.emplacement])).toEqual([[2, undefined, ''], [5, undefined, '']]);
+});
+
 const annee = new Date().getFullYear();
 const aBoire = { ...chablis, id: 'v', producteur: 'Domaine Pressé', boireDes: annee - 5, boireAvant: annee + 1 };
 const apogee = { ...chablis, id: 'a', producteur: 'Domaine Prêt', boireDes: annee, boireAvant: annee + 3 };
@@ -162,6 +253,8 @@ test('rien ne déborde sur un petit téléphone', async ({ page }) => {
   expect(await deborde()).toBeLessThanOrEqual(0);
   await modifier(page);
   expect(await deborde()).toBeLessThanOrEqual(0);
+  await avec3D(page);
+  expect(await deborde()).toBeLessThanOrEqual(0);
 });
 
 // Contrastes, noms des boutons, rôles : contrôle automatique sur chaque écran.
@@ -173,6 +266,9 @@ const ecrans = {
   'édition': async page => { await page.locator('.vin-titre').first().click(); await page.locator('.actions').getByText('Modifier').click();
     await page.getByText('Plus de détails').click(); },
   'Statistiques': async page => { await page.locator('.onglet', { hasText: 'Statistiques' }).click(); },
+  'Cave 3D vide': async page => { await page.locator('.onglet', { hasText: 'Cave 3D' }).click(); },
+  'Cave 3D': async page => { await avec3D(page, enPlace, 's\t4\t6\t1\tSalon\nk\t2\t3\t2\tCellier'); await page.locator('input[type=search]').fill('lynch'); },
+  'construction': async page => { await avec3D(page); await page.getByText('Modifier ce casier').click(); },
   'Mets & vins': async page => { await page.locator('.onglet', { hasText: 'Mets' }).click(); await page.locator('input[type=search]').fill('gigot'); },
 };
 for (const [nom, aller] of Object.entries(ecrans)) {

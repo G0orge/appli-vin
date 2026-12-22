@@ -111,13 +111,14 @@ fun EcranPrincipal(vm: VinViewModel) {
                             is Ecran.Fiche -> if (e.nouvelle) "Nouvelle bouteille" else "Ma bouteille"
                             Ecran.Accords -> "Mets & vins"
                             Ecran.Stats -> "Statistiques"
+                            Ecran.Cave3D -> "Cave en 3D"
                             else -> Cave.totalBouteilles(cave).let { n -> if (n > 0) "Ma cave ($n)" else "Ma cave" }
                         },
                         fontWeight = FontWeight.Bold, fontFamily = PoliceTitre,
                     )
                 },
                 navigationIcon = {
-                    // Les 3 écrans principaux sont des onglets (barre du bas) : pas de « Retour » sur eux.
+                    // Les écrans principaux sont des onglets (barre du bas) : pas de « Retour » sur eux.
                     if (!ecran.estOnglet()) TextButton(onClick = vm::retourOuDemander) { Text("‹ Retour", color = Encre, fontWeight = FontWeight.SemiBold) }
                 },
                 actions = {
@@ -172,6 +173,7 @@ fun EcranPrincipal(vm: VinViewModel) {
                 is Ecran.Erreur -> EcranErreur(e.message, vm::allerALaCave)
                 Ecran.Accords -> EcranAccords(vm, cave)
                 Ecran.Stats -> EcranStats(vm, cave)
+                Ecran.Cave3D -> EcranCave3D(vm, cave)
             }
         }
     }
@@ -416,7 +418,7 @@ private fun EcranCave(vm: VinViewModel, cave: List<BouteilleCave>) {
 
 /** Champ de recherche compact (44 dp de haut), arrondi, loupe à gauche et croix pour effacer. */
 @Composable
-private fun ChampRecherche(valeur: String, onChange: (String) -> Unit, modifier: Modifier, indication: String = "Chercher dans ma cave", haut: Int = 44) {
+fun ChampRecherche(valeur: String, onChange: (String) -> Unit, modifier: Modifier, indication: String = "Chercher dans ma cave", haut: Int = 44) {
     androidx.compose.foundation.text.BasicTextField(
         valeur, onChange, modifier, singleLine = true,
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = Encre),
@@ -607,7 +609,7 @@ private fun Miniature(chemin: String?, couleur: Couleur? = null) {
 }
 
 @Composable
-private fun Pastille(statut: StatutGarde, attendre: Int) {
+fun Pastille(statut: StatutGarde, attendre: Int) {
     val texte = if (statut == StatutGarde.TROP_JEUNE) "${statut.libelle} $attendre an${if (attendre > 1) "s" else ""}" else statut.libelle
     val (fond, encre) = pastilleStatut(statut)
     Surface(color = fond, shape = CircleShape) {
@@ -996,6 +998,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 noteSur100.toIntOrNull()?.let { NoteSur100(it, grande = true) }
             }
             if (fiche.bouteille.quantite > 0) LigneEmplacement(vm, fiche.bouteille)
+            if (fiche.bouteille.quantite > 0) LienCave3D(vm, fiche.bouteille)
             var sortie by remember { mutableStateOf(false) }
             if (fiche.bouteille.quantite > 0) {
                 Button(onClick = { sortie = true }, Modifier.fillMaxWidth(),

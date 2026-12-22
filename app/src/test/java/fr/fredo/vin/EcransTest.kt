@@ -1,8 +1,10 @@
 package fr.fredo.vin
 
 import android.app.Application
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -14,7 +16,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
 import fr.fredo.vin.core.BouteilleCave
+import fr.fredo.vin.core.Casier
+import fr.fredo.vin.core.Place
+import fr.fredo.vin.core.SceneCave
 import fr.fredo.vin.ui.EcranPrincipal
 import fr.fredo.vin.ui.ThemeVin
 import org.junit.Assert.assertEquals
@@ -25,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 /** Les gestes de tous les jours, de l'écran jusqu'au fichier de la cave. */
 @RunWith(RobolectricTestRunner::class)
@@ -125,9 +132,50 @@ class EcransTest {
         attendre { (vm.ecran.value as? Ecran.Fiche)?.bouteille?.id == "c" }
     }
 
-    @Test fun `les trois onglets s'ouvrent`() {
+    /** Touche le milieu d'une bouteille ou d'une place de la cave en 3D, calculé par la scène elle-même. */
+    private fun toucherPlace(casier: Casier, place: Place) {
+        val noeud = regle.onNode(hasContentDescription(casier.nom + " en 3D", substring = true))
+        noeud.performScrollTo()
+        noeud.performTouchInput {
+            val scene = SceneCave(density).apply { montrer(casier, emptyMap(), null, null, false); dimensionner(width.toFloat()); terminer() }
+            val y = scene.positionY(place)
+            // À cette hauteur, un point qui tombe bien sur la place voulue.
+            click(Offset((0 until width step 4).map { it.toFloat() }.first { scene.toucher(it, y) == place }, y))
+        }
+    }
+
+    // Écran de la taille d'un vrai téléphone : la place touchée doit être visible.
+    @Config(qualifiers = "w393dp-h800dp")
+    @Test fun `construire sa cave, ranger une bouteille, la retrouver en vert et la sortir`() {
+        toucher("Cave 3D")
+        toucher("Construire ma cave")
+        champ("Nom").performTextReplacement("Cave du salon")
+        regle.onNode(hasContentDescription("Rangées : une de moins")).performClick()
+        regle.onNodeWithText("Construire").performScrollTo().performClick()
+        attendre { DepotCave(app).casiers().size == 1 }
+        val casier = DepotCave(app).casiers().single()
+        assertEquals(Casier(casier.id, "Cave du salon", 4, 6), casier)
+
+        toucher("7 bouteilles à ranger")
+        toucher("Château Lynch-Bages")
+        toucherPlace(casier, Place(casier.id, 1, 2))
+        attendre { surLeTelephone().first { it.id == "p" }.places == listOf(Place(casier.id, 1, 2)) }
+        assertEquals("Cave du salon, rangée 2", surLeTelephone().first { it.id == "p" }.emplacement)
+        toucher("Terminé")
+        regle.onNode(hasSetTextAction()).performTextInput("lynch")
+        regle.onNodeWithText("1 bouteille en vert, 1 sans place.").assertIsDisplayed()
+
+        regle.runOnIdle { vm.sortir("p", fr.fredo.vin.core.MotifSortie.BUE, "", null, Place(casier.id, 1, 2)) }
+        attendre { surLeTelephone().first { it.id == "p" }.quantite == 1 }
+        assertTrue(surLeTelephone().first { it.id == "p" }.places.isEmpty())
+        assertEquals(chablis, surLeTelephone().first { it.id == "c" })
+    }
+
+    @Test fun `les quatre onglets s'ouvrent`() {
         toucher("Statistiques")
         regle.onNodeWithText("bouteilles").assertIsDisplayed()
+        toucher("Cave 3D")
+        regle.onNodeWithText("Construire ma cave").assertIsDisplayed()
         toucher("Mets & vins")
         regle.onNodeWithText("Quel vin pour ton plat ?").assertIsDisplayed()
         regle.onNode(hasSetTextAction()).performTextInput("gigot")

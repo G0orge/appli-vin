@@ -8,6 +8,7 @@ Application **gratuite et hors ligne** pour gérer sa cave à vin, sur Android e
    L'appli signale les vins qui arrivent à leur apogée ou qu'il faut boire bientôt : en haut de Ma cave et, sur Android, par une notification même quand elle est fermée.
 4. **Savoir avec quoi le servir** : accords mets-vins, plats à éviter, température et carafage.
 5. **Gérer sa cave** : chaque vin garde sa photo d'étiquette et son nombre de bouteilles (+ / −). Les vins à boire en premier sont en haut de la liste.
+6. **Voir sa cave en 3D** : on construit ses casiers (rangées, places, profondeur), on y range chaque bouteille, et celles qu'on cherche passent au vert.
 
 ## Installer sur le téléphone
 
@@ -25,7 +26,7 @@ Une demande de fusion vers `sans-cle-et-cave` lance tous les tests sans rien pub
 
 ## Organisation du code
 
-- `vin-core/` : logique pure Kotlin, testée sans Android : base d'appellations (`BaseAppellations.kt`), familles d'accords (`Styles.kt`, `Gouts.kt`), recherche par plat (`RechercheParPlat.kt`), reconnaissance du texte (`Reconnaissance.kt`, `Producteurs.kt`), calcul de garde (`Garde.kt`), tri de la cave (`Cave.kt`).
+- `vin-core/` : logique pure Kotlin, testée sans Android : base d'appellations (`BaseAppellations.kt`), familles d'accords (`Styles.kt`, `Gouts.kt`), recherche par plat (`RechercheParPlat.kt`), reconnaissance du texte (`Reconnaissance.kt`, `Producteurs.kt`), calcul de garde (`Garde.kt`), tri de la cave (`Cave.kt`), casiers et places (`Casiers.kt`), dessin et animation de la cave en 3D (`Cave3D.kt`).
 - `web/` : la même appli pour iPhone, qui compile `vin-core` en JavaScript.
 - `app/` : application Android (Jetpack Compose) : appareil photo, lecture ML Kit, écrans cave, fiche, mets & vins et statistiques, sauvegarde locale, mise à jour depuis GitHub.
 
