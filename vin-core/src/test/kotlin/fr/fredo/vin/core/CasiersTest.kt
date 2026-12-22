@@ -68,6 +68,56 @@ class CasiersTest {
     }
 
     @Test
+    fun `douze bouteilles se rangent d un coup a partir de la place touchee`() {
+        val large = Casier("s", "Cave", rangees = 4, colonnes = 6)
+        val cave = listOf(b("a", 12), b("z", 1, places = listOf(Place("s", 1, 0))))
+        val apres = Casiers.rangerLot(cave, listOf(large), "a", Place("s", 1, 3))
+        val places = apres[0].places
+        assertEquals(12, places.toSet().size)
+        assertEquals(Place("s", 1, 3), places.first())
+        // La rangée touchée est remplie, puis celle du dessous, puis celle du dessus.
+        assertEquals(mapOf(1 to 5, 2 to 6, 0 to 1), places.groupingBy { it.rangee }.eachCount())
+        assertEquals("Cave, rangées 1, 2 et 3", apres[0].emplacement)
+        assertEquals(cave[1], apres[1])
+        assertEquals(places.toSet(), Casiers.nouvelles(cave, apres))
+        assertEquals(cave, Casiers.liberer(apres, listOf(large), Casiers.nouvelles(cave, apres)))
+        // Place prise : rien ne change.
+        assertEquals(cave, Casiers.rangerLot(cave, listOf(large), "a", Place("s", 1, 0)))
+    }
+
+    @Test
+    fun `l appli choisit les places en gardant un vin groupe`() {
+        val armoire = Casier("m", "Armoire", listOf(Clayette(6, 2), Clayette(5, 1, 2), Clayette(6, 3, 2)), culots = true)
+        fun rangees(cave: List<BouteilleCave>, i: Int = 0) = cave[i].places.map { it.rangee }.distinct()
+        // La rangée la plus juste où tout tient.
+        assertEquals(listOf(1), rangees(Casiers.rangerLot(listOf(b("a", 9)), listOf(armoire), "a")))
+        assertEquals(listOf(0), rangees(Casiers.rangerLot(listOf(b("a", 12)), listOf(armoire), "a")))
+        assertEquals(listOf(2), rangees(Casiers.rangerLot(listOf(b("a", 18)), listOf(armoire), "a")))
+        // À côté des bouteilles du même vin, même si une autre rangée serait plus juste.
+        val suite = Casiers.rangerLot(listOf(b("a", 3, places = listOf(Place("m", 2, 2)))), listOf(armoire), "a")
+        assertEquals(setOf(Place("m", 2, 2), Place("m", 2, 1), Place("m", 2, 0)), suite[0].places.toSet())
+    }
+
+    @Test
+    fun `tout ranger remplit la cave sans bouteille en l air`() {
+        val armoire = Casier("m", "Armoire", listOf(Clayette(3, 3, 2), Clayette(4)), culots = true)
+        val tous = listOf(salon, armoire)
+        val cave = listOf(b("a", 14), b("z", 7, places = listOf(Place("s", 0, 1))), b("vide", 0), b("t", 20))
+        val apres = Casiers.rangerTout(cave, tous)
+        val places = apres.flatMap { it.places }
+        assertEquals(34, places.size)
+        assertEquals(34, places.toSet().size)
+        assertEquals(0, Casiers.libres(apres, tous))
+        assertEquals(41 - 34, apres.sumOf { Casiers.aRanger(it, tous) })
+        assertEquals(cave.map { it.quantite }, apres.map { it.quantite })
+        // Cave encore à moitié vide : chaque bouteille empilée repose sur une autre.
+        val moitie = Casiers.rangerTout(listOf(b("a", 5), b("z", 6)), listOf(armoire)).flatMap { it.places }.toSet()
+        assertEquals(11, moitie.size)
+        assertTrue(moitie.all { armoire.tient(it, moitie) })
+        assertEquals(apres, Casiers.rangerTout(apres, tous))
+    }
+
+    @Test
     fun `un emplacement ecrit a la main n est jamais remplace`() {
         val cave = Casiers.ranger(listOf(b("a", 1, "Sous l'escalier")), casiers, "a", Place("s", 0, 0))
         assertEquals("Sous l'escalier", cave[0].emplacement)

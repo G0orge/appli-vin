@@ -1,5 +1,7 @@
 package fr.fredo.vin.core
 
+import kotlin.math.abs
+
 /**
  * Une place dans un casier. Tout se compte à partir de 0 : rangée du haut, colonne de gauche, bouteille de devant,
  * et couche posée sur la planche.
@@ -48,6 +50,16 @@ data class Casier(val id: String, val nom: String, val clayettes: List<Clayette>
     }
 
     fun places(): List<Place> = clayettes.indices.flatMap(::places)
+
+    /** Une rangée empilée, ou tête-bêche, alterne d'un quart de bouteille à gauche puis à droite : ici, à droite. */
+    fun versLaDroite(p: Place): Boolean = (p.couche + if (culots) p.fond else 0) % 2 == 1
+
+    /** Les places juste en dessous : il faut une bouteille sur l'une d'elles pour en poser une ici. Aucune sur la planche. */
+    fun soutiens(p: Place): List<Place> = if (p.couche == 0) emptyList() else
+        listOf(p.colonne, p.colonne + if (versLaDroite(p)) 1 else -1).map { p.copy(colonne = it, couche = p.couche - 1) }.filter(::contient)
+
+    /** Vrai si une bouteille posée là tiendrait : sur la planche, ou sur une bouteille déjà en place. */
+    fun tient(p: Place, occupees: Set<Place>): Boolean = p.couche == 0 || soutiens(p).any { it in occupees }
 
     /** Rangées ajoutées en bas, pareilles à la dernière, ou retirées par le bas. */
     fun avecRangees(n: Int): Casier = copy(clayettes = List(n.coerceIn(1, RANGEES_MAX)) { clayettes.getOrElse(it) { clayettes.last() } })
@@ -133,6 +145,81 @@ object Casiers {
         }
     }
 
+    /** Combien de places sont encore libres, tous casiers confondus. */
+    fun libres(cave: List<BouteilleCave>, casiers: List<Casier>): Int = casiers.sumOf { it.capacite - occupants(cave, it).size }
+
+    /**
+     * Range d'un coup toutes les bouteilles du vin [id] qui n'ont pas de place, côte à côte autant que possible.
+     * Avec [depart], elles partent de cette place et restent dans ce casier. Sinon l'appli choisit : près des bouteilles
+     * du même vin, sinon dans la rangée la plus juste où elles tiennent toutes, sinon dans la plus vide et ses voisines.
+     * Celles pour qui il n'y a plus de place restent à ranger.
+     */
+    fun rangerLot(cave: List<BouteilleCave>, casiers: List<Casier>, id: String, depart: Place? = null): List<BouteilleCave> {
+        val vin = cave.firstOrNull { it.id == id } ?: return cave
+        val aPoser = aRanger(vin, casiers)
+        if (aPoser <= 0) return cave
+        val prises = casiers.associate { it.id to occupants(cave, it).keys.toMutableSet() }
+        val anciennes = valides(vin, casiers)
+        val nouvelles = mutableListOf<Place>()
+        var debut = depart ?: meilleurDepart(casiers, prises, anciennes, aPoser)
+        while (debut != null) {
+            val casier = casiers.firstOrNull { it.contient(debut!!) } ?: break
+            val lot = suite(casier, prises.getValue(casier.id), debut, aPoser - nouvelles.size)
+            nouvelles += lot
+            if (lot.isEmpty() || depart != null || nouvelles.size == aPoser) break
+            // Ce casier est plein : la suite va dans un autre.
+            debut = meilleurDepart(casiers, prises, emptyList(), aPoser - nouvelles.size)
+        }
+        if (nouvelles.isEmpty()) return cave
+        return cave.map { if (it.id == id) avecPlaces(it, anciennes + nouvelles, casiers) else it }
+    }
+
+    /** Range toutes les bouteilles sans place : couleur par couleur, les vins les plus nombreux d'abord. */
+    fun rangerTout(cave: List<BouteilleCave>, casiers: List<Casier>): List<BouteilleCave> =
+        cave.filter { aRanger(it, casiers) > 0 }
+            .sortedWith(compareBy<BouteilleCave> { it.couleur?.ordinal ?: Couleur.entries.size }.thenByDescending { aRanger(it, casiers) }.thenBy { it.titre })
+            .fold(cave) { c, b -> rangerLot(c, casiers, b.id) }
+
+    /** Places remplies entre deux états de la cave. */
+    fun nouvelles(avant: List<BouteilleCave>, apres: List<BouteilleCave>): Set<Place> =
+        apres.flatMap { it.places }.toSet() - avant.flatMap { it.places }.toSet()
+
+    private fun meilleurDepart(casiers: List<Casier>, prises: Map<String, Set<Place>>, memeVin: List<Place>, nombre: Int): Place? {
+        class Rangee(val libres: List<Place>, val voisines: List<Place>)
+        val rangees = casiers.flatMap { c ->
+            c.clayettes.indices.map { r -> Rangee(c.places(r) - prises.getValue(c.id), memeVin.filter { it.casier == c.id && it.rangee == r }) }
+        }.filter { it.libres.isNotEmpty() }
+        val choix = rangees.filter { it.voisines.isNotEmpty() }.maxByOrNull { it.libres.size }
+            ?: rangees.filter { it.libres.size >= nombre }.minByOrNull { it.libres.size }
+            ?: rangees.maxByOrNull { it.libres.size }
+            ?: return null
+        val casier = casiers.first { it.contient(choix.libres.first()) }
+        return choix.libres.filter { casier.tient(it, prises.getValue(casier.id)) }.minWithOrNull(
+            compareBy<Place>({ p -> choix.voisines.minOfOrNull { abs(it.colonne - p.colonne) + abs(it.couche - p.couche) + abs(it.fond - p.fond) } ?: 0 },
+                { it.couche }, { it.fond }, { it.colonne }),
+        )
+    }
+
+    /**
+     * Remplit [occupees] à partir de [depart] et donne les places prises : la couche du bas d'abord, devant puis derrière,
+     * en s'éloignant peu à peu, puis les couches du dessus, puis les rangées voisines.
+     */
+    private fun suite(casier: Casier, occupees: MutableSet<Place>, depart: Place, nombre: Int): List<Place> {
+        if (nombre <= 0 || depart in occupees || !casier.tient(depart, occupees)) return emptyList()
+        occupees += depart
+        val ordre = casier.places().filter { it !in occupees }.sortedWith(compareBy(
+            { abs(it.rangee - depart.rangee) }, { -it.rangee }, { it.couche }, { abs(it.fond - depart.fond) }, { abs(it.colonne - depart.colonne) }, { it.colonne },
+        )).toMutableList()
+        val lot = mutableListOf(depart)
+        while (lot.size < nombre) {
+            val p = ordre.firstOrNull { casier.tient(it, occupees) } ?: break
+            ordre -= p
+            occupees += p
+            lot += p
+        }
+        return lot
+    }
+
     /** Change une bouteille de place ; rien ne change si la nouvelle place est prise. */
     fun deplacer(cave: List<BouteilleCave>, casiers: List<Casier>, de: Place, vers: Place): List<BouteilleCave> {
         val casier = casiers.firstOrNull { it.contient(vers) } ?: return cave
@@ -141,8 +228,10 @@ object Casiers {
     }
 
     /** Libère une place : la bouteille reste en cave, à ranger. */
-    fun liberer(cave: List<BouteilleCave>, casiers: List<Casier>, place: Place): List<BouteilleCave> =
-        cave.map { b -> if (place in b.places) avecPlaces(b, b.places - place, casiers) else b }
+    fun liberer(cave: List<BouteilleCave>, casiers: List<Casier>, place: Place): List<BouteilleCave> = liberer(cave, casiers, setOf(place))
+
+    fun liberer(cave: List<BouteilleCave>, casiers: List<Casier>, places: Set<Place>): List<BouteilleCave> =
+        cave.map { b -> if (b.places.any { it in places }) avecPlaces(b, b.places.filter { it !in places }, casiers) else b }
 
     /** Après un changement de quantité : jamais plus de places que de bouteilles. */
     fun accorder(cave: List<BouteilleCave>, casiers: List<Casier>): List<BouteilleCave> =

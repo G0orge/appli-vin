@@ -139,6 +139,7 @@ test('construire sa cave puis y ranger une bouteille', async ({ page }) => {
   await page.getByText('Construire', { exact: true }).click();
   await page.getByText('7 bouteilles à ranger').click();
   await page.getByRole('dialog').getByText('Lynch-Bages').click();
+  await page.getByText('Une par une').click();
   await page.waitForTimeout(1600);
   // Le milieu de la toile tombe entre deux rangées : on descend jusqu'à toucher une place.
   const toile = page.locator('.toile-cave');
@@ -194,6 +195,44 @@ test('glisser fait tourner la cave sans rien toucher', async ({ page }) => {
   expect(await image()).not.toBe(avant);
   await expect(page.locator('.panneau-cave')).toBeEmpty();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('ranger douze bouteilles d\'un coup, annuler, puis tout ranger', async ({ page }) => {
+  await avec3D(page, [{ ...pauillac, quantite: 12 }, chablis]);
+  const places = async () => (await cave(page)).map(b => (b.places || []).length);
+  await page.getByText('17 bouteilles à ranger').click();
+  await page.getByRole('dialog').getByText('Lynch-Bages').click();
+  await page.getByText('Choisir pour moi').click();
+  await expect(page.locator('.panneau-cave')).toContainText('12 bouteilles rangées');
+  await expect(page.locator('.toile-cave')).toHaveAttribute('aria-label', /12 en vert/);
+  await expect.poll(places).toEqual([12, 0]);
+  expect((await cave(page))[0].emplacement).toBe('Salon, rangées 1 et 2');
+  await page.locator('.panneau-cave').getByText('Annuler').click();
+  await expect.poll(places).toEqual([0, 0]);
+  expect((await cave(page)).map(b => b.emplacement)).toEqual(['', '']);
+  // Toucher une seule place suffit pour les douze.
+  await page.waitForTimeout(1200);
+  const { width, height } = await page.locator('.toile-cave').boundingBox();
+  for (let y = 0.4; y < 0.7 && !(await places())[0]; y += 0.03) {
+    await page.locator('.toile-cave').click({ position: { x: width / 2, y: height * y } });
+    await page.waitForTimeout(80);
+  }
+  expect(await places()).toEqual([12, 0]);
+  await page.locator('.panneau-cave').getByText('OK').click();
+  await page.locator('.panneau-cave').getByText('Annuler').waitFor({ state: 'detached' });
+  await page.getByText('5 bouteilles à ranger').click();
+  await page.getByRole('dialog').getByText('Fèvre').click();
+  await page.getByText('Choisir pour moi').click();
+  await expect.poll(places).toEqual([12, 5]);
+});
+
+test('tout ranger en un geste', async ({ page }) => {
+  await avec3D(page, [{ ...pauillac, quantite: 12 }, { ...chablis, quantite: 18 }]);
+  await page.getByText('30 bouteilles à ranger').click();
+  await page.getByText('Tout ranger pour moi').click();
+  await expect(page.locator('.panneau-cave')).toContainText('24 bouteilles rangées');
+  await expect(page.locator('.panneau-cave')).toContainText('6 bouteilles restent à ranger');
+  await expect.poll(async () => (await cave(page)).map(b => b.places.length)).toEqual([12, 12]);
 });
 
 test('régler une seule rangée : couches empilées, bouteilles vues par le fond', async ({ page }) => {
