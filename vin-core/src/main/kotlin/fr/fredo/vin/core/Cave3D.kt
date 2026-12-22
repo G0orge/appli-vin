@@ -216,8 +216,7 @@ class SceneCave(private val densite: Float = 1f) {
         val c = casier.clayettes[p.rangee]
         val x = (p.colonne - (c.colonnes - 1) / 2f) * PAS
         if (!decalee(c)) return x
-        val impair = (p.couche + if (casier.culots) p.fond else 0) % 2 == 1
-        return x + if (impair) PAS / 4 else -PAS / 4
+        return x + if (casier.versLaDroite(p)) PAS / 4 else -PAS / 4
     }
 
     /** Hauteur de l'axe de la bouteille au-dessus de sa planche. */
@@ -232,11 +231,7 @@ class SceneCave(private val densite: Float = 1f) {
     private fun souleve(p: Place, sortie: Float) = if (p.fond == 0) 0f else sortie * 1.5f
 
     /** Une place vide en hauteur n'a de sens que posée sur une bouteille. */
-    private fun atteignable(p: Place): Boolean {
-        if (p.couche == 0) return true
-        val x = placeX(p)
-        return casier.places(p.rangee).any { it.fond == p.fond && it.couche == p.couche - 1 && it in teintes && abs(placeX(it) - x) < PAS * 0.75f }
-    }
+    private fun atteignable(p: Place): Boolean = casier.tient(p, teintes.keys)
 
     /** Hauteur à l'écran du milieu de la bouteille posée à cette place, pour faire défiler jusqu'à elle. */
     fun positionY(p: Place): Float = ecranY(placeX(p), hauteurRangee(p.rangee) + axe(p), placeZ(p) + LONGUEUR / 2)

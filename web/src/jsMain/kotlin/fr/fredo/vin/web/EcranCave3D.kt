@@ -145,13 +145,17 @@ object EtatCave3D {
     var filtre: FiltreGarde? = null
     /** Bouteille touchée : elle sort de son rang, et tout son vin passe au vert. */
     var choisie: Place? = null
-    /** Vin dont on range les bouteilles : chaque place libre touchée en reçoit une. */
+    /** Vin dont on range les bouteilles : toutes à la fois à partir de la place touchée, ou une par une. */
     var aPlacer: String? = null
+    var uneParUne = false
+    /** Bouteilles que l'on vient de ranger d'un coup, tant qu'on peut encore annuler ; [lotVin] : leur vin, s'il est seul. */
+    var lot: Set<Place> = emptySet()
+    var lotVin: String? = null
     var deplacement = false
     /** Casier en construction ou en modification. */
     var brouillon: Casier? = null
 
-    fun reposer() { choisie = null; aPlacer = null; deplacement = false }
+    fun reposer() { choisie = null; aPlacer = null; uneParUne = false; lot = emptySet(); lotVin = null; deplacement = false }
 }
 
 private var toile: ToileCave? = null
@@ -219,14 +223,15 @@ fun ecranCave3D(contenu: HTMLElement) {
         val choisi = e.choisie?.let { occupants[it] }
         val aPlacer = cave.firstOrNull { it.id == e.aPlacer && Casiers.aRanger(it, App.casiers) > 0 }
         if (aPlacer == null) e.aPlacer = null
+        val lot = e.lot
         val cherches = Casiers.cherches(cave, e.recherche, e.filtre, App.annee)
         val ids = when {
             aPlacer != null -> setOf(aPlacer.id)
             choisi != null -> setOf(choisi.id)
             else -> cherches?.map { it.id }?.toSet()
         }
-        fun trouvees(c: Casier) = Casiers.occupants(cave, c).filterValues { ids != null && it.id in ids }.keys
-        val visees = if (ids == null) null else trouvees(casier)
+        fun trouvees(c: Casier) = if (lot.isNotEmpty()) lot.filter(c::contient).toSet() else Casiers.occupants(cave, c).filterValues { ids != null && it.id in ids }.keys
+        val visees = if (ids == null && lot.isEmpty()) null else trouvees(casier)
 
         filtres.vider()
         FiltreGarde.entries.forEach { f ->
@@ -235,9 +240,9 @@ fun ecranCave3D(contenu: HTMLElement) {
         puces.vider()
         puces.style.display = if (App.casiers.size > 1) "" else "none"
         App.casiers.forEach { c ->
-            val n = if (ids == null) 0 else trouvees(c).size
+            val n = if (ids == null && lot.isEmpty()) 0 else trouvees(c).size
             puces.puce(if (n > 0) "${c.nom} ($n)" else c.nom, c.id == casier.id) {
-                if (e.casier != c.id) { e.casier = c.id; if (e.aPlacer == null) e.reposer(); remplir() }
+                if (e.casier != c.id) { e.casier = c.id; if (e.aPlacer == null && e.lot.isEmpty()) e.reposer(); remplir() }
             }
         }
         gestion.vider()
@@ -250,7 +255,7 @@ fun ecranCave3D(contenu: HTMLElement) {
 
         message.vider()
         val reste = cave.sumOf { Casiers.aRanger(it, App.casiers) }
-        if (cherches != null && choisi == null && aPlacer == null) {
+        if (cherches != null && choisi == null && aPlacer == null && lot.isEmpty()) {
             val rangees = App.casiers.sumOf { trouvees(it).size }
             val sansPlace = cherches.sumOf { Casiers.aRanger(it, App.casiers) }
             message.add("p", "resultat-cave", when {
@@ -258,7 +263,7 @@ fun ecranCave3D(contenu: HTMLElement) {
                 rangees == 0 -> "$sansPlace ${pluriel(sansPlace, "bouteille trouvée", "bouteilles trouvées")}, sans place dans la cave 3D."
                 else -> "$rangees ${pluriel(rangees, "bouteille")} en vert" + if (sansPlace > 0) ", $sansPlace sans place." else "."
             }) { setAttribute("role", "status") }
-        } else if (reste > 0 && aPlacer == null && choisi == null) {
+        } else if (reste > 0 && aPlacer == null && choisi == null && lot.isEmpty()) {
             message.bouton("$reste ${pluriel(reste, "bouteille")} à ranger", "btn large") { choisirVin(null, ::remplir) }
         }
 
@@ -273,8 +278,31 @@ fun ecranCave3D(contenu: HTMLElement) {
             aPlacer != null -> panneau.add("div", "carte") {
                 val n = Casiers.aRanger(aPlacer, App.casiers)
                 add("div", "gras", aPlacer.titre)
-                add("p", "petit", "Touche une place verte. Encore $n ${pluriel(n, "bouteille")} à ranger.")
-                bouton("Terminé", "btn large") { e.reposer(); remplir() }
+                val libres = Casiers.libres(cave, App.casiers)
+                add("p", "petit", when {
+                    libres == 0 -> "Ta cave est pleine. Ajoute un casier, ou des couches à une rangée."
+                    n > 1 && !e.uneParUne -> "$n bouteilles à ranger. Touche une place verte : elles se rangent toutes à partir de là."
+                    else -> "Touche une place verte. Encore $n ${pluriel(n, "bouteille")} à ranger."
+                })
+                add("div", "boutons-cave") {
+                    if (libres > 0) bouton("Choisir pour moi", "btn petit plein") { rangerLot(aPlacer.id, null); remplir() }
+                    if (libres > 0 && n > 1) bouton(if (e.uneParUne) "Toutes ensemble" else "Une par une", "btn petit") { e.uneParUne = !e.uneParUne; remplir() }
+                    bouton("Terminé", "btn petit") { e.reposer(); remplir() }
+                }
+            }
+            lot.isNotEmpty() -> panneau.add("div", "carte") {
+                add("div", "gras", "${lot.size} ${pluriel(lot.size, "bouteille rangée", "bouteilles rangées")}") { setAttribute("role", "status") }
+                cave.firstOrNull { it.id == e.lotVin }?.let { add("p", "petit", "${it.titre} : ${Casiers.description(lot.toList(), App.casiers)}.") }
+                val sansPlace = cave.filter { e.lotVin == null || it.id == e.lotVin }.sumOf { Casiers.aRanger(it, App.casiers) }
+                if (sansPlace > 0) add("p", "petit", "$sansPlace ${pluriel(sansPlace, "bouteille reste", "bouteilles restent")} à ranger, faute de place ici.")
+                add("div", "boutons-cave") {
+                    bouton("OK", "btn petit plein") { e.reposer(); remplir() }
+                    bouton("Annuler", "btn petit") {
+                        val vin = e.lotVin
+                        App.mettreAJour(Casiers.liberer(App.cave, App.casiers, lot))
+                        e.reposer(); e.aPlacer = vin; remplir()
+                    }
+                }
             }
             choisi != null -> panneau.add("div", "carte") { bouteilleChoisie(this, choisi, visees.orEmpty().size, ::remplir) }
         }
@@ -304,13 +332,33 @@ private fun allerAuPremier() {
     App.casiers.firstOrNull(::contient)?.let { e.casier = it.id }
 }
 
+/** Enregistre un rangement fait d'un coup, et montre où sont les bouteilles. */
+private fun garderLot(nouvelle: List<BouteilleCave>, vin: String?) {
+    val e = EtatCave3D
+    val lot = Casiers.nouvelles(App.cave, nouvelle)
+    if (lot.isEmpty()) return
+    App.mettreAJour(nouvelle)
+    e.reposer()
+    e.lot = lot; e.lotVin = vin
+    if (lot.none { it.casier == e.casier }) e.casier = lot.first().casier
+}
+
+private fun rangerLot(vin: String, depart: Place?) = garderLot(Casiers.rangerLot(App.cave, App.casiers, vin, depart), vin)
+
+/** Range à partir de [place] : une bouteille s'il n'y en a qu'une ou si on les pose une par une, sinon toutes. */
+private fun poser(vin: String, place: Place) {
+    val n = App.cave.firstOrNull { it.id == vin }?.let { Casiers.aRanger(it, App.casiers) } ?: 0
+    if (n > 1 && !EtatCave3D.uneParUne) rangerLot(vin, place) else App.mettreAJour(Casiers.ranger(App.cave, App.casiers, vin, place))
+}
+
 private fun toucher(p: Place?, occupants: Map<Place, BouteilleCave>, remplir: () -> Unit) {
     val e = EtatCave3D
+    if (p != null && e.lot.isNotEmpty()) e.reposer()
     val vin = e.aPlacer
     val de = e.choisie
     when {
         p == null -> if (vin == null && !e.deplacement) e.choisie = null
-        vin != null -> if (p !in occupants) App.mettreAJour(Casiers.ranger(App.cave, App.casiers, vin, p))
+        vin != null -> if (p !in occupants) poser(vin, p)
         e.deplacement && de != null -> if (p !in occupants) {
             App.mettreAJour(Casiers.deplacer(App.cave, App.casiers, de, p))
             e.choisie = p; e.deplacement = false
@@ -321,17 +369,20 @@ private fun toucher(p: Place?, occupants: Map<Place, BouteilleCave>, remplir: ()
     remplir()
 }
 
-/** Liste des vins à ranger ; [place] reçoit tout de suite la première bouteille du vin choisi. */
+/** Liste des vins à ranger ; les bouteilles du vin choisi se rangent tout de suite à partir de [place]. */
 private fun choisirVin(place: Place?, remplir: () -> Unit) {
     val vins = App.cave.filter { Casiers.aRanger(it, App.casiers) > 0 }.sortedBy { it.titre }
     dialogue("Quel vin ranger${if (place != null) " ici" else ""} ?",
         if (vins.isEmpty()) "Toutes tes bouteilles ont déjà une place." else null) { fermer ->
+        if (place == null && vins.size > 1 && Casiers.libres(App.cave, App.casiers) > 0) bouton("Tout ranger pour moi", "btn large plein") {
+            fermer(); garderLot(Casiers.rangerTout(App.cave, App.casiers), null); remplir()
+        }
         vins.forEach { b ->
             bouton("", "btn large version") {
                 fermer()
                 EtatCave3D.reposer()
                 EtatCave3D.aPlacer = b.id
-                if (place != null) App.mettreAJour(Casiers.ranger(App.cave, App.casiers, b.id, place))
+                if (place != null) poser(b.id, place)
                 remplir()
             }.apply {
                 add("span", "gras", b.titre)

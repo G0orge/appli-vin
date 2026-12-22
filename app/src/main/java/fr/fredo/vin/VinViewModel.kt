@@ -73,13 +73,17 @@ class EtatCave3D {
     var filtre by mutableStateOf<FiltreGarde?>(null)
     /** Bouteille touchée : elle sort de son rang, et tout son vin passe au vert. */
     var choisie by mutableStateOf<Place?>(null)
-    /** Vin dont on range les bouteilles : chaque place libre touchée en reçoit une. */
+    /** Vin dont on range les bouteilles : toutes à la fois à partir de la place touchée, ou une par une. */
     var aPlacer by mutableStateOf<String?>(null)
+    var uneParUne by mutableStateOf(false)
+    /** Bouteilles que l'on vient de ranger d'un coup, tant qu'on peut encore annuler ; [lotVin] : leur vin, s'il est seul. */
+    var lot by mutableStateOf<Set<Place>>(emptySet())
+    var lotVin by mutableStateOf<String?>(null)
     var deplacement by mutableStateOf(false)
     /** Casier en construction ou en modification. */
     var brouillon by mutableStateOf<Casier?>(null)
 
-    fun reposer() { choisie = null; aPlacer = null; deplacement = false }
+    fun reposer() { choisie = null; aPlacer = null; uneParUne = false; lot = emptySet(); lotVin = null; deplacement = false }
 }
 
 class VinViewModel(app: Application) : AndroidViewModel(app) {
@@ -615,8 +619,34 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Donne une place à une bouteille du vin [id]. */
-    fun placer(id: String, place: Place) = mettreAJour(Casiers.ranger(_cave.value, _casiers.value, id, place))
+    /** Range à partir de [place] : une bouteille s'il n'y en a qu'une ou si on les pose une par une, sinon toutes. */
+    fun placer(id: String, place: Place) {
+        val n = _cave.value.firstOrNull { it.id == id }?.let { Casiers.aRanger(it, _casiers.value) } ?: 0
+        if (n > 1 && !vue3D.uneParUne) rangerLot(id, place) else mettreAJour(Casiers.ranger(_cave.value, _casiers.value, id, place))
+    }
+
+    /** Range d'un coup les bouteilles du vin [id], à partir de [depart] ou là où l'appli le juge le mieux. */
+    fun rangerLot(id: String, depart: Place? = null) = garderLot(Casiers.rangerLot(_cave.value, _casiers.value, id, depart), id)
+
+    fun rangerTout() = garderLot(Casiers.rangerTout(_cave.value, _casiers.value), null)
+
+    /** Enregistre un rangement fait d'un coup, et montre où sont les bouteilles. */
+    private fun garderLot(nouvelle: List<BouteilleCave>, vin: String?) {
+        val lot = Casiers.nouvelles(_cave.value, nouvelle)
+        if (lot.isEmpty()) return
+        mettreAJour(nouvelle)
+        vue3D.reposer()
+        vue3D.lot = lot
+        vue3D.lotVin = vin
+        if (lot.none { it.casier == vue3D.casier }) vue3D.casier = lot.first().casier
+    }
+
+    fun annulerLot() {
+        val vin = vue3D.lotVin
+        mettreAJour(Casiers.liberer(_cave.value, _casiers.value, vue3D.lot))
+        vue3D.reposer()
+        vue3D.aPlacer = vin
+    }
 
     fun deplacer(de: Place, vers: Place) = mettreAJour(Casiers.deplacer(_cave.value, _casiers.value, de, vers))
 

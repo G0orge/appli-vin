@@ -158,6 +158,12 @@ class EcransTest {
 
         toucher("7 bouteilles à ranger")
         toucher("Château Lynch-Bages")
+        toucher("Choisir pour moi")
+        attendre { surLeTelephone().first { it.id == "p" }.places.size == 2 }
+        regle.onNodeWithText("2 bouteilles rangées").assertIsDisplayed()
+        toucher("Annuler")
+        attendre { surLeTelephone().first { it.id == "p" }.places.isEmpty() }
+        toucher("Une par une")
         toucherPlace(casier, Place(casier.id, 1, 2))
         attendre { surLeTelephone().first { it.id == "p" }.places == listOf(Place(casier.id, 1, 2)) }
         assertEquals("Cave du salon, rangée 2", surLeTelephone().first { it.id == "p" }.emplacement)

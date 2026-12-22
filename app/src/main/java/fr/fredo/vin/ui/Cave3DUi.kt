@@ -194,8 +194,9 @@ fun EcranCave3D(vm: VinViewModel, cave: List<BouteilleCave>) {
         choisi != null -> setOf(choisi.id)
         else -> cherches?.map { it.id }?.toSet()
     }
-    fun trouvees(c: Casier) = Casiers.occupants(cave, c).filterValues { ids != null && it.id in ids }.keys
-    val visees = if (ids == null) null else trouvees(casier)
+    val lot = e.lot
+    fun trouvees(c: Casier) = if (lot.isNotEmpty()) lot.filter(c::contient).toSet() else Casiers.occupants(cave, c).filterValues { ids != null && it.id in ids }.keys
+    val visees = if (ids == null && lot.isEmpty()) null else trouvees(casier)
     var listeOuverte by remember { mutableStateOf(false) }
     var placeVide by remember { mutableStateOf<Place?>(null) }
     var sortie by remember { mutableStateOf<Pair<BouteilleCave, Place>?>(null) }
@@ -209,6 +210,7 @@ fun EcranCave3D(vm: VinViewModel, cave: List<BouteilleCave>) {
     }
 
     fun toucher(p: Place?) {
+        if (p != null && lot.isNotEmpty()) e.reposer()
         when {
             p == null -> if (aPlacer == null && !deplacement) e.choisie = null
             aPlacer != null -> if (p !in occupants) vm.placer(aPlacer.id, p)
@@ -228,9 +230,9 @@ fun EcranCave3D(vm: VinViewModel, cave: List<BouteilleCave>) {
             }
             if (casiers.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
                 casiers.forEach { c ->
-                    val n = if (ids == null) 0 else trouvees(c).size
+                    val n = if (ids == null && lot.isEmpty()) 0 else trouvees(c).size
                     Puce(if (n > 0) "${c.nom} ($n)" else c.nom, c.id == casier.id) {
-                        if (c.id != casier.id) { e.casier = c.id; if (aPlacer == null) e.reposer() }
+                        if (c.id != casier.id) { e.casier = c.id; if (aPlacer == null && lot.isEmpty()) e.reposer() }
                     }
                 }
             }
@@ -248,7 +250,7 @@ fun EcranCave3D(vm: VinViewModel, cave: List<BouteilleCave>) {
             Column(Modifier.fillMaxSize().verticalScroll(defilement).padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.fillMaxWidth().onHauteur { hautScene = it }) {
                     val reste = cave.sumOf { Casiers.aRanger(it, casiers) }
-                    if (aPlacer == null && choisi == null) {
+                    if (aPlacer == null && choisi == null && lot.isEmpty()) {
                         if (cherches != null) {
                             val rangees = casiers.sumOf { trouvees(it).size }
                             val sansPlace = cherches.sumOf { Casiers.aRanger(it, casiers) }
@@ -279,7 +281,7 @@ fun EcranCave3D(vm: VinViewModel, cave: List<BouteilleCave>) {
                 }
             }
         }
-        if (aPlacer != null || choisi != null) Card(
+        if (aPlacer != null || choisi != null || lot.isNotEmpty()) Card(
             Modifier.fillMaxWidth().padding(12.dp), shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         ) {
@@ -287,15 +289,37 @@ fun EcranCave3D(vm: VinViewModel, cave: List<BouteilleCave>) {
                 if (aPlacer != null) {
                     val n = Casiers.aRanger(aPlacer, casiers)
                     Text(aPlacer.titre, fontWeight = FontWeight.Bold)
-                    Text("Touche une place verte. Encore $n ${pluriel(n, "bouteille")} à ranger.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = e::reposer, Modifier.fillMaxWidth()) { Text("Terminé", color = Encre) }
+                    val libres = Casiers.libres(cave, casiers)
+                    Text(when {
+                        libres == 0 -> "Ta cave est pleine. Ajoute un casier, ou des couches à une rangée."
+                        n > 1 && !e.uneParUne -> "$n bouteilles à ranger. Touche une place verte : elles se rangent toutes à partir de là."
+                        else -> "Touche une place verte. Encore $n ${pluriel(n, "bouteille")} à ranger."
+                    }, style = MaterialTheme.typography.bodySmall)
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (libres > 0) Button(onClick = { vm.rangerLot(aPlacer.id) }) { Text("Choisir pour moi") }
+                        if (libres > 0 && n > 1) OutlinedButton(onClick = { e.uneParUne = !e.uneParUne }) { Text(if (e.uneParUne) "Toutes ensemble" else "Une par une", color = Encre) }
+                        OutlinedButton(onClick = e::reposer) { Text("Terminé", color = Encre) }
+                    }
+                } else if (lot.isNotEmpty()) {
+                    Text("${lot.size} ${pluriel(lot.size, "bouteille rangée", "bouteilles rangées")}", fontWeight = FontWeight.Bold)
+                    cave.firstOrNull { it.id == e.lotVin }?.let {
+                        Text("${it.titre} : ${Casiers.description(lot.toList(), casiers)}.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    val sansPlace = cave.filter { e.lotVin == null || it.id == e.lotVin }.sumOf { Casiers.aRanger(it, casiers) }
+                    if (sansPlace > 0) Text("$sansPlace ${pluriel(sansPlace, "bouteille reste", "bouteilles restent")} à ranger, faute de place ici.",
+                        style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = e::reposer) { Text("OK") }
+                        OutlinedButton(onClick = vm::annulerLot) { Text("Annuler", color = Encre) }
+                    }
                 } else if (choisi != null) {
                     BouteilleChoisie(vm, choisi, casier, choisie, visees.orEmpty().size, deplacement) { sortie = choisi to choisie }
                 }
             }
         }
     }
-    if (listeOuverte) ListeARanger(cave, casiers, placeVide, { listeOuverte = false }) { b ->
+    if (listeOuverte) ListeARanger(cave, casiers, placeVide, { listeOuverte = false }, { listeOuverte = false; vm.rangerTout() }) { b ->
         listeOuverte = false
         e.reposer()
         e.aPlacer = b.id
@@ -347,9 +371,9 @@ private fun BouteilleChoisie(vm: VinViewModel, b: BouteilleCave, casier: Casier,
     }
 }
 
-/** Vins à ranger ; si une place vide a été touchée ([place]), elle reçoit tout de suite la première bouteille. */
+/** Vins à ranger ; si une place vide a été touchée ([place]), les bouteilles du vin choisi se rangent à partir d'elle. */
 @Composable
-private fun ListeARanger(cave: List<BouteilleCave>, casiers: List<Casier>, place: Place?, fermer: () -> Unit, choisir: (BouteilleCave) -> Unit) {
+private fun ListeARanger(cave: List<BouteilleCave>, casiers: List<Casier>, place: Place?, fermer: () -> Unit, toutRanger: () -> Unit, choisir: (BouteilleCave) -> Unit) {
     val vins = remember(cave, casiers) { cave.filter { Casiers.aRanger(it, casiers) > 0 }.sortedBy { it.titre } }
     AlertDialog(
         onDismissRequest = fermer,
@@ -357,6 +381,9 @@ private fun ListeARanger(cave: List<BouteilleCave>, casiers: List<Casier>, place
         text = {
             if (vins.isEmpty()) Text("Toutes tes bouteilles ont déjà une place.")
             else LazyColumn {
+                if (place == null && vins.size > 1 && Casiers.libres(cave, casiers) > 0) item {
+                    Button(onClick = toutRanger, Modifier.fillMaxWidth()) { Text("Tout ranger pour moi") }
+                }
                 items(vins, key = { it.id }) { b ->
                     Column(Modifier.fillMaxWidth().clickable { choisir(b) }.padding(vertical = 10.dp)) {
                         Text(b.titre, fontWeight = FontWeight.SemiBold)
