@@ -40,15 +40,15 @@ class Facette(val x: FloatArray, val y: FloatArray, val couleur: Int)
 /** Ce que chaque téléphone sait dessiner ; tout le reste (perspective, animation, ordre) est calculé ici. */
 interface Peintre {
     fun forme(f: Facette, alpha: Float)
-    /** L'image de la bouteille ([SceneCave.facettes]), son point d'origine posé en ([x], [y]). */
-    fun bouteille(teinte: Teinte, x: Float, y: Float, alpha: Float)
+    /** L'image de la bouteille ([SceneCave.facettes]), son point d'origine posé en ([x], [y]) ; [culot] : son fond est vers soi. */
+    fun bouteille(teinte: Teinte, culot: Boolean, x: Float, y: Float, alpha: Float)
     /** Nom d'une rangée, aligné à gauche en [x] et centré en hauteur sur [y]. */
     fun texte(texte: String, x: Float, y: Float, alpha: Float)
 }
 
 /**
  * La cave en 3D, sans bibliothèque : vue de dessus en perspective parallèle, que l'on fait tourner du doigt.
- * Toutes les bouteilles y ont la même forme à l'écran : on en dessine une par teinte, puis on la recopie à chaque place.
+ * Toutes les bouteilles y ont la même forme à l'écran : on en dessine une par teinte et par sens, puis on la recopie à chaque place.
  *
  * Repère : x vers la droite, y vers le haut, z vers celui qui regarde ; une bouteille a un rayon de 1.
  * [densite] : pixels par point (1 sur le web, densité de l'écran sur Android).
@@ -60,6 +60,7 @@ class SceneCave(private val densite: Float = 1f) {
         var pale = 0f
         var sortie = 0f
         var vide = 0f
+        var voile = 0f
     }
 
     var casier = Casier("", "", 1, 1)
@@ -113,8 +114,8 @@ class SceneCave(private val densite: Float = 1f) {
     /** Adapte le dessin à la largeur disponible ; [hauteur] en découle. */
     fun dimensionner(largeur: Float) {
         this.largeur = largeur
-        val demiL = casier.colonnes * PAS / 2 + BORD
-        val demiP = casier.profondeur * PROFONDEUR / 2 + BORD
+        val demiL = demiLargeur
+        val demiP = demiProfondeur
         var etendueX = 0f
         var etendueZ = 0f
         for (d in 0..ANGLE_MAX.toInt() step 5) {
@@ -125,7 +126,7 @@ class SceneCave(private val densite: Float = 1f) {
         val marge = MARGE_TEXTE * densite
         echelle = min((largeur - marge - 6 * densite) / (2 * etendueX + SORTIE * 0.7f), ECHELLE_MAX * densite)
         origineX = marge + (largeur - marge) / 2
-        val haut = ((casier.rangees - 1) * pasRangee + 3.4f) * COS_E + etendueZ * SIN_E
+        val haut = (hauteurRangee(0) + hauteurPile(0) + 1.4f) * COS_E + etendueZ * SIN_E
         val bas = EPAISSEUR * COS_E + (etendueZ + SORTIE) * SIN_E
         origineY = haut * echelle + 4 * densite
         hauteur = origineY + bas * echelle + 4 * densite
@@ -151,12 +152,15 @@ class SceneCave(private val densite: Float = 1f) {
             return if (abs(cible - n) < 0.004f) cible else n
         }
         val v = visees
+        // Rangées où une bouteille cherchée est derrière : celles de devant deviennent transparentes pour la laisser voir.
+        val derriere = (v.orEmpty() + listOfNotNull(choisie)).filter { it.fond > 0 && it in teintes }.map { it.rangee }.toSet()
         etats.forEach { (p, e) ->
             val occupee = p in teintes
             val visee = occupee && (p == choisie || (v != null && p in v))
             e.presence = vers(e.presence, if (occupee) 1f else 0f)
             e.visee = vers(e.visee, if (visee) 1f else 0f)
             e.pale = vers(e.pale, if (v != null && !visee) 1f else 0f)
+            e.voile = vers(e.voile, if (v != null && !visee && p.fond == 0 && p.rangee in derriere) 1f else 0f)
             e.sortie = vers(e.sortie, if (p == choisie) 1f else if (visee) 0.35f else 0f)
             e.vide = vers(e.vide, if (occupee) 0f else if (placement) 1f else 0.45f)
         }
@@ -173,9 +177,34 @@ class SceneCave(private val densite: Float = 1f) {
 
     // ------------------------------------------------ Projection
 
-    private val pasRangee: Float get() = if (casier.profondeur > 1) 7f else 4.7f
+    /** Les planches ont toutes la taille de la plus grande rangée, comme dans une armoire. */
+    private val demiLargeur: Float get() = casier.clayettes.maxOf { it.colonnes * PAS + if (decalee(it)) PAS / 2 else 0f } / 2 + BORD
 
-    private fun hauteurRangee(r: Int) = (casier.rangees - 1 - r) * pasRangee
+    private val rangsEnProfondeur: Int get() = casier.clayettes.maxOf { it.profondeur }
+
+    /** Distance entre une bouteille et celle de derrière : tête-bêche, les goulots se croisent. */
+    private val pasProfondeur: Float get() = if (casier.culots) LONGUEUR - 1.4f else PROFONDEUR
+
+    private val demiProfondeur: Float get() = (PROFONDEUR + (rangsEnProfondeur - 1) * pasProfondeur) / 2 + BORD
+
+    private fun hauteurPile(r: Int) = 2f + (casier.clayettes[r].couches - 1) * PAS_COUCHE
+
+    /** Hauteur de la planche : chaque rangée laisse voir ses bouteilles sous la planche du dessus. */
+    private fun hauteurRangee(r: Int): Float {
+        var h = 0f
+        for (i in r + 1 until casier.rangees) h += hauteurPile(i) + when {
+            rangsEnProfondeur == 1 -> 2.7f
+            casier.culots -> 4.2f
+            else -> 5f
+        }
+        return h
+    }
+
+    /** Des bouteilles y sont décalées d'une demi-place : une couche sur deux, et derrière quand c'est tête-bêche. */
+    private fun decalee(c: Clayette) = c.couches > 1 || (casier.culots && c.profondeur > 1)
+
+    /** Celles de derrière sont tête-bêche quand on voit les culots devant. */
+    private fun culotVersSoi(p: Place) = casier.culots && p.fond == 0
 
     private fun ecranX(x: Float, z: Float): Float { val a = angle * RAD; return origineX + (x * cos(a) + z * sin(a)) * echelle }
 
@@ -183,18 +212,38 @@ class SceneCave(private val densite: Float = 1f) {
 
     private fun ecranY(x: Float, y: Float, z: Float): Float = origineY + (versSoi(x, z) * SIN_E - y * COS_E) * echelle
 
-    private fun placeX(p: Place) = (p.colonne - (casier.colonnes - 1) / 2f) * PAS
+    private fun placeX(p: Place): Float {
+        val c = casier.clayettes[p.rangee]
+        val x = (p.colonne - (c.colonnes - 1) / 2f) * PAS
+        if (!decalee(c)) return x
+        val impair = (p.couche + if (casier.culots) p.fond else 0) % 2 == 1
+        return x + if (impair) PAS / 4 else -PAS / 4
+    }
 
-    /** z du fond de la bouteille ; le goulot est [LONGUEUR] plus près de soi. */
-    private fun placeZ(p: Place) = -casier.profondeur * PROFONDEUR / 2 + (casier.profondeur - 1 - p.fond) * PROFONDEUR + 0.15f
+    /** Hauteur de l'axe de la bouteille au-dessus de sa planche. */
+    private fun axe(p: Place) = 1f + p.couche * PAS_COUCHE
+
+    /** z du bout le plus éloigné de la bouteille ; l'autre est [LONGUEUR] plus près de soi. */
+    private fun placeZ(p: Place) = demiProfondeur - BORD - 0.15f - LONGUEUR - p.fond * pasProfondeur
+
+    /** Une bouteille choisie avance ; derrière, elle se soulève, sinon celles de devant la cacheraient. */
+    private fun avance(p: Place, sortie: Float) = if (p.fond == 0) sortie * SORTIE else 0f
+
+    private fun souleve(p: Place, sortie: Float) = if (p.fond == 0) 0f else sortie * 1.5f
+
+    /** Une place vide en hauteur n'a de sens que posée sur une bouteille. */
+    private fun atteignable(p: Place): Boolean {
+        if (p.couche == 0) return true
+        val x = placeX(p)
+        return casier.places(p.rangee).any { it.fond == p.fond && it.couche == p.couche - 1 && it in teintes && abs(placeX(it) - x) < PAS * 0.75f }
+    }
 
     /** Hauteur à l'écran du milieu de la bouteille posée à cette place, pour faire défiler jusqu'à elle. */
-    fun positionY(p: Place): Float = ecranY(placeX(p), hauteurRangee(p.rangee) + 1f, placeZ(p) + LONGUEUR / 2)
+    fun positionY(p: Place): Float = ecranY(placeX(p), hauteurRangee(p.rangee) + axe(p), placeZ(p) + LONGUEUR / 2)
 
     /** De la plus éloignée à la plus proche : c'est l'ordre dans lequel on peint. */
-    private fun ordreRangee(r: Int): List<Place> =
-        (0 until casier.profondeur).flatMap { f -> (0 until casier.colonnes).map { c -> Place(casier.id, r, c, f) } }
-            .sortedBy { versSoi(placeX(it), placeZ(it)) }
+    private fun ordreRangee(r: Int): List<Place> = casier.places(r)
+        .sortedWith(compareByDescending<Place> { it.fond }.thenBy { axe(it) * SIN_E + versSoi(placeX(it), 0f) * COS_E })
 
     // ------------------------------------------------ Dessin
 
@@ -209,29 +258,35 @@ class SceneCave(private val densite: Float = 1f) {
                 val e = etats[p] ?: return@forEach
                 val x = placeX(p)
                 val z = placeZ(p)
+                if (p.couche > 0) return@forEach
                 if (e.vide > 0.01f) {
                     // Au-delà de 0,45, on passe au vert des places proposées.
                     val propose = ((e.vide - 0.45f) / 0.55f).coerceIn(0f, 1f)
-                    if (propose < 1f) peintre.forme(empreinte(x, y, z, 0x7A5C3A), q * min(e.vide, 0.45f) * 0.62f * (1 - propose))
-                    if (propose > 0f) peintre.forme(empreinte(x, y, z, Teinte.VISEE.verre), q * propose * 0.6f)
+                    if (propose < 1f) peintre.forme(empreinte(p, x, y, z, 0x7A5C3A), q * min(e.vide, 0.45f) * 0.62f * (1 - propose))
+                    if (propose > 0f) peintre.forme(empreinte(p, x, y, z, Teinte.VISEE.verre), q * propose * 0.6f)
                 }
-                if (e.presence > 0.01f) peintre.forme(empreinte(x + 0.25f, y, z + e.sortie * SORTIE, 0x3A2A1C), q * e.presence * 0.28f)
+                if (e.presence > 0.01f) peintre.forme(empreinte(p, x + 0.25f, y, z + avance(p, e.sortie), 0x3A2A1C), q * e.presence * 0.28f)
             }
             places.forEach { p ->
                 val e = etats[p] ?: return@forEach
+                val culot = culotVersSoi(p)
+                // Place libre sur une pile : le fantôme de la bouteille qu'on peut y poser.
+                if (e.vide > 0.46f && p.couche > 0 && atteignable(p)) {
+                    peintre.bouteille(Teinte.VISEE, culot, ecranX(placeX(p), placeZ(p)), ecranY(placeX(p), y + axe(p), placeZ(p)), q * (e.vide - 0.45f) / 0.55f * 0.45f)
+                }
                 if (e.presence <= 0.01f) return@forEach
                 val x = placeX(p)
-                val z = placeZ(p) + e.sortie * SORTIE
-                val yb = y + 1f + (1 - e.presence) * 1.4f
+                val z = placeZ(p) + avance(p, e.sortie)
+                val yb = y + axe(p) + souleve(p, e.sortie) + (1 - e.presence) * 1.4f
                 val sx = ecranX(x, z)
                 val sy = ecranY(x, yb, z)
-                val a = q * e.presence
+                val a = q * e.presence * (1 - 0.8f * e.voile)
                 // Fondu entre la couleur du vin, le pâle et le vert.
-                if (e.visee < 1f && e.pale < 1f) peintre.bouteille(e.teinte, sx, sy, a)
-                if (e.pale > 0f && e.visee < 1f) peintre.bouteille(Teinte.PALE, sx, sy, a * e.pale)
-                if (e.visee > 0f) peintre.bouteille(Teinte.VISEE, sx, sy, a * e.visee)
+                if (e.visee < 1f && e.pale < 1f) peintre.bouteille(e.teinte, culot, sx, sy, a)
+                if (e.pale > 0f && e.visee < 1f) peintre.bouteille(Teinte.PALE, culot, sx, sy, a * e.pale)
+                if (e.visee > 0f) peintre.bouteille(Teinte.VISEE, culot, sx, sy, a * e.visee)
             }
-            val bord = -casier.colonnes * PAS / 2 - BORD
+            val bord = -demiLargeur
             peintre.texte("R${r + 1}", 4 * densite, ecranY(bord, y + 0.6f, 0f), q)
         }
     }
@@ -246,8 +301,8 @@ class SceneCave(private val densite: Float = 1f) {
     }
 
     private fun planche(y: Float): List<Facette> {
-        val x = casier.colonnes * PAS / 2 + BORD
-        val z = casier.profondeur * PROFONDEUR / 2 + BORD
+        val x = demiLargeur
+        val z = demiProfondeur
         val b = y - EPAISSEUR
         // Seul le côté tourné vers soi se voit.
         val cote = if (angle >= 0) -x else x
@@ -259,9 +314,9 @@ class SceneCave(private val densite: Float = 1f) {
     }
 
     /** Trace d'une bouteille posée sur la planche : place vide ou ombre. */
-    private fun empreinte(x: Float, y: Float, z: Float, couleur: Int): Facette {
+    private fun empreinte(p: Place, x: Float, y: Float, z: Float, couleur: Int): Facette {
         val pts = ArrayList<Float>()
-        fun point(dx: Float, dz: Float) { pts.add(x + dx); pts.add(y + 0.01f); pts.add(z + dz) }
+        fun point(dx: Float, dz: Float) { pts.add(x + dx); pts.add(y + 0.01f); pts.add(z + if (culotVersSoi(p)) LONGUEUR - dz else dz) }
         for (i in 0..6) { val a = PI.toFloat() * (1 + i / 6f); point(cos(a) * 0.8f, 0.9f + sin(a) * 0.8f) }
         point(0.8f, 4.2f); point(0.34f, 5.4f); point(0.34f, LONGUEUR); point(-0.34f, LONGUEUR); point(-0.34f, 5.4f); point(-0.8f, 4.2f)
         return facette(couleur, *pts.toFloatArray())
@@ -270,15 +325,17 @@ class SceneCave(private val densite: Float = 1f) {
     /** Rayon du plus petit cercle, autour du point d'origine, qui contient l'image d'une bouteille. */
     val rayonImage: Float get() = (LONGUEUR + 1.2f) * echelle
 
-    /** La bouteille couchée, goulot vers soi, vue sous l'angle actuel : facettes visibles, à peindre dans l'ordre. */
-    fun facettes(teinte: Teinte): List<Facette> {
+    /** La bouteille couchée, goulot (ou fond, si [culot]) vers soi, sous l'angle actuel : facettes visibles, à peindre dans l'ordre. */
+    fun facettes(teinte: Teinte, culot: Boolean = false): List<Facette> {
         val a = angle * RAD
         val ca = cos(a)
         val sa = sin(a)
         fun sx(x: Float, z: Float) = (x * ca + z * sa) * echelle
         fun sy(x: Float, y: Float, z: Float) = ((-x * sa + z * ca) * SIN_E - y * COS_E) * echelle
         val liste = ArrayList<Pair<Float, Facette>>()
-        fun ajouter(x: FloatArray, y: FloatArray, z: FloatArray, nx: Float, ny: Float, nz: Float, couleur: Int, brillance: Float) {
+        fun ajouter(x: FloatArray, y: FloatArray, longueurs: FloatArray, nx: Float, ny: Float, versGoulot: Float, couleur: Int, brillance: Float) {
+            val z = if (culot) FloatArray(4) { LONGUEUR - longueurs[it] } else longueurs
+            val nz = if (culot) -versGoulot else versGoulot
             // Normale dans le repère de celui qui regarde (la lumière ne tourne pas avec la cave).
             val vx = nx * ca + nz * sa
             val vz = -nx * sa + nz * ca
@@ -318,7 +375,21 @@ class SceneCave(private val densite: Float = 1f) {
                 )
             }
         }
-        // Le bout du goulot, face à soi.
+        if (culot) {
+            // Le fond de la bouteille : un anneau de verre épais autour du creux, sombre en haut et clair en bas.
+            for ((dehors, dedans, creux) in listOf(Triple(0.82f, 0.6f, 0f), Triple(0.6f, 0.2f, 0.5f), Triple(0.2f, 0f, 0f))) for (s in 0 until TRANCHES) {
+                val t0 = 2 * PI.toFloat() * s / TRANCHES
+                val t1 = 2 * PI.toFloat() * (s + 1) / TRANCHES
+                val tm = (t0 + t1) / 2
+                val eclat = if (creux > 0f) 0.62f - 0.3f * sin(tm) else if (dedans == 0f) 0.8f else 0.92f
+                ajouter(
+                    floatArrayOf(dehors * cos(t0), dehors * cos(t1), dedans * cos(t1), dedans * cos(t0)),
+                    floatArrayOf(dehors * sin(t0), dehors * sin(t1), dedans * sin(t1), dedans * sin(t0)),
+                    FloatArray(4), 0f, 0f, -1f, eclairer(teinte.verre, eclat, 0f), 0f,
+                )
+            }
+        }
+        // Le bout du goulot.
         val r = PROFIL.last().second
         for (s in 0 until 6) {
             val t = FloatArray(3) { 2 * PI.toFloat() * (s + it / 2f) / 6 }
@@ -340,16 +411,24 @@ class SceneCave(private val densite: Float = 1f) {
         for (r in 0 until casier.rangees) {
             val y = hauteurRangee(r)
             val places = ordreRangee(r).asReversed()
-            // Une bouteille passe avant la place vide qu'elle cache.
-            for (occupee in listOf(true, false)) places.forEach { p ->
-                if ((p in teintes) != occupee) return@forEach
+            val vertes = visees.orEmpty() + listOfNotNull(choisie)
+            // Une bouteille passe avant la place vide qu'elle cache, et une bouteille verte avant celles, transparentes, de devant.
+            // Quand on range, ce sont les places vides qu'on veut toucher.
+            val priorites: List<(Place) -> Boolean> = listOf({ it in teintes && it in vertes }, { it in teintes }, { it !in teintes })
+            for (convient in if (placement) priorites.reversed() else priorites) places.forEach { p ->
+                val occupee = p in teintes
+                if (!convient(p) || (!occupee && p.couche > 0 && !(placement && atteignable(p)))) return@forEach
                 val x = placeX(p)
-                val z = placeZ(p) + if (p == choisie) SORTIE else 0f
-                val h = if (occupee) y + 1f else y
-                val ax = ecranX(x, z + 0.8f)
-                val ay = ecranY(x, h, z + 0.8f)
-                val bx = ecranX(x, z + LONGUEUR) - ax
-                val by = ecranY(x, h, z + LONGUEUR) - ay
+                val sortie = if (p == choisie) 1f else 0f
+                val z = placeZ(p) + avance(p, sortie)
+                val h = if (occupee || p.couche > 0) y + axe(p) + souleve(p, sortie) else y
+                // Du fond de la bouteille à son goulot.
+                val zFond = if (culotVersSoi(p)) z + LONGUEUR - 0.9f else z + 0.8f
+                val zGoulot = if (culotVersSoi(p)) z else z + LONGUEUR
+                val ax = ecranX(x, zFond)
+                val ay = ecranY(x, h, zFond)
+                val bx = ecranX(x, zGoulot) - ax
+                val by = ecranY(x, h, zGoulot) - ay
                 val t = (((px - ax) * bx + (py - ay) * by) / (bx * bx + by * by)).coerceIn(0f, 1f)
                 val rayon = if (t < 0.62f) 1f else 0.6f
                 if (hypot(px - ax - t * bx, py - ay - t * by) <= rayon * echelle) return p
@@ -368,6 +447,8 @@ class SceneCave(private val densite: Float = 1f) {
         private const val LONGUEUR = 6.8f
         private const val PROFONDEUR = 7.1f
         private const val PAS = 2.3f
+        /** Deux couches en quinconce : chaque bouteille repose entre les deux du dessous. */
+        private const val PAS_COUCHE = 1.65f
         private const val BORD = 0.2f
         private const val EPAISSEUR = 0.32f
         private const val SORTIE = 2.6f

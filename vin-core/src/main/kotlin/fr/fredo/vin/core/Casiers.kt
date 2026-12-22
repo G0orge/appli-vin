@@ -1,34 +1,70 @@
 package fr.fredo.vin.core
 
-/** Une place dans un casier. Tout se compte à partir de 0 : rangée du haut, colonne de gauche, bouteille de devant. */
-data class Place(val casier: String, val rangee: Int, val colonne: Int, val fond: Int = 0) {
-    /** Forme courte enregistrée avec la bouteille : « casier:rangée:colonne:fond ». */
-    val texte: String get() = "$casier:$rangee:$colonne:$fond"
+/**
+ * Une place dans un casier. Tout se compte à partir de 0 : rangée du haut, colonne de gauche, bouteille de devant,
+ * et couche posée sur la planche.
+ */
+data class Place(val casier: String, val rangee: Int, val colonne: Int, val fond: Int = 0, val couche: Int = 0) {
+    /** Forme courte enregistrée avec la bouteille : « casier:rangée:colonne:fond », plus « :couche » si elle est empilée. */
+    val texte: String get() = "$casier:$rangee:$colonne:$fond" + if (couche > 0) ":$couche" else ""
 
     companion object {
         fun lire(texte: String): Place? {
             val p = texte.split(':')
-            if (p.size != 4 || p[0].isEmpty()) return null
+            if (p.size !in 4..5 || p[0].isEmpty()) return null
             val n = p.drop(1).map { it.toIntOrNull()?.takeIf { v -> v >= 0 } ?: return null }
-            return Place(p[0], n[0], n[1], n[2])
+            return Place(p[0], n[0], n[1], n[2], n.getOrElse(3) { 0 })
         }
     }
 }
 
-/** Un casier (ou une armoire à vin) construit par l'utilisateur. [profondeur] : 2 si des bouteilles sont rangées derrière d'autres. */
-data class Casier(val id: String, val nom: String, val rangees: Int, val colonnes: Int, val profondeur: Int = 1) {
-    val capacite: Int get() = rangees * colonnes * profondeur
+/** Une rangée du casier : bouteilles côte à côte, couches empilées en quinconce, une ou deux bouteilles en profondeur. */
+data class Clayette(val colonnes: Int, val couches: Int = 1, val profondeur: Int = 1) {
+    val capacite: Int get() = colonnes * couches * profondeur
 
-    fun contient(p: Place): Boolean =
-        p.casier == id && p.rangee in 0 until rangees && p.colonne in 0 until colonnes && p.fond in 0 until profondeur
+    /** Réglages ramenés dans les limites. */
+    fun bornee() = Clayette(colonnes.coerceIn(1, Casier.COLONNES_MAX), couches.coerceIn(1, Casier.COUCHES_MAX), profondeur.coerceIn(1, Casier.PROFONDEUR_MAX))
+}
 
-    fun places(): List<Place> = (0 until rangees).flatMap { r ->
-        (0 until profondeur).flatMap { f -> (0 until colonnes).map { c -> Place(id, r, c, f) } }
+/**
+ * Un casier (ou une armoire à vin) construit par l'utilisateur, rangée par rangée, de haut en bas.
+ * [culots] : devant, on voit le fond des bouteilles ; celles de derrière sont alors tête-bêche, goulot vers soi.
+ */
+data class Casier(val id: String, val nom: String, val clayettes: List<Clayette>, val culots: Boolean = false) {
+    /** Casier dont toutes les rangées sont pareilles. */
+    constructor(id: String, nom: String, rangees: Int, colonnes: Int, profondeur: Int = 1) :
+        this(id, nom, List(rangees) { Clayette(colonnes, 1, profondeur) })
+
+    val rangees: Int get() = clayettes.size
+    val capacite: Int get() = clayettes.sumOf { it.capacite }
+
+    fun contient(p: Place): Boolean {
+        val c = clayettes.getOrNull(p.rangee) ?: return false
+        return p.casier == id && p.colonne in 0 until c.colonnes && p.fond in 0 until c.profondeur && p.couche in 0 until c.couches
     }
+
+    fun places(rangee: Int): List<Place> = clayettes[rangee].let { c ->
+        (0 until c.profondeur).flatMap { f -> (0 until c.couches).flatMap { k -> (0 until c.colonnes).map { Place(id, rangee, it, f, k) } } }
+    }
+
+    fun places(): List<Place> = clayettes.indices.flatMap(::places)
+
+    /** Rangées ajoutées en bas, pareilles à la dernière, ou retirées par le bas. */
+    fun avecRangees(n: Int): Casier = copy(clayettes = List(n.coerceIn(1, RANGEES_MAX)) { clayettes.getOrElse(it) { clayettes.last() } })
+
+    /** Change une rangée, ou toutes si [rangee] est nul. */
+    fun regler(rangee: Int?, change: (Clayette) -> Clayette): Casier =
+        copy(clayettes = clayettes.mapIndexed { i, c -> if (rangee == null || rangee == i) change(c).bornee() else c })
+
+    /** « Rangée 4, couche 2, place 3, au fond » ; la couche n'est dite que si la rangée en a plusieurs. */
+    fun nomPlace(p: Place): String = "Rangée ${p.rangee + 1}" +
+        (if ((clayettes.getOrNull(p.rangee)?.couches ?: 1) > 1) ", couche ${p.couche + 1}" else "") +
+        ", place ${p.colonne + 1}" + if (p.fond > 0) ", au fond" else ""
 
     companion object {
         const val RANGEES_MAX = 15
         const val COLONNES_MAX = 10
+        const val COUCHES_MAX = 8
         const val PROFONDEUR_MAX = 2
     }
 }
@@ -50,20 +86,29 @@ object Casiers {
     /** Nom du fichier des casiers, le même dans l'appli, dans le navigateur et dans les sauvegardes. */
     const val FICHIER = "casiers.txt"
 
-    /** Une ligne par casier : identifiant, rangées, colonnes, profondeur, nom, séparés par des tabulations. */
+    /**
+     * Une ligne par casier : identifiant, rangées, colonnes, profondeur, nom, puis chaque rangée
+     * (« 6x3x2 » : colonnes, couches, profondeur) et le côté visible, séparés par des tabulations.
+     */
     fun ecrire(casiers: List<Casier>): String = casiers.joinToString("\n") { c ->
-        listOf(c.id, c.rangees, c.colonnes, c.profondeur, c.nom.replace(Regex("\\s+"), " ")).joinToString("\t")
+        listOf(
+            c.id, c.rangees, c.clayettes.maxOf { it.colonnes }, c.clayettes.maxOf { it.profondeur }, c.nom.replace(Regex("\\s+"), " "),
+            c.clayettes.joinToString(",") { "${it.colonnes}x${it.couches}x${it.profondeur}" }, if (c.culots) "culots" else "goulots",
+        ).joinToString("\t")
     }
 
     fun lire(texte: String): List<Casier> = texte.lines().filter { it.isNotBlank() }.mapNotNull { ligne ->
         val p = ligne.split('\t')
-        if (p.size != 5 || p[0].isEmpty() || ':' in p[0]) return@mapNotNull null
-        Casier(
-            p[0], p[4],
-            (p[1].toIntOrNull() ?: return@mapNotNull null).coerceIn(1, Casier.RANGEES_MAX),
-            (p[2].toIntOrNull() ?: return@mapNotNull null).coerceIn(1, Casier.COLONNES_MAX),
-            (p[3].toIntOrNull() ?: return@mapNotNull null).coerceIn(1, Casier.PROFONDEUR_MAX),
-        )
+        if (p.size < 5 || p[0].isEmpty() || ':' in p[0]) return@mapNotNull null
+        val clayettes = p.getOrNull(5)?.split(',')?.map { r ->
+            val n = r.split('x').mapNotNull { it.toIntOrNull() }
+            if (n.size == 3) Clayette(n[0], n[1], n[2]) else return@mapNotNull null
+        } ?: run {
+            // Casier de la première version de la cave en 3D : toutes les rangées pareilles, une seule couche.
+            val n = p.subList(1, 4).map { it.toIntOrNull() ?: return@mapNotNull null }
+            List(n[0].coerceIn(1, Casier.RANGEES_MAX)) { Clayette(n[1], 1, n[2]) }
+        }
+        Casier(p[0], p[4], clayettes.take(Casier.RANGEES_MAX).map { it.bornee() }, culots = p.getOrNull(6) == "culots")
     }.distinctBy { it.id }
 
     private fun valides(b: BouteilleCave, casiers: List<Casier>): List<Place> =

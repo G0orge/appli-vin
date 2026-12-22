@@ -196,6 +196,25 @@ test('glisser fait tourner la cave sans rien toucher', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('régler une seule rangée : couches empilées, bouteilles vues par le fond', async ({ page }) => {
+  await avec3D(page);
+  await page.getByText('Modifier ce casier').click();
+  await page.getByText('Les fonds de bouteille').click();
+  await page.getByRole('button', { name: 'R3', exact: true }).click();
+  const plus = nom => page.getByRole('button', { name: nom + ' : une de plus' }).click();
+  await plus('Couches empilées'); await plus('Couches empilées'); await plus('Bouteilles en profondeur');
+  await page.getByRole('button', { name: 'Toutes', exact: true }).click();
+  await expect(page.locator('.reglage-casier', { hasText: 'Couches' })).toContainText('1 à 3');
+  await expect(page.getByText('54 places')).toBeVisible();
+  await page.getByText('Enregistrer', { exact: true }).click();
+  await expect(page.locator('.toile-cave')).toHaveAttribute('aria-label', /3 bouteilles sur 54 places/);
+  // Les bouteilles déjà rangées n'ont pas bougé, et tout se retrouve à la réouverture.
+  expect((await cave(page))[0]).toMatchObject(enPlace[0]);
+  await page.reload();
+  await page.locator('.onglet', { hasText: 'Cave 3D' }).click();
+  await expect(page.locator('.toile-cave')).toHaveAttribute('aria-label', /3 bouteilles sur 54 places/);
+});
+
 test('supprimer un casier garde les bouteilles', async ({ page }) => {
   await avec3D(page);
   await page.getByText('Modifier ce casier').click();
@@ -268,7 +287,7 @@ const ecrans = {
   'Statistiques': async page => { await page.locator('.onglet', { hasText: 'Statistiques' }).click(); },
   'Cave 3D vide': async page => { await page.locator('.onglet', { hasText: 'Cave 3D' }).click(); },
   'Cave 3D': async page => { await avec3D(page, enPlace, 's\t4\t6\t1\tSalon\nk\t2\t3\t2\tCellier'); await page.locator('input[type=search]').fill('lynch'); },
-  'construction': async page => { await avec3D(page); await page.getByText('Modifier ce casier').click(); },
+  'construction': async page => { await avec3D(page); await page.getByText('Modifier ce casier').click(); await page.getByRole('button', { name: 'R2', exact: true }).click(); },
   'Mets & vins': async page => { await page.locator('.onglet', { hasText: 'Mets' }).click(); await page.locator('input[type=search]').fill('gigot'); },
 };
 for (const [nom, aller] of Object.entries(ecrans)) {

@@ -10,17 +10,19 @@ import kotlin.test.assertTrue
 
 class Cave3DTest {
     private val casier = Casier("s", "Salon", rangees = 4, colonnes = 6)
+    /** L'armoire de Fredo : rangées simples en haut, piles en bas, deux bouteilles en profondeur. */
+    private val armoire = Casier("s", "Armoire", listOf(Clayette(6, 2, 2), Clayette(5, 1, 2), Clayette(6, 1, 2), Clayette(6, 3, 2), Clayette(6, 4, 2), Clayette(5, 5, 2)), culots = true)
     private val a = Place("s", 0, 0)
     private val b = Place("s", 3, 5)
 
     /** Note ce qui est dessiné, pour vérifier les couleurs et les positions. */
     private class Carnet : Peintre {
-        class Dessin(val teinte: Teinte, val x: Float, val y: Float, val alpha: Float)
+        class Dessin(val teinte: Teinte, val culot: Boolean, val x: Float, val y: Float, val alpha: Float)
         val bouteilles = mutableListOf<Dessin>()
         val formes = mutableListOf<Facette>()
         val textes = mutableListOf<String>()
         override fun forme(f: Facette, alpha: Float) { formes += f }
-        override fun bouteille(teinte: Teinte, x: Float, y: Float, alpha: Float) { bouteilles += Dessin(teinte, x, y, alpha) }
+        override fun bouteille(teinte: Teinte, culot: Boolean, x: Float, y: Float, alpha: Float) { bouteilles += Dessin(teinte, culot, x, y, alpha) }
         override fun texte(texte: String, x: Float, y: Float, alpha: Float) { textes += texte }
     }
 
@@ -64,7 +66,7 @@ class Cave3DTest {
     @Test
     fun `on touche la bouteille que l on voit sous tous les angles`() {
         for (profondeur in 1..2) for (angle in listOf(-45f, -20f, 0f, 28f, 45f)) {
-            val c = casier.copy(profondeur = profondeur)
+            val c = casier.regler(null) { it.copy(profondeur = profondeur) }
             c.places().filter { it.fond == 0 }.forEach { p ->
                 val s = scene(c, mapOf(p to Teinte.ROUGE))
                 s.tourner(angle - s.angle)
@@ -78,16 +80,59 @@ class Cave3DTest {
     }
 
     @Test
+    fun `dans une pile chaque bouteille de devant se touche par son bout`() {
+        for (c in listOf(armoire, armoire.copy(culots = false))) for (angle in listOf(-45f, 0f, 28f, 45f)) {
+            val s = scene(c, c.places().associateWith { Teinte.ROUGE })
+            s.tourner(angle - s.angle)
+            c.places().filter { it.fond == 0 }.forEach { p ->
+                val seule = scene(c, mapOf(p to Teinte.ROUGE)).also { it.tourner(angle - it.angle) }
+                val d = seule.carnet().bouteilles.last { it.alpha == 1f }
+                assertEquals(c.culots, d.culot)
+                // Le bout tourné vers soi : rien ne passe devant lui.
+                val f = seule.facettes(Teinte.ROUGE, d.culot).last()
+                assertEquals(p, s.toucher(d.x + f.x.average().toFloat(), d.y + f.y.average().toFloat()), "$p à $angle°, culots ${c.culots}")
+            }
+        }
+    }
+
+    @Test
+    fun `une bouteille cherchee derriere se voit et se touche a travers celles de devant`() {
+        val s = scene(armoire, armoire.places().associateWith { Teinte.ROUGE })
+        val derriere = Place("s", 4, 2, 1, 1)
+        s.montrer(armoire, armoire.places().associateWith { Teinte.ROUGE }, setOf(derriere), null, false)
+        s.terminer()
+        val c = s.carnet()
+        assertEquals(1, c.bouteilles.count { it.teinte == Teinte.VISEE && it.alpha == 1f })
+        // Seules celles de devant, sur cette rangée, deviennent transparentes.
+        assertEquals(24, c.bouteilles.count { it.teinte == Teinte.PALE && it.alpha < 0.5f })
+        val d = c.bouteilles.single { it.teinte == Teinte.VISEE }
+        val f = s.facettes(Teinte.VISEE).last()
+        assertEquals(derriere, s.toucher(d.x + f.x.average().toFloat(), d.y + f.y.average().toFloat()))
+    }
+
+    @Test
+    fun `on ne propose une place en hauteur que sur une bouteille`() {
+        val c = Casier("s", "", listOf(Clayette(4, 3)))
+        val s = SceneCave().apply { montrer(c, mapOf(Place("s", 0, 1) to Teinte.ROUGE), null, null, true); dimensionner(360f); terminer() }
+        val fantomes = s.carnet().bouteilles.filter { it.teinte == Teinte.VISEE }
+        assertEquals(2, fantomes.size)
+        // La place libre passe avant la bouteille qui la porte.
+        val f = s.facettes(Teinte.VISEE).last()
+        val touchees = fantomes.map { s.toucher(it.x + f.x.average().toFloat(), it.y + f.y.average().toFloat()) }
+        assertTrue(touchees.all { it?.couche == 1 }, "$touchees")
+    }
+
+    @Test
     fun `tout tient dans la largeur et la hauteur annoncees`() {
-        val tailles = listOf(casier, Casier("s", "", 1, 1), Casier("s", "", 15, 10, 2), Casier("s", "", 2, 10))
+        val tailles = listOf(casier, Casier("s", "", 1, 1), Casier("s", "", 15, 10, 2), Casier("s", "", 2, 10), armoire, armoire.copy(culots = false))
         for (c in tailles) for (angle in listOf(-45f, 0f, 45f)) {
             val s = scene(c, c.places().associateWith { Teinte.ROUGE })
             s.tourner(angle - s.angle)
             val dessin = s.carnet()
-            val f = s.facettes(Teinte.ROUGE)
+            val f = s.facettes(Teinte.ROUGE) + s.facettes(Teinte.ROUGE, culot = true)
             f.forEach { assertTrue(it.x.indices.all { i -> hypot(it.x[i], it.y[i]) <= s.rayonImage }) }
-            val xs = dessin.formes.flatMap { it.x.toList() } + dessin.bouteilles.flatMap { b -> f.flatMap { it.x.map { v -> v + b.x } } }
-            val ys = dessin.formes.flatMap { it.y.toList() } + dessin.bouteilles.flatMap { b -> f.flatMap { it.y.map { v -> v + b.y } } }
+            val xs = dessin.formes.flatMap { it.x.toList() } + dessin.bouteilles.flatMap { b -> listOf(b.x + f.minOf { it.x.min() }, b.x + f.maxOf { it.x.max() }) }
+            val ys = dessin.formes.flatMap { it.y.toList() } + dessin.bouteilles.flatMap { b -> listOf(b.y + f.minOf { it.y.min() }, b.y + f.maxOf { it.y.max() }) }
             assertTrue(xs.min() >= 0f && xs.max() <= 360f, "$c $angle : ${xs.min()}..${xs.max()}")
             assertTrue(ys.min() >= 0f && ys.max() <= s.hauteur, "$c $angle : ${ys.min()}..${ys.max()} / ${s.hauteur}")
         }
