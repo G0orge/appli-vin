@@ -168,7 +168,6 @@ fun EcranPrincipal(vm: VinViewModel) {
             when (val e = ecran) {
                 Ecran.Cave -> EcranCave(vm, cave)
                 is Ecran.Lecture -> EcranLecture(e.photo)
-                is Ecran.DeuxiemePhoto -> EcranDeuxiemePhoto(vm, e)
                 is Ecran.Fiche -> EcranFiche(vm, e)
                 is Ecran.Erreur -> EcranErreur(e.message, vm::allerALaCave)
                 Ecran.Accords -> EcranAccords(vm, cave)
@@ -856,38 +855,6 @@ private fun EcranLecture(photo: Bitmap) {
     }
 }
 
-// ---------------------------------------------------------------- 2e photo
-
-@Composable
-private fun EcranDeuxiemePhoto(vm: VinViewModel, etape: Ecran.DeuxiemePhoto) {
-    val photo = rememberPrisePhoto { vm.completer(etape, it) }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Image(etape.photo.asImageBitmap(), null, Modifier.height(200.dp), contentScale = ContentScale.Fit)
-        val autreCote = etape.numero == 2
-        Text(if (autreCote) "Photo 1 lue ✓" else "Photos 1 et 2 lues ✓", fontWeight = FontWeight.Bold)
-        Text(
-            if (autreCote) "Sur une bouteille ronde, le nom est souvent coupé. Tourne un peu la bouteille et photographie " +
-                "l'autre côté de l'étiquette : je recolle les deux morceaux pour retrouver le nom complet."
-            else "Dernière photo, facultative : la contre-étiquette (au dos). Elle donne souvent le domaine, " +
-                "l'appellation, le degré et le millésime en clair.",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Button(
-            onClick = photo.appareil,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (autreCote) "Photo 2 : l'autre côté de l'étiquette" else "Photo 3 : la contre-étiquette") }
-        OutlinedButton(
-            onClick = photo.galerie,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text("Choisir la photo dans la galerie") }
-        TextButton(onClick = { vm.completer(etape, null) }) { Text(if (autreCote) "Continuer avec une seule photo" else "Terminer sans contre-étiquette") }
-    }
-}
-
 // ---------------------------------------------------------------- Fiche
 
 @Composable
@@ -1065,7 +1032,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
 
         if (edition && fiche.nouvelle && fiche.jpeg != null) {
             Text(
-                if (appellation == null) "Je n'ai pas reconnu l'appellation. Choisis-la ci-dessous."
+                if (appellation == null) "Je n'ai pas reconnu l'appellation. Choisis-la ci-dessous, ou touche « Relancer l'identification » pour reprendre une photo."
                 else "Vérifie ce que j'ai lu et corrige si besoin.",
                 style = MaterialTheme.typography.bodyMedium,
             )

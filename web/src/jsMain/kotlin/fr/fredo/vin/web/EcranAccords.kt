@@ -125,21 +125,3 @@ fun ecranLecture(contenu: HTMLElement, e: Ecran.Lecture) {
         add("p", "petit discret", "Tout se passe sur ton téléphone, sans Internet.")
     }
 }
-
-fun ecranPhotoSuivante(contenu: HTMLElement, e: Ecran.PhotoSuivante) {
-    val autreCote = e.numero == 2
-    contenu.add("div", "centre") {
-        add("img", "apercu") { setAttribute("src", e.apercu); setAttribute("alt", "") }
-        add("p", "gras", if (autreCote) "Photo 1 lue ✓" else "Photos 1 et 2 lues ✓")
-        add("p", null,
-            if (autreCote) "Sur une bouteille ronde, le nom est souvent coupé. Tourne un peu la bouteille et photographie " +
-                "l'autre côté de l'étiquette : je recolle les deux morceaux pour retrouver le nom complet."
-            else "Dernière photo, facultative : la contre-étiquette (au dos). Elle donne souvent le domaine, " +
-                "l'appellation, le degré et le millésime en clair.")
-        bouton(if (autreCote) "Photo 2 : l'autre côté de l'étiquette" else "Photo 3 : la contre-étiquette", "btn plein large") {
-            App.choisirPhoto(true) { App.completer(e, it) }
-        }
-        bouton("Choisir la photo dans la photothèque", "btn large") { App.choisirPhoto(false) { App.completer(e, it) } }
-        bouton(if (autreCote) "Continuer avec une seule photo" else "Terminer sans contre-étiquette", "btn texte") { App.completer(e, null) }
-    }
-}

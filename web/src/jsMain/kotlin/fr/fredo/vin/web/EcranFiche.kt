@@ -327,7 +327,7 @@ private fun edition(contenu: HTMLElement, f: EtatFiche) {
     }
     f.info?.let { contenu.add("p", "erreur", it) }
     if (f.nouvelle && f.jpeg != null) {
-        contenu.add("p", null, if (f.appellation == null) "Je n'ai pas reconnu l'appellation. Choisis-la ci-dessous."
+        contenu.add("p", null, if (f.appellation == null) "Je n'ai pas reconnu l'appellation. Choisis-la ci-dessous, ou touche « Relancer l'identification » pour reprendre une photo."
             else "Vérifie ce que j'ai lu et corrige si besoin.")
     }
     f.aVerifier.phrase(f.couleurVin, f.degre, f.cepagesPerso, f.appellation)?.let { contenu.add("p", "bandeau-edition", it) }

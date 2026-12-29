@@ -20,7 +20,6 @@ import kotlinx.coroutines.await
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.launch
-import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.url.URL
@@ -35,10 +34,6 @@ sealed class Ecran {
     object Stats : Ecran()
     object Cave3D : Ecran()
     class Lecture(val apercu: String, var message: String) : Ecran()
-    /** Après la 1re photo : 2 = autre côté de l'étiquette, 3 = contre-étiquette. */
-    class PhotoSuivante(
-        val apercu: String, val jpeg: Blob, val lignes: List<String>, val numero: Int, val parPhoto: List<List<String>>,
-    ) : Ecran()
     class Fiche(val etat: EtatFiche) : Ecran()
     class Erreur(val message: String) : Ecran()
 
@@ -172,7 +167,7 @@ object App {
             Ecran.Accords -> "Mets & vins"
             Ecran.Stats -> "Statistiques"
             Ecran.Cave3D -> "Cave en 3D"
-            is Ecran.Lecture, is Ecran.PhotoSuivante -> "Scanner une étiquette"
+            is Ecran.Lecture -> "Scanner une étiquette"
             else -> Cave.totalBouteilles(cave).let { n -> if (n > 0) "Ma cave ($n)" else "Ma cave" }
         })
         val actions = barre.add("div", "actions")
@@ -197,7 +192,6 @@ object App {
             Ecran.Stats -> ecranStats(contenu)
             Ecran.Cave3D -> ecranCave3D(contenu)
             is Ecran.Lecture -> ecranLecture(contenu, e)
-            is Ecran.PhotoSuivante -> ecranPhotoSuivante(contenu, e)
             is Ecran.Fiche -> ecranFiche(contenu, e.etat)
             is Ecran.Erreur -> contenu.add("div", "centre") {
                 add("p", null, e.message)
@@ -347,43 +341,25 @@ object App {
         }
     }
 
-    private suspend fun lirePhoto(fichier: Blob, apercu: String?): Triple<HTMLCanvasElement, Blob, List<String>> {
+    /** Photo réduite en JPEG et lignes lues dessus. */
+    private suspend fun lirePhoto(fichier: Blob): Pair<Blob, List<String>> {
         val toile = Photos.preparer(fichier)
         val jpeg = Photos.jpeg(toile)
-        val lecture = Ecran.Lecture(apercu ?: URL.createObjectURL(jpeg), "Lecture de l'étiquette…")
+        val lecture = Ecran.Lecture(URL.createObjectURL(jpeg), "Lecture de l'étiquette…")
         aller(lecture)
         val lignes = Lecteur.lire(toile) { m ->
             lecture.message = m
             document.querySelector(".lecture-message")?.textContent = m
         }
-        return Triple(toile, jpeg, lignes)
+        return jpeg to lignes
     }
 
-    /** 1re photo (étiquette) : on la lit, puis on propose l'autre côté et la contre-étiquette. */
+    /** Une seule photo, celle de l'étiquette : on la lit et la fiche s'ouvre, prête à vérifier. */
     fun analyser(fichier: File) {
         portee.launch {
             try {
-                val (_, jpeg, lignes) = lirePhoto(fichier, null)
-                aller(Ecran.PhotoSuivante(URL.createObjectURL(jpeg), jpeg, lignes, 2, listOf(lignes)))
-            } catch (e: Throwable) {
-                erreurLecture(e)
-            }
-        }
-    }
-
-    /** Photo suivante ; fichier nul = continuer sans elle. */
-    fun completer(etape: Ecran.PhotoSuivante, fichier: File?) {
-        portee.launch {
-            try {
-                var e = etape
-                if (fichier != null) {
-                    val (_, _, l2) = lirePhoto(fichier, etape.apercu)
-                    e = Ecran.PhotoSuivante(etape.apercu, etape.jpeg, etape.lignes + l2, etape.numero + 1, etape.parPhoto + listOf(l2))
-                    if (etape.numero == 2) { aller(e); return@launch }
-                }
-                // Nom coupé en deux sur une bouteille ronde : on recolle les deux côtés, en tête de lecture.
-                val recolles = if (e.parPhoto.size >= 2) Reconnaissance.recollerPhotos(e.parPhoto[0], e.parPhoto[1]) else emptyList()
-                val id = Reconnaissance.identifier(recolles + e.lignes, annee, nomsConnus())
+                val (jpeg, lignes) = lirePhoto(fichier)
+                val id = Reconnaissance.identifier(lignes, annee, nomsConnus())
                 val brouillon = nouvelleBouteille().copy(
                     producteur = id.nomAvecCuvee(),
                     appellationId = id.appellation?.id,
@@ -397,9 +373,9 @@ object App {
                     // Domaine déjà dans la cave : on reprend ce qui a été noté sur lui.
                     b.copy(notesDomaine = Domaines.infosConnues(cave, b)?.notesDomaine.orEmpty())
                 }
-                aller(Ecran.Fiche(EtatFiche(brouillon, nouvelle = true, jpeg = e.jpeg, autresNoms = id.autresNoms, aVerifier = id.aVerifier())))
-            } catch (ex: Throwable) {
-                erreurLecture(ex)
+                aller(Ecran.Fiche(EtatFiche(brouillon, nouvelle = true, jpeg = jpeg, autresNoms = id.autresNoms, aVerifier = id.aVerifier())))
+            } catch (e: Throwable) {
+                erreurLecture(e)
             }
         }
     }
