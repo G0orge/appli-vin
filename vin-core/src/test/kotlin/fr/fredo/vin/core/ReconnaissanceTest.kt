@@ -231,12 +231,6 @@ class ReconnaissanceTest {
     }
 
     @Test
-    fun `deux photos d'une etiquette ronde reconstituent le nom`() {
-        val r = Reconnaissance.recollerPhotos(listOf("CHATEAU LA TOUR DE M", "PAUILLAC"), listOf("TOUR DE MONS", "MARGAUX"))
-        assertTrue(r.any { it.equals("Chateau La Tour De Mons", ignoreCase = true) }, r.toString())
-    }
-
-    @Test
     fun `degre et contenant lus sur l'etiquette`() {
         val l = listOf("Alc. 13,5% vol.", "750 ml", "Contient des sulfites")
         assertEquals("13,5 %", Reconnaissance.trouverDegre(l))

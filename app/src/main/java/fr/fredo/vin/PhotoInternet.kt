@@ -32,7 +32,7 @@ object PhotoInternet {
                 parCodeBarres(codeBarres)?.let { return RecherchePhoto.Trouvee(it) }
                 raisons += "le code-barres $codeBarres n'est pas connu d'Open Food Facts"
             } else {
-                raisons += "aucun code-barres n'a été lu (photographie la contre-étiquette pour l'avoir)"
+                raisons += "aucun code-barres n'a été lu sur la photo"
             }
             val motsCles = Texte.normaliser(producteur).split(' ').filter { it.length >= 4 && it !in motsTropCommuns }
             if (motsCles.isEmpty()) {

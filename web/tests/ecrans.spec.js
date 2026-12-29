@@ -55,6 +55,26 @@ test('modifier une fiche enregistre la cave sans toucher au reste', async ({ pag
   expect(c).toMatchObject(chablis);
 });
 
+test('une seule photo de l\'étiquette ouvre directement la fiche', async ({ page }) => {
+  await avecCave(page);
+  const etiquette = await page.evaluate(() => {
+    const t = Object.assign(document.createElement('canvas'), { width: 1000, height: 1200 });
+    const c = t.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, 1000, 1200);
+    c.fillStyle = '#000'; c.textAlign = 'center'; c.font = '64px serif';
+    ['CHÂTEAU PONTET-CANET', '2016', 'PAUILLAC'].forEach((l, i) => c.fillText(l, 500, 350 + i * 200));
+    return t.toDataURL('image/png').split(',')[1];
+  });
+  await page.getByText('Ajouter', { exact: true }).click();
+  const choix = page.waitForEvent('filechooser');
+  await page.getByText('Depuis une photo').click();
+  await (await choix).setFiles({ name: 'etiquette.png', mimeType: 'image/png', buffer: Buffer.from(etiquette, 'base64') });
+  await expect(champ(page, 'Domaine / château / cuvée')).toHaveValue(/Pontet.Canet/i, { timeout: 60_000 });
+  await page.locator('.actions').getByText('Enregistrer').click();
+  await expect.poll(async () => (await cave(page)).length).toBe(3);
+  expect((await cave(page))[2]).toMatchObject({ appellationId: 'PAUILLAC-ROUGE', millesime: 2016, photo: expect.any(String) });
+});
+
 test('ranger une bouteille puis la retrouver par son emplacement', async ({ page }) => {
   await avecCave(page);
   await page.locator('.vin', { hasText: 'Lynch-Bages' }).locator('.vin-titre').click();

@@ -414,25 +414,6 @@ object Reconnaissance {
         return recollees + lignes.sortedByDescending { it.hauteur }.map { it.texte }
     }
 
-    /**
-     * Deux photos d'une étiquette ronde, prises de chaque côté : le début du nom est sur l'une, la fin sur l'autre.
-     * Quand la fin d'une ligne de la 1re photo est le début d'une ligne de la 2e, on reconstitue la ligne entière.
-     */
-    fun recollerPhotos(gauche: List<String>, droite: List<String>): List<String> {
-        val resultat = mutableListOf<String>()
-        for (a in gauche) {
-            val na = Texte.normaliser(a)
-            if (na.length < 5) continue
-            for (b in droite) {
-                val nb = Texte.normaliser(b)
-                if (nb.length < 5 || na.contains(nb) || nb.contains(na)) continue
-                val k = (minOf(na.length, nb.length) - 1 downTo 4).firstOrNull { na.endsWith(nb.substring(0, it)) } ?: continue
-                resultat += enTitre(na + nb.substring(k))
-            }
-        }
-        return resultat.distinct()
-    }
-
     // ------------------------------------------------ Degré et contenant
 
     private val regexDegre = Regex("(\\d{1,2})\\s*(?:[,.]\\s*(\\d))?\\s*%\\s*(?:VOL|ALC|$)", RegexOption.IGNORE_CASE)
