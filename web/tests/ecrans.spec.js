@@ -55,7 +55,8 @@ test('modifier une fiche enregistre la cave sans toucher au reste', async ({ pag
   expect(c).toMatchObject(chablis);
 });
 
-test('une seule photo de l\'étiquette ouvre directement la fiche', async ({ page }) => {
+// Une étiquette dessinée, lue par le vrai lecteur : la fiche doit s'ouvrir toute remplie après une seule photo.
+async function scanner(page) {
   await avecCave(page);
   const etiquette = await page.evaluate(() => {
     const t = Object.assign(document.createElement('canvas'), { width: 1000, height: 1200 });
@@ -73,6 +74,26 @@ test('une seule photo de l\'étiquette ouvre directement la fiche', async ({ pag
   await page.locator('.actions').getByText('Enregistrer').click();
   await expect.poll(async () => (await cave(page)).length).toBe(3);
   expect((await cave(page))[2]).toMatchObject({ appellationId: 'PAUILLAC-ROUGE', millesime: 2016, photo: expect.any(String) });
+}
+
+test('une seule photo de l\'étiquette ouvre directement la fiche', async ({ page }) => {
+  const secours = [];
+  page.on('request', (r) => { if (r.url().includes('tesseract')) secours.push(r.url()); });
+  await scanner(page);
+  expect(secours).toEqual([]);
+});
+
+test('le lecteur de secours prend la suite si le premier ne démarre pas', async ({ page }) => {
+  await page.route('**/lecture.onnx', (r) => r.abort());
+  await scanner(page);
+});
+
+test('après deux lectures interrompues, le lecteur de secours est choisi', async ({ page }) => {
+  const modeles = [];
+  page.on('request', (r) => { if (r.url().includes('/vendor/lecture/')) modeles.push(r.url()); });
+  await page.addInitScript(() => localStorage.setItem('lecteurEssais', '2'));
+  await scanner(page);
+  expect(modeles).toEqual([]);
 });
 
 test('ranger une bouteille puis la retrouver par son emplacement', async ({ page }) => {

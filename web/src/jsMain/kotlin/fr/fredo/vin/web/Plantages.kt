@@ -25,4 +25,7 @@ object Plantages {
             if (kotlinx.browser.window.location.search == "?test-rapport") Sentry.captureMessage("Essai d'envoi depuis le téléphone")
         }
     }
+
+    /** Un incident sans plantage, à connaître quand même. Aucun texte lu ni photo dans [message]. */
+    fun signaler(message: String) { runCatching { Sentry.captureMessage(message) } }
 }
