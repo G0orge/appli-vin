@@ -6,6 +6,7 @@ fun main() {
     Plantages.demarrer()
     App.demarrer()
     enregistrerServiceWorker()
+    Lecteur.precharger()
 }
 
 /**

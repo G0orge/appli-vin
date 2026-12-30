@@ -8,13 +8,82 @@ import kotlinx.browser.window
 import kotlinx.coroutines.await
 import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLScriptElement
+import org.w3c.dom.Worker
 import kotlin.js.Promise
 
 /**
- * Lecture du texte de l'étiquette directement sur l'iPhone, sans Internet et gratuitement : Tesseract (moteur libre),
- * avec le dictionnaire français, tous deux fournis avec l'appli (dossier vendor/).
+ * Lecture du texte de l'étiquette directement sur l'iPhone, sans Internet et gratuitement : modèles libres PP-OCRv6
+ * (lecteur-worker.js), fournis avec l'appli. Si le téléphone ne sait pas les faire tourner, [Secours] prend la suite.
  */
 object Lecteur {
+    private const val ESSAIS = "lecteurEssais"
+    private val fichiers = listOf("ort.wasm.min.js", "ort-wasm-simd-threaded.js", "ort-wasm-simd-threaded.wasm",
+        "detection.onnx", "lecture.onnx", "caracteres.txt")
+    private var travailleur: Worker? = null
+    private var repos = 0
+
+    suspend fun lire(photo: HTMLCanvasElement, progres: (String) -> Unit = {}): List<String> {
+        // Si la page a été fermée deux fois de suite en pleine lecture, c'est sans doute la mémoire : on n'insiste pas.
+        val essais = window.localStorage.getItem(ESSAIS)?.toIntOrNull() ?: 0
+        if (essais < 2) {
+            window.localStorage.setItem(ESSAIS, "${essais + 1}")
+            val lu = runCatching { lireAvecModeles(photo, progres) }
+            window.localStorage.removeItem(ESSAIS)
+            lu.onSuccess { return it }.onFailure { arreter(); Plantages.signaler("Lecteur de secours utilisé : ${it.message}") }
+        }
+        return Secours.lire(photo, progres).also {
+            // La prochaine photo redonne sa chance au bon lecteur : la page a pu être fermée pour une autre raison.
+            if (essais >= 2) window.localStorage.setItem(ESSAIS, "1")
+        }
+    }
+
+    /** Télécharge le lecteur dès l'ouverture de l'appli, pour pouvoir scanner dans une cave sans réseau. */
+    fun precharger() {
+        window.setTimeout({
+            // Sans « service worker », rien ne serait gardé.
+            if (window.navigator.asDynamic().serviceWorker?.controller != null) fichiers.map { "vendor/lecture/$it" }.forEach { f ->
+                window.asDynamic().caches.match(f).then { garde: dynamic -> if (garde == null) window.fetch(f) else null }.catch { _: dynamic -> null }
+            }
+        }, 5000)
+    }
+
+    private suspend fun lireAvecModeles(photo: HTMLCanvasElement, progres: (String) -> Unit): List<String> {
+        window.clearTimeout(repos)
+        val w = travailleur ?: run {
+            progres("Préparation du lecteur d'étiquettes…")
+            Worker("lecteur-worker.js").also { travailleur = it; demander(it, "charger") }
+        }
+        progres("Lecture de l'étiquette…")
+        val image = window.asDynamic().createImageBitmap(photo).unsafeCast<Promise<dynamic>>().await()
+        val lues = demander(w, "lire", image).lignes.unsafeCast<Array<dynamic>>().map { l ->
+            fun n(v: dynamic) = (v as Number).toInt()
+            LigneLue(l.texte as String, n(l.g), n(l.h), n(l.d), n(l.b))
+        }
+        // La mémoire est rendue au téléphone une minute après la dernière lecture.
+        repos = window.setTimeout(::arreter, 60_000)
+        return Reconnaissance.recollerLignes(lues, photo.width)
+    }
+
+    private fun arreter() {
+        travailleur?.terminate()
+        travailleur = null
+    }
+
+    private suspend fun demander(w: Worker, type: String, image: dynamic = null): dynamic = Promise<dynamic> { ok, ko ->
+        w.onerror = { e -> ko(Error("" + (e.asDynamic().message ?: "lecteur introuvable"))) }
+        w.onmessage = { e ->
+            val d = e.data.asDynamic()
+            if (d.type == "erreur") ko(Error(d.message as String)) else ok(d)
+        }
+        val message: dynamic = js("({})")
+        message.type = type
+        message.image = image
+        w.postMessage(message, if (image == null) emptyArray() else arrayOf(image))
+    }.await()
+}
+
+/** Lecteur de secours, moins précis mais plus léger : Tesseract (moteur libre), avec le dictionnaire français. */
+private object Secours {
     private var moteur: dynamic = null
 
     private suspend fun chargerScript(src: String) {

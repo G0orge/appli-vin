@@ -5,7 +5,8 @@ La même appli que sur Android, en version web installable : on l'ouvre dans Saf
 
 - Adresse : https://g0orge.github.io/appli-vin/
 - Tout reste sur le téléphone (cave et photos dans le navigateur), fonctionne sans Internet.
-- Lecture des étiquettes sur le téléphone avec Tesseract (moteur libre), dictionnaire français.
+- Lecture des étiquettes sur le téléphone avec les modèles libres PP-OCRv6 (`lecture/`, `lecteur-worker.js`) ;
+  Tesseract, moins précis, sert de secours si le téléphone ne sait pas les faire tourner.
 - Sauvegarde .zip au même format qu'Android : on passe la cave d'un téléphone à l'autre.
 
 ## Organisation
