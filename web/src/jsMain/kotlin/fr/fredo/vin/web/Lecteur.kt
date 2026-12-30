@@ -50,21 +50,23 @@ object Lecteur {
     }
 
     /**
-     * Lit une photo : 1re lecture normale, puis 2e lecture en noir et blanc très contrasté (texte épars),
-     * dont on ajoute seulement les lignes nouvelles. Les plus gros textes d'abord.
+     * Lit une photo : 1re lecture normale, 2e en noir et blanc très contrasté, 3e avec un contraste calculé zone par zone
+     * (reflets, ombre, lettres dorées). Des deux dernières, on ajoute seulement les lignes nouvelles.
      */
     suspend fun lire(photo: HTMLCanvasElement, progres: (String) -> Unit = {}): List<String> {
         val m = moteur(progres)
         progres("Lecture de l'étiquette…")
         val lignes = lignesDe(m, photo, "3").toMutableList()
-        runCatching {
-            progres("Deuxième lecture, plus contrastée…")
-            val deja = lignes.map { Texte.normaliser(it) }.toMutableSet()
-            lignesDe(m, Photos.contraste(photo), "11").forEach { l ->
+        val deja = lignes.map { Texte.normaliser(it) }.toMutableSet()
+        suspend fun relire(message: String, version: (HTMLCanvasElement) -> HTMLCanvasElement) = runCatching {
+            progres(message)
+            lignesDe(m, version(photo), "11").forEach { l ->
                 val n = Texte.normaliser(l)
                 if (n.length >= 3 && deja.add(n)) lignes += l
             }
         }
+        relire("Deuxième lecture, plus contrastée…", Photos::contraste)
+        relire("Troisième lecture, dans les reflets…", Photos::contrasteLocal)
         return lignes
     }
 
@@ -84,6 +86,6 @@ object Lecteur {
             val b = l.bbox
             lues += LigneLue(texte, (b.x0 as Number).toInt(), (b.y0 as Number).toInt(), (b.x1 as Number).toInt(), (b.y1 as Number).toInt())
         }
-        return Reconnaissance.recollerLignes(lues)
+        return Reconnaissance.recollerLignes(lues, image.width)
     }
 }

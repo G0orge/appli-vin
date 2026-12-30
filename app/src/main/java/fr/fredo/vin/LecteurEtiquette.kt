@@ -51,6 +51,7 @@ object LecteurEtiquette {
                 val b = l.boundingBox
                 LigneLue(l.text, b?.left ?: 0, b?.top ?: 0, b?.right ?: 0, b?.bottom ?: 0)
             },
+            image.width,
         )
 
     private fun contraste(source: Bitmap): Bitmap {
