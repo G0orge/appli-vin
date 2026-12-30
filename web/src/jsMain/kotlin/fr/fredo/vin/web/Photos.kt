@@ -46,7 +46,38 @@ object Photos {
         }.await()
 
     /** Version noir et blanc très contrastée : fait ressortir les lettres dorées ou fines (2e lecture). */
-    fun contraste(source: HTMLCanvasElement): HTMLCanvasElement {
+    fun contraste(source: HTMLCanvasElement): HTMLCanvasElement = enGris(source) { gris, _, _ ->
+        for (i in gris.indices) gris[i] = (1.8 * (gris[i] - 128) + 128).toInt()
+    }
+
+    /** Chaque point comparé à la moyenne de ce qui l'entoure : le texte ressort aussi sous un reflet ou dans l'ombre (3e lecture). */
+    fun contrasteLocal(source: HTMLCanvasElement): HTMLCanvasElement = enGris(source) { gris, l, h ->
+        val rayon = maxOf(12, maxOf(l, h) / 40)
+        // Sommes cumulées : la moyenne d'un carré se lit en quatre valeurs, quelle que soit sa taille.
+        val sommes = IntArray((l + 1) * (h + 1))
+        for (y in 0 until h) {
+            var ligne = 0
+            for (x in 0 until l) {
+                ligne += gris[y * l + x]
+                sommes[(y + 1) * (l + 1) + x + 1] = sommes[y * (l + 1) + x + 1] + ligne
+            }
+        }
+        for (y in 0 until h) {
+            val y0 = maxOf(0, y - rayon)
+            val y1 = minOf(h, y + rayon + 1)
+            val haut = y0 * (l + 1)
+            val bas = y1 * (l + 1)
+            for (x in 0 until l) {
+                val g = maxOf(0, x - rayon)
+                val d = minOf(l, x + rayon + 1)
+                val moyenne = (sommes[bas + d] - sommes[haut + d] - sommes[bas + g] + sommes[haut + g]).toDouble() / ((d - g) * (y1 - y0))
+                gris[y * l + x] = (2.2 * (gris[y * l + x] - moyenne) + 168).toInt()
+            }
+        }
+    }
+
+    /** Copie en noir et blanc, retouchée par [retouche] (niveaux de gris, largeur, hauteur). */
+    private fun enGris(source: HTMLCanvasElement, retouche: (IntArray, Int, Int) -> Unit): HTMLCanvasElement {
         val toile = document.createElement("canvas") as HTMLCanvasElement
         toile.width = source.width
         toile.height = source.height
@@ -54,14 +85,15 @@ object Photos {
         ctx.drawImage(source, 0.0, 0.0)
         val image = ctx.getImageData(0.0, 0.0, toile.width.toDouble(), toile.height.toDouble())
         val d = image.data.asDynamic()
-        val n = toile.width * toile.height * 4
-        val c = 1.8
-        var i = 0
-        while (i < n) {
-            val gris = 0.299 * (d[i] as Int) + 0.587 * (d[i + 1] as Int) + 0.114 * (d[i + 2] as Int)
-            val v = (c * (gris - 128) + 128).coerceIn(0.0, 255.0)
+        val gris = IntArray(toile.width * toile.height) { p ->
+            val i = p * 4
+            (0.299 * (d[i] as Int) + 0.587 * (d[i + 1] as Int) + 0.114 * (d[i + 2] as Int)).toInt()
+        }
+        retouche(gris, toile.width, toile.height)
+        for (p in gris.indices) {
+            val v = gris[p].coerceIn(0, 255)
+            val i = p * 4
             d[i] = v; d[i + 1] = v; d[i + 2] = v
-            i += 4
         }
         ctx.putImageData(image, 0.0, 0.0)
         return toile

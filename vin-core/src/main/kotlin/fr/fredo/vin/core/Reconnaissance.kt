@@ -33,7 +33,7 @@ object Reconnaissance {
         "COTES DU RHONE", "CHAMPAGNE", "RIESLING", "PINOT GRIS", "PINOT BLANC", "GEWURZTRAMINER", "SYLVANER",
         "SAVOIE", "CORSE", "MOSEL", "PORT", "RIOJA",
         // IGP et vins sans appellation : choisis seulement si rien de plus précis n'est lu.
-        "VIN DE FRANCE", "VIN DE TABLE", "VAR", "AUDE", "ATLANTIQUE", "MEDITERRANEE", "ARDECHE", "PERIGORD", "CEVENNES",
+        "VIN DE FRANCE", "VIN DE TABLE", "VAL DE LOIRE", "VAR", "AUDE", "ATLANTIQUE", "MEDITERRANEE", "ARDECHE", "PERIGORD", "CEVENNES",
         // Noms de départements, villes ou mots courants : aussi présents dans les adresses et mentions des étiquettes.
         "GARD", "HERAULT", "GERS", "LANDES", "DROME", "ISERE", "YONNE", "AVEYRON", "ARIEGE", "AGENAIS", "CHARENTAIS",
         "CALVADOS", "CALVADOS GRISY", "MAURES", "URFE", "HAUTE MARNE", "HAUTE VIENNE", "HAUTES ALPES", "PUY DE DOME",
@@ -52,10 +52,15 @@ object Reconnaissance {
     )
 
     private val motsProducteur = Regex(
-        "(?iu)(?<![\\p{L}])(CH[AÂ]TEAU|CH\\.|DOMAINE|DOM\\.|CLOS|MAISON|MAS|CAVE|CAVES|COMTE|VIGNOBLES|TENUTA|BODEGAS?|QUINTA|WEINGUT|ESTATE|FAMILLE|CASTELLO|CANTINA|FATTORIA|PODERE|SCHLOSS|HERDADE|MASSERIA|CELLER|KTIMA)(?![\\p{L}])",
+        "(?iu)(?<![\\p{L}])(CH\\p{L}TEAU|CH\\.|DOMAINE|DOM\\.|CLOS|MAISON|MAS|CAVE|CAVES|COMTE|VIGNOBLES|TENUTA|BODEGAS?|QUINTA|WEINGUT|ESTATE|FAMILLE|CASTELLO|CANTINA|FATTORIA|PODERE|SCHLOSS|HERDADE|MASSERIA|CELLER|KTIMA)(?![\\p{L}])",
     )
     private val annee = Regex("\\b(19[4-9]\\d|20\\d\\d)\\b")
-    private val avantAnneeAIgnorer = Regex("(DEPUIS|SINCE|FONDE|FONDEE|CREE|CREEE|ESTABLISHED|EST|ANNO)\\s*$")
+    private val avantAnneeAIgnorer = Regex("(^| )(DEPUIS|SINCE|FONDEE?|CREEE?|ESTABLISHED|EST|ANNO|LOT|BP)( EN| IN)?\\s*$")
+    /** « Médaille d'or 2018 », « Concours … 2018 » : l'année du concours, toujours après le millésime. */
+    private val avantAnneeDeConcours = Regex("(^| )(OR|ARGENT|BRONZE|GOLD|SILVER|MEDAILLE|MEDAL|CONCOURS|NATIONALES?|INTERNATIONALE?S?|DECANTER|PRIX)\\s*$")
+    private val ligneDeConcours = Regex("(^| )(MEDAILLES?|MEDAL|CONCOURS|CHALLENGE|COMPETITION|AWARDS?)( |$)")
+    /** « 26/06/2021 », « 2021.06.26 » : une date d'emballage ou de péremption. */
+    private val dateEnChiffres = Regex("\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{4}|\\d{4}[/.-]\\d{1,2}[/.-]\\d{1,2}|(?<![\\d/.-])\\d{1,2}/\\d{4}")
     private val mentionAppellation = Regex("APPELLATION (.+?) (CONTROLEE|PROTEGEE|D ORIGINE)")
 
     private data class Nom(val normalise: String, val appellation: Appellation)
@@ -64,16 +69,17 @@ object Reconnaissance {
         (listOf(ap.nom) + ap.alias).map { Nom(Texte.normaliser(it), ap) }
     }
 
-    fun identifier(lignes: List<String>, anneeCourante: Int, connus: List<String> = Producteurs.connus): Identification {
-        val texte = lignes.joinToString("\n")
+    fun identifier(lues: List<String>, anneeCourante: Int, connus: List<String> = Producteurs.connus): Identification {
+        val texte = lues.joinToString("\n")
+        val lignes = lues.map(::lettresFrancaises)
         val norm = " " + Texte.normaliser(lignes.joinToString(" ")) + " "
         val millesime = trouverMillesime(lignes, anneeCourante)
-        var appellation = trouverAppellation(norm)
+        var appellation = trouverAppellation(norm, lignes)
         if (appellation?.nom == "Champagne" && millesime != null) {
             appellation = BaseAppellations.toutes.first { it.nom == "Champagne millésimé" }
         }
         if (appellation?.nom == "Porto") appellation = typeDePorto(norm) ?: appellation
-        val noms = corrigerAvecConnus(lignes, candidatsProducteur(lignes, appellation), connus, VinsConnus.domaines)
+        var noms = corrigerAvecConnus(lignes, candidatsProducteur(lignes, appellation), connus, VinsConnus.domaines)
         var vin = noms.take(2).firstNotNullOfOrNull { VinsConnus.trouver(it, appellation, norm) }
         val memeNom = BaseAppellations.toutes.filter { it.nom == appellation?.nom }
         val couleurSupposee = memeNom.size > 1 && couleurLue(norm) == null
@@ -84,12 +90,29 @@ object Reconnaissance {
             }
             memeNom.firstOrNull { it.couleur == vin?.couleur }?.let { appellation = it }
         }
+        // Le nom du domaine n'est pas lu, mais celui de la cuvée ne se trouve que chez lui.
+        if (vin == null && noms.none { it in VinsConnus.nomsDesDomaines || it in connus }) {
+            VinsConnus.parCuvee(norm, appellation)?.let { vin = it; noms = listOf(it.domaine) + noms }
+        }
         // Appellation illisible mais cuvée reconnue : on reprend l'appellation de la cuvée.
         val appellationDeduite = appellation == null && vin != null
         if (appellationDeduite) appellation = VinsConnus.appellationDe(vin!!)
         return Identification(noms.firstOrNull().orEmpty(), appellation, millesime, texte, noms.drop(1).take(5),
             degre = trouverDegre(lignes), contenance = trouverContenance(lignes), vin = vin,
             couleurSupposee = couleurSupposee, appellationDeduite = appellationDeduite)
+    }
+
+    /** Le lecteur du téléphone voit parfois des accents vietnamiens (« CHẤTEAU », « Rộsé ») : on rend l'accent français. */
+    private fun lettresFrancaises(s: String): String = if (s.all { it.code < 0x1E00 && it != 'đ' && it != 'İ' }) s else buildString {
+        for (c in s) append(
+            when (c) {
+                in "ấầẩẫậ" -> 'â'; in "ẤẦẨẪẬ" -> 'Â'; in "ảạắằẳẵặ" -> 'a'; in "ẢẠẮẰẲẴẶ" -> 'A'
+                in "ếềểễệ" -> 'ê'; in "ẾỀỂỄỆ" -> 'Ê'; in "ẻẽẹ" -> 'e'; in "ẺẼẸ" -> 'E'
+                in "ốồổỗộ" -> 'ô'; in "ỐỒỔỖỘ" -> 'Ô'; in "ỏọớờởỡợ" -> 'o'; in "ỎỌỚỜỞỠỢ" -> 'O'
+                in "ỉị" -> 'i'; in "ỈỊİ" -> 'I'; in "ủụứừửữự" -> 'u'; in "ỦỤỨỪỬỮỰ" -> 'U'; 'đ' -> 'd'
+                else -> c
+            },
+        )
     }
 
     /** « Porto » seul désigne le vintage ; tawny, LBV, ruby et blanc ont leur propre fiche. */
@@ -104,10 +127,17 @@ object Reconnaissance {
         return BaseAppellations.toutes.firstOrNull { it.nom == nom }
     }
 
-    fun trouverAppellation(texteNormalise: String): Appellation? {
+    /** [lignes] : les mêmes textes ligne par ligne, pour préférer un nom seul sur sa ligne à un mot d'une phrase. */
+    fun trouverAppellation(texteNormalise: String, lignes: List<String> = listOf(texteNormalise)): Appellation? {
         val norm = " " + texteNormalise.trim() + " "
         val mots = norm.trim().split(' ').filter { it.isNotEmpty() }
         val mention = mentionAppellation.findAll(norm).map { " ${it.groupValues[1]} " }.toList()
+
+        val lignesNorm = lignes.map { Texte.normaliser(it) }
+        val seules = lignesNorm.filter { it in nomsAppellations }.toSet()
+        // « … négociant à 21700 Nuits-Saint-Georges » : l'adresse de celui qui met en bouteille, pas l'appellation.
+        val horsAdresses = lignesNorm.zip(lignes).filterNot { (n, brut) -> estAdresse(n, brut) }
+            .joinToString("  ", " ", " ") { it.first }
 
         var meilleur: Nom? = null
         var meilleurScore = Int.MIN_VALUE
@@ -116,12 +146,72 @@ object Reconnaissance {
                 ?: continue
             if (distance > tolerance(n.normalise.length)) continue
             var score = n.normalise.length - 30 * distance
-            if (mention.any { it.contains(" $passage ") }) score += 1000
+            if (n.normalise != "ALSACE" && mention.any { it.contains(" $passage ") }) score += 1000
             if (n.normalise in generiques) score -= 100
+            // « Appellation Cabernet d'Anjou Cont… », fin de ligne illisible. « Appellation Alsace » laisse la place au cépage.
+            if (n.normalise != "ALSACE" && " APPELLATION $passage " in norm) score += 60
+            if (distance == 0 && seules.any { " $it " in " ${n.normalise} " }) score += 50
+            if (distance == 0 && " ${n.normalise} " !in horsAdresses && " ${n.normalise} " in " " + lignesNorm.joinToString("  ") + " ") score -= 150
+            // Un seul mot mal lu (« Bellot » pour « Bellet ») : seulement s'il est seul sur sa ligne, pas au milieu d'une phrase.
+            if (distance > 0 && ' ' !in n.normalise && (passage in motsOrdinaires ||
+                    (n.normalise.length < 9 && passage !in lignesNorm && mention.none { " $passage " in it }))) continue
+            // Et « les arômes » (Les Abymes) dans une description : le nom doit occuper au moins la moitié de sa ligne.
+            if (distance > 1 && n.normalise.length < 12 && lignesNorm.none { passage in it && passage.length * 2 >= it.length }) continue
             if (score > meilleurScore) { meilleurScore = score; meilleur = n }
+        }
+        // Lettres collées, espacées ou mal lues (« SAN CERRE », « CLAIRETTE DEDIE ») : on compare sans les espaces.
+        val sur = meilleur?.takeIf { meilleurScore >= 0 && it.normalise !in generiques }
+        espacesIgnores(lignesNorm.zip(lignes).filterNot { (n, brut) -> estAdresse(n, brut) }.map { it.first }, sur, meilleur != null)?.let { meilleur = it }
+        // « Vin jaune » est écrit en plus de l'appellation du Jura, qui ne dit pas de quel vin il s'agit.
+        if ("VIN JAUNE" in lignesNorm && meilleur?.appellation?.nom in setOf("Côtes du Jura", "Arbois", "L'Étoile")) {
+            BaseAppellations.toutes.firstOrNull { it.nom == "Vin Jaune" }?.let { return it }
         }
         return meilleur?.let { choisirCouleur(it.appellation, norm) }
     }
+
+    private val nomsColles: List<Pair<String, Nom>> by lazy { noms.map { it.normalise.replace(" ", "") to it }.filter { it.first.length >= 7 } }
+
+    /**
+     * L'appellation lue sans tenir compte des espaces. [deja] : celle trouvée normalement ; on ne la remplace que par un nom
+     * long écrit sans faute. Sans elle, une lettre sur cinq peut être fausse, si le nom occupe l'essentiel de sa ligne ; aucune si une appellation générale ([vague], « Bordeaux ») est déjà lue.
+     */
+    private fun espacesIgnores(lignes: List<String>, deja: Nom?, vague: Boolean): Nom? {
+        val collees = lignes.map { it to it.replace(" ", "") }
+        nomsColles.filter { (c, n) -> n.normalise !in generiques && c.length >= 12 && collees.any { (l, colle) -> c in colle && n.normalise !in l } }
+            .maxByOrNull { it.first.length }?.let { (c, n) -> if (deja == null || c.length > deja.normalise.length) return n }
+        if (deja != null) return null
+        var meilleur: Nom? = null
+        var note = 0.0
+        for (l in lignes) {
+            val mots = l.split(' ').filter { it.isNotEmpty() }
+            val total = mots.sumOf { it.length }
+            if (mots.size > 8 || total < 6) continue
+            for (i in mots.indices) for (j in i + 1..mots.size) {
+                val passage = mots.subList(i, j).joinToString("")
+                if (passage.length < 6 || passage.length * 2 < total || passage in motsOrdinaires || passage in vocabulaire) continue
+                for ((c, n) in nomsColles) {
+                    val tol = if (c.length >= 10) c.length / 5 else if (passage.length == total) 1 else 0
+                    if (kotlin.math.abs(c.length - passage.length) > tol || (tol > 0 && passage[0] != c[0] && passage.last() != c.last())) continue
+                    val d = Texte.distance(c, passage, tol)
+                    if (d > tol || (vague && d > 0)) continue
+                    val v = c.length * (1 - 3.0 * d / c.length) - if (n.normalise in generiques) 5 else 0
+                    if (v > note) { note = v; meilleur = n }
+                }
+            }
+        }
+        return meilleur
+    }
+
+    private fun estAdresse(normalise: String, brut: String) = adresse.containsMatchIn(normalise) || codePostal.containsMatchIn(brut)
+
+    private val adresse = Regex("(^| )(NEGOCIANTS?|ELEVEURS?|PROPRIETAIRES?|RECOLTANTS?|VIGNERONS? A|VITICULTEURS?|SCEA|EARL|GAEC|SARL|S C E A|E A R L) ")
+    private val codePostal = Regex("(^|[^\\d])\\d{5}([^\\d]|$)|(^|[^\\p{L}])F[- ]?\\d{4,5}([^\\d]|$)")
+
+    /** Mots courants à une lettre d'une appellation (« carton » / Corton, « montagne » / Montagny, « belle » / Bellet). */
+    private val motsOrdinaires = setOf(
+        "CARTON", "CORDON", "GRAVE", "GRAVEE", "MONTAGNE", "MONTAGNES", "BELLE", "BELLES", "HERITAGE", "CARIGNAN", "CHARENTES",
+        "VILLAGE", "FLEURI", "MARGOT", "POMMIER", "ROMAINE", "SAVOIR", "CHARMES", "LOUPIOT", "PALETTES", "COLLINE", "COLLINES",
+    )
 
     /** Fautes de lecture tolérées : aucune pour les noms courts, 1 ou 2 lettres pour les longs. */
     private fun tolerance(longueur: Int) = when {
@@ -207,12 +297,13 @@ object Reconnaissance {
         val candidats = mutableListOf<Int>()
         var precedente = ""
         for (ligne in lignes) {
-            val norm = Texte.normaliser(ligne)
+            val norm = Texte.normaliser(chiffres(ligne.replace(dateEnChiffres, " ")))
             for (m in annee.findAll(norm)) {
                 val a = m.value.toInt()
                 if (a > anneeCourante) continue
                 val avant = norm.substring(0, m.range.first)
                 if (avantAnneeAIgnorer.containsMatchIn(avant)) continue
+                if (avantAnneeDeConcours.containsMatchIn(avant) || ligneDeConcours.containsMatchIn(norm)) continue
                 if (annonceDateDeMise(avant)) continue
                 // Phrase coupée par la lecture : « Mis en bouteille en juin » puis « 2021 » à la ligne.
                 if (debutDeDate.matches(avant) && finDeDate.containsMatchIn("$precedente $avant") && annonceDateDeMise("$precedente $avant")) continue
@@ -223,6 +314,13 @@ object Reconnaissance {
         if (candidats.isEmpty()) return null
         // Le millésime est en général l'année la plus récente (les dates de fondation sont plus anciennes).
         return candidats.max()
+    }
+
+    private val anneeMalLue = Regex("(?<![\\p{L}\\d])2 ?[0Oo] ?[012OoIl] ?[\\dOoIl](?![\\p{L}\\d])")
+
+    /** « 2O18 », « 2 O I 7 » : une année dont les zéros et les uns sont lus comme des lettres. */
+    private fun chiffres(ligne: String) = anneeMalLue.replace(ligne) { m ->
+        m.value.replace(" ", "").map { when (it) { 'O', 'o' -> '0'; 'I', 'l' -> '1'; else -> it } }.joinToString("")
     }
 
     // Année de mise en bouteille ou de dégorgement : plus récente que le millésime, ce n'est pas lui.
@@ -252,14 +350,23 @@ object Reconnaissance {
      * 3. grandes lignes qui ressemblent à un nom (lettres, mots de 3 lettres ou plus, pas de ponctuation bizarre).
      */
     fun candidatsProducteur(lignes: List<String>, appellation: Appellation?): List<String> {
-        val propres = lignes.map { it.trim() }.filter { it.length >= 3 }
+        val propres = lignes.map { debutCoupe(it.trim()) }.filter { it.length >= 3 }
+        val colles = appellation?.let { (listOf(it.nom) + it.alias).map { a -> Texte.normaliser(a).replace(" ", "") } }.orEmpty()
+        // « Sanserre » (Sancerre) : l'appellation mal lue n'est pas le nom du domaine.
+        fun appellationMalLue(n: String): Boolean {
+            val c = n.replace(" ", "")
+            return colles.any { it.length >= 7 && kotlin.math.abs(it.length - c.length) <= it.length / 3 && Texte.distance(it, c, it.length / 3) <= it.length / 3 }
+        }
         val nomsAppellation = appellation?.let { (listOf(it.nom) + it.alias).map(Texte::normaliser) }.orEmpty()
         val resultat = LinkedHashMap<String, String>() // clé normalisée -> texte affiché
 
         fun ajouter(brut: String) {
             val t = brut.trim().trim(',', '.', '-', ' ')
             val n = Texte.normaliser(t)
-            if (n.length < 4 || n in resultat || seulMotCle.matches(n)) return
+            if (n.length < 4 || n in resultat || seulMotCle.matches(n) || " BOUTEILLE" in " $n") return
+            // « Château Grand Marchand » est un nom ; « Moelleux », « Vin Biologique » ou « Château de 2017 » n'en sont pas.
+            val mots = n.split(' ')
+            if (mots.all { it in motsCle || it.all(Char::isDigit) || (it in vocabulaire && !motsProducteur.containsMatchIn(t)) }) return
             if (resultat.keys.any { it.contains(n) || n.contains(it) }) return
             resultat[n] = enTitre(t)
         }
@@ -276,10 +383,20 @@ object Reconnaissance {
         }
         propres.filter { motsProducteur.containsMatchIn(it) && it.length <= 50 && !misEnBouteille.containsMatchIn(Texte.normaliser(it)) }
             .sortedBy { motsProducteur.find(it)!!.range.first } // « Château X » avant « … du Château »
-            .forEach { ajouter(it.substring(motsProducteur.find(it)!!.range.first)) }
-        propres.filter { ressembleAUnNom(it, nomsAppellation) }.take(4).forEach(::ajouter)
+            .forEach { ajouter(it.substring(motsProducteur.find(it)!!.range.first).split(lieu)[0]) }
+        propres.filter { ressembleAUnNom(it, nomsAppellation) && !appellationMalLue(Texte.normaliser(it)) }.take(4).forEach(::ajouter)
         return resultat.values.toList()
     }
+
+    /** « Domaine Exemple à Beaune » : le nom s'arrête avant le lieu. */
+    private val lieu = Regex("\\s+à\\s*:?\\s+(?=\\p{Lu})")
+    private val grandVin = Regex("^(MIS|MISE) |^\\w{0,5}RAND VIN( |$)")
+    private val initiale = Regex("^(\\p{Lu}{1,2})\\. ?(?=\\p{Lu})")
+    private val chateauCoupe = Regex("^(h[aâ]teau|[aâ]teau)(?= )", RegexOption.IGNORE_CASE)
+    private val domaineCoupe = Regex("^o?maine(?= )", RegexOption.IGNORE_CASE)
+
+    /** Bord de l'étiquette ou arrondi de la bouteille : « hâteau Galan » pour « Château Galan ». */
+    private fun debutCoupe(ligne: String) = ligne.replace(chateauCoupe, "Château").replace(domaineCoupe, "Domaine")
 
     private val motsGeneriques = setOf(
         "GRAND", "VIN", "VINS", "APPELLATION", "CONTROLEE", "PROTEGEE", "MIS", "BOUTEILLE", "PRODUCT", "PRODUIT",
@@ -287,16 +404,57 @@ object Reconnaissance {
         "BRUT", "SEC", "DEMI", "CRU", "CLASSE", "RECOLTE", "MILLESIME", "PREMIER", "CUVEE", "RESERVE", "OF",
     )
 
+    /** Mots de l'étiquette qui, seuls, ne désignent jamais un domaine : « Produit de France » n'est pas « Château de France ». */
+    private val vocabulaire: Set<String> by lazy {
+        motsGeneriques + (cepagesBlancs + cepagesRouges).flatMap { it.split(' ') } - "NOIR" - "PETIT" - "PETITE" - "GROS" + setOf(
+            "FRANCE", "FRENCH", "FRANCAIS", "FRANCAISE", "PRODUCE", "PRODUCED", "PRODUITE", "ESPAGNE", "ITALIE", "EUROPE", "EUROPEENNE",
+            "COMMUNAUTE", "UNION", "VIGNERON", "VIGNERONS", "VIGNE", "VIGNES", "VIEILLE", "VIEILLES", "PERE", "FILS", "ET", "EN", "AU", "BY", "IN",
+            "SAUVIGNON", "GRENACHE", "PINOT", "MUSCAT", "CREMANT", "LOIRE", "BORDEAUX", "BOURGOGNE", "PROVENCE", "LANGUEDOC", "ALSACE", "CHAMPAGNE",
+            "RHONE", "GASCOGNE", "BEAUJOLAIS", "SUD", "PAYS", "COTES", "COTE", "COTEAUX", "TERRE", "TERRES", "TERROIR", "TERROIRS", "COLLINE",
+            "GRANDE", "PREMIUM", "EXCELLENCE", "QUALITE", "DOUX", "SAVEUR", "SAVEURS", "INTENSE", "ROND", "ELEGANT", "EQUILIBRE", "FRUIT", "LEGER",
+            "INGREDIENTS", "VOLUME", "NET", "AGRICOLE", "NOIRS", "NOUVEAU", "PRIMEUR", "VENDANGE", "VENDANGES", "CEPAGE", "CEPAGES", "SELECTION", "TRADITION", "PRESTIGE", "EXPRESSION", "COLLECTION",
+            "AGRICULTURE", "BIOLOGIQUE", "BIO", "ORGANIQUE", "ORGANIC", "NATUREL", "VEGAN", "CERTIFIE", "FRAIS", "FRUITE", "FRUITEE", "MOELLEUX", "EXTRA",
+            "SUPERIEUR", "VILLAGES", "ORIGINE", "MAIN", "MARQUE", "DEPOSEE", "MOUSSEUX",
+        )
+    }
+
+    internal fun motDEtiquette(mot: String) = mot in vocabulaire || mot in motsDePhrase || mot in motsDAppellation
+
+    private val motsDAppellation: Set<String> by lazy { nomsAppellations.flatMap { it.split(' ') }.toSet() }
+    /** « D'ORIGINE PRoTÉG », « ellation … Contrôlé » : la mention légale, même abîmée. */
+    private val mentionAbimee = Regex("(^| )(ORIGI|ORIG |PROTEG|PROT |CONTROL|[A-Z]{0,4}ELLATI?ON|DORIGINE)")
+
+    /** Mots des phrases et des mentions légales : la ligne n'est pas un nom. */
+    private val motsDePhrase = setOf(
+        "EST", "SONT", "NOUS", "VOUS", "POUR", "AVEC", "DANS", "PAR", "VOTRE", "NOTRE", "CETTE", "CE", "SES", "QUI", "QUE", "UNE",
+        "SELECTIONNE", "SELECTIONNEE", "RECOMMANDE", "RECOMMANDEE", "INDICATION", "GEOGRAPHIQUE", "METHODE", "TRADITIONNELLE", "TRADITIONNELL",
+        "CONCOURS", "MEDAILLE", "NATIONAL", "PROPRIETE", "PROPRIETAIRE", "PROPRIETAIRES", "RECOLTANT", "SERVIR", "CONSOMMER", "BOUTEILLE", "BOUTEILLES",
+        "DEPUIS", "ELEVE", "ELABORE", "VINIFIE", "PRODUIT", "PRODUITE", "AROMES", "ROBE", "NEZ", "BOUCHE", "SULFITE", "SULPHITES", "SULFITER", "SULFIET", "SULFITI",
+        "SOLFITI", "SULFIITTEJA", "SULFIETEN", "ENTHALT", "CONTAINS", "CONTIENE", "BEVAT", "PRODUCT", "MINISTERE", "GARANTIE", "CERTIFIE", "AROMATISEE",
+        "BOISSON", "CONSEIL", "CONSEILS", "DEGUSTATION", "OUVERTURE", "CONDITIONNE", "EXPLOITATION", "PROTEGEE", "CONTROLEE", "ENTRE", "ALCOOL", "GRAPPES", "INDEPENDANT",
+    )
+
+    private val motsDeLiaison = setOf("DE", "DU", "DES", "D", "L", "LA", "LE", "LES", "ET", "AU", "AUX", "EN", "A")
+
     /** Écarte les bribes illisibles (« Dew.a »), les mentions légales et le nom de l'appellation. */
     private fun ressembleAUnNom(ligne: String, nomsAppellation: List<String>): Boolean {
         if (ligne.length > 40 || ligne.any { it.isDigit() }) return false
-        if (Regex("[.:;/|_()\\[\\]{}<>@#%*+=?!]").containsMatchIn(ligne)) return false
+        // « D. Dupont » : le point d'une initiale est permis.
+        if (Regex("[.:;/|_()\\[\\]{}<>@#%*+=?!]").containsMatchIn(ligne.replace(initiale, "$1 "))) return false
         val lettres = ligne.count { it.isLetter() }
-        if (lettres < 6 || lettres < ligne.length * 0.85) return false
+        if (lettres < 6 || lettres < ligne.count { it != ' ' } * 0.85) return false
         val n = Texte.normaliser(ligne)
+        // « hâäteau » : le mot château mal lu, sans le nom.
+        if (Texte.distance("CHATEAU", n, 2) <= 2) return false
         val mots = n.split(' ')
-        if (mots.size !in 1..5 || mots.any { it.length < 2 }) return false
+        // Une lettre isolée au plus : une initiale, ou une lettre répétée par la lecture (« MICHEL L DUPONT »).
+        if (mots.size !in 1..5 || mots.count { it.length < 2 } > 1 || (mots.any { it.length < 2 } && lettres < 8 && !initiale.containsMatchIn(ligne))) return false
+        if (grandVin.containsMatchIn(n) || mentionAbimee.containsMatchIn(n)) return false
         if (mots.size == 1 && n.length < 6) return false
+        if (mots.any { it in motsDePhrase } || mots.last() in motsDeLiaison) return false
+        // « ment et des », « fin et fruité » : un bout de phrase commence par une minuscule, un nom par « les », « de la »… au plus.
+        if (ligne.trim().first().isLowerCase() && (',' in ligne || (mots.size > 2 && mots.first() !in motsDeLiaison))) return false
+        if (mots.all { it in motsCle || it in vocabulaire } || n in cepagesRouges) return false
         if (mots.count { it in motsGeneriques } * 2 >= mots.size) return false
         if (nomsAppellation.any { n.contains(it) || it.contains(n) }) return false
         if (BaseAppellations.toutes.any { Texte.normaliser(it.nom) == n }) return false
@@ -319,22 +477,45 @@ object Reconnaissance {
     private fun coeur(n: String) = n.split(' ').filter { it.isNotBlank() && it !in motsCle }.joinToString(" ")
 
     /** [etendu] : domaine de la base X-Wines, reconnu avec des règles plus strictes (la liste est très longue). */
-    private class Connu(val nom: String, val n: String, val coeur: String, val ambigu: Boolean, val etendu: Boolean = false) {
-        val lettres = coeur.replace(" ", "").length
+    private class Connu(val nom: String, val n: String, val coeur: String, ambigu: Boolean, val etendu: Boolean = false) {
+        val colle = coeur.replace(" ", "")
+        val lettres = colle.length
+        val ambigu = ambigu || coeur in prenoms
+        val type = typeDeNom(nom)
+        /** Fait seulement de mots d'étiquette (« Château de France », « Maison Père & Fils ») : il faut le lire en entier. */
+        val generique = coeur.split(' ').all { it in vocabulaire }
+    }
+
+    /** Prénoms et mots courants qui sont aussi des châteaux connus (« Château des Jacques », « Château Olivier »). */
+    private val prenoms = setOf("JACQUES", "OLIVIER", "CHEVALIER", "SALES", "GUILLAUME", "PIERRE", "SAINT PIERRE", "MILLE", "ORMES", "TOUR", "CROIX", "CHENE", "CLOCHER")
+
+    /** « Maison Chanson » et « Domaine Chanson » : la même famille. */
+    private val typesVoisins = setOf(setOf("MAISON", "DOMAINE"), setOf("MAISON", "CAVE"))
+
+    /** CHATEAU, DOMAINE, CLOS, MAS, MAISON ou CAVE selon le premier de ces mots ; null s'il n'y en a pas. */
+    private fun typeDeNom(texte: String): String? = Texte.normaliser(texte).split(' ').firstNotNullOfOrNull {
+        when (it) { "CHATEAU", "CH" -> "CHATEAU"; "DOMAINE", "DOM" -> "DOMAINE"; "CLOS" -> "CLOS"; "MAS" -> "MAS"; "MAISON" -> "MAISON"; "CAVE", "CAVES" -> "CAVE"; else -> null }
     }
 
     /** Cherche un nom connu dans le texte lu, malgré les fautes de lecture (une lettre sur six environ). */
-    private fun reconnaitre(texte: String, connus: List<Connu>): Connu? {
+    private fun reconnaitre(texte: String, connus: List<Connu>, texteEntier: String): Connu? {
         val n = Texte.normaliser(texte)
         val c = coeur(n)
         if (c.replace(" ", "").length < 4) return null
+        val colle = c.replace(" ", "")
+        val type = typeDeNom(texte)
         val aMotCle = motsProducteur.containsMatchIn(texte) || " CHATEAU " in " $n "
         return connus.mapNotNull { k ->
             if (k.lettres < 4) return@mapNotNull null
             // « Château Margaux » ne doit pas sortir d'une ligne « MARGAUX » qui est l'appellation.
             if (k.ambigu && !aMotCle) return@mapNotNull null
+            if (k.generique) return@mapNotNull if (n == k.n) k to 0 else null
+            // « Clos des Patris » n'est pas « Château Patris », ni « Mas Olivier » « Château Olivier ».
+            if (type != null && k.type != null && type != k.type && setOf(type, k.type) !in typesVoisins) return@mapNotNull null
             if (k.etendu) {
                 // Domaine de la grande liste : la ligne entière est le nom, ou un nom assez long lu presque sans faute.
+                // Sans « Château » nulle part sur l'étiquette, « Les Ormes » n'est pas « Château les Ormes ».
+                if (type == null && !(c == k.coeur && k.lettres >= 9) && (k.type == "CHATEAU" && "ATEAU" !in texteEntier || k.type == "DOMAINE" && "DOMAIN" !in texteEntier)) return@mapNotNull null
                 if (c == k.coeur) return@mapNotNull k to 0
                 if (k.lettres < 6 || (!aMotCle && k.lettres < 9)) return@mapNotNull null
                 val tol = k.coeur.length / 7
@@ -343,8 +524,9 @@ object Reconnaissance {
                 return@mapNotNull if (d <= tol) k to d else null
             }
             val tolerance = maxOf(1, k.coeur.length / 6)
-            val d = if (kotlin.math.abs(c.length - k.coeur.length) > tolerance) tolerance + 1 else Texte.distance(c, k.coeur, tolerance)
+            val d = if (kotlin.math.abs(colle.length - k.colle.length) > tolerance) tolerance + 1 else minOf(Texte.distance(c, k.coeur, tolerance), Texte.distance(colle, k.colle, tolerance))
             when {
+                d > 0 && !aMotCle && k.lettres < 7 && !(k.type == "CHATEAU" && "ATEAU" in texteEntier) -> null // « Terres » n'est pas « Torres »
                 d <= tolerance -> k to d
                 k.coeur.length >= 7 && " $c ".contains(" ${k.coeur} ") -> k to tolerance + 1
                 else -> null
@@ -362,12 +544,13 @@ object Reconnaissance {
             Connu(it, n, c, c in nomsAppellations)
         }
         val trouves = LinkedHashSet<String>()
-        (lignes + candidats).forEach { l -> reconnaitre(l, liste)?.let { trouves += it.nom } }
+        val texteEntier = Texte.normaliser(lignes.joinToString(" "))
+        (lignes + candidats).forEach { l -> reconnaitre(l, liste, texteEntier)?.let { trouves += it.nom } }
         // Puis les ~9 000 domaines de X-Wines, seulement là où aucun nom de la liste courte ou de la cave n'a été trouvé.
         if (etendus.isNotEmpty()) {
             val grande = listeEtendue(etendus)
             (lignes + candidats).forEach { l ->
-                if (reconnaitre(l, liste) == null) reconnaitre(l, grande)?.let { k ->
+                if (reconnaitre(l, liste, texteEntier) == null) reconnaitre(l, grande, texteEntier)?.let { k ->
                     if (trouves.none { Domaines.memeDomaine(it, k.nom) }) trouves += k.nom
                 }
             }
@@ -404,22 +587,100 @@ object Reconnaissance {
      * Sur beaucoup d'étiquettes, « CHÂTEAU » est écrit sur une ligne et le nom juste en dessous :
      * on les recolle (« Château » + « Lynch-Bages »). Renvoie les lignes recollées en premier, puis toutes les lignes.
      */
-    fun recollerLignes(lignes: List<LigneLue>): List<String> {
+    fun recollerLignes(toutes: List<LigneLue>, largeur: Int? = null): List<String> {
+        val lignes = sansVoisines(toutes, largeur)
         val recollees = lignes.filter { seulMotCle.matches(Texte.normaliser(it.texte)) }.mapNotNull { mc ->
             lignes.filter { it !== mc && it.haut >= mc.haut + mc.hauteur / 2 && it.haut - mc.bas < mc.hauteur * 3 }
-                .filter { minOf(it.droite, mc.droite) - maxOf(it.gauche, mc.gauche) > 0 } // l'une au-dessus de l'autre
+                .filter { chevauche(it, mc) && peutSuivreChateau(Texte.normaliser(it.texte)) }
                 .minByOrNull { it.haut }
                 ?.let { "${mc.texte.trim()} ${it.texte.trim()}" }
         }
-        return recollees + lignes.sortedByDescending { it.hauteur }.map { it.texte }
+        return recollees + lignes.sortedByDescending { it.hauteur }.map { avecMedaille(it, lignes) } + appellationsCoupees(lignes)
+    }
+
+    /**
+     * Dans une cave, les étiquettes voisines entrent souvent par les bords de la photo. On écarte les lignes centrées tout au
+     * bord et coupées par lui (ou un second millésime), et seulement s'il reste de quoi lire au milieu.
+     */
+    private fun sansVoisines(lignes: List<LigneLue>, largeur: Int?): List<LigneLue> {
+        if (largeur == null) return lignes
+        fun centre(l: LigneLue) = (l.gauche + l.droite) / 2.0 / largeur
+        fun auBord(l: LigneLue) = centre(l) !in 0.14..0.86
+        fun millesime(l: LigneLue) = annee.containsMatchIn(l.texte)
+        val milieuDate = lignes.any { !auBord(it) && millesime(it) }
+        val gardees = lignes.filterNot { l ->
+            auBord(l) && if (millesime(l)) milieuDate else (l.gauche < largeur * 0.02 || l.droite > largeur * 0.98) &&
+                trouverDegre(listOf(l.texte)) == null && trouverContenance(listOf(l.texte)) == null
+        }
+        return if (gardees.count { it.texte.count(Char::isLetter) >= 5 } >= 3) gardees else lignes
+    }
+
+    /** Sous « CHÂTEAU » : le nom, pas « 2017 », « Vin biologique », « Bordeaux Supérieur » ni « Cuvée La Croix ». */
+    private fun peutSuivreChateau(n: String): Boolean {
+        val mots = n.split(' ')
+        return n.any(Char::isLetter) && n !in generiques && mots.first() !in setOf("CUVEE", "CRU", "APPELLATION", "MIS", "PRODUIT", "VIN", "VINS") && mots.none { it in motsDePhrase } &&
+            !(n in nomsAppellations && mots.size > 2) &&
+            !mots.all { it in vocabulaire || it in motsCle || it.all(Char::isDigit) }
+    }
+
+    /** L'une au-dessus de l'autre, au moins en partie. */
+    private fun chevauche(a: LigneLue, b: LigneLue) = minOf(a.droite, b.droite) - maxOf(a.gauche, b.gauche) > 0
+
+    /** « OR » puis « 2018 » en dessous, dans le rond d'une médaille : réunis, pour ne pas prendre 2018 pour le millésime. */
+    private fun avecMedaille(ligne: LigneLue, lignes: List<LigneLue>): String {
+        if (!anneeSeule.matches(ligne.texte.trim())) return ligne.texte
+        val dessus = lignes.filter { it !== ligne && it.bas <= ligne.haut + ligne.hauteur / 2 && ligne.haut - it.bas < ligne.hauteur * 3 / 2 && chevauche(it, ligne) }
+            .maxByOrNull { it.bas } ?: return ligne.texte
+        return if (avantAnneeDeConcours.containsMatchIn(Texte.normaliser(dessus.texte))) "${dessus.texte.trim()} ${ligne.texte.trim()}" else ligne.texte
+    }
+
+    private val anneeSeule = Regex("(19|20)\\d\\d")
+
+    /**
+     * « CÔTES DU » / « RHÔNE », « Clairette » / « de Die » : une appellation écrite sur deux ou trois lignes, ou en deux
+     * morceaux côte à côte. Renvoie les appellations entières qu'aucune ligne ne contient seule.
+     */
+    private fun appellationsCoupees(lignes: List<LigneLue>): List<String> {
+        val norm = lignes.associateWith { Texte.normaliser(it.texte) }.filterValues { it.isNotEmpty() && it.length <= 40 }
+        val deja = lignes.joinToString("  ", " ", " ") { Texte.normaliser(it.texte) }
+        fun suivantes(l: LigneLue): List<LigneLue> {
+            val dessous = norm.keys.filter { it !== l && it.haut >= l.haut + l.hauteur / 2 && it.haut - l.bas < maxOf(l.hauteur, it.hauteur) * 3 / 2 && chevauche(it, l) }
+                .minByOrNull { it.haut }
+            val aCote = norm.keys.filter { it !== l && it.gauche >= l.droite - l.hauteur / 2 && it.gauche - l.droite < l.hauteur * 2 &&
+                minOf(it.bas, l.bas) - maxOf(it.haut, l.haut) > minOf(it.hauteur, l.hauteur) / 2 }.minByOrNull { it.gauche }
+            return listOfNotNull(aCote, dessous)
+        }
+        val trouvees = LinkedHashSet<String>()
+        fun chercher(texte: String) {
+            val mots = texte.split(' ')
+            for (i in mots.indices) for (j in i + 2..mots.size) {
+                val nom = mots.subList(i, j).joinToString(" ")
+                if (nom in nomsAppellations && " $nom " !in deja) trouvees += nom
+            }
+        }
+        for ((l, n) in norm) for (l2 in suivantes(l)) {
+            val deux = n + " " + norm.getValue(l2)
+            chercher(deux)
+            for (l3 in suivantes(l2)) if (l3 !== l) chercher(deux + " " + norm.getValue(l3))
+        }
+        // « HAUTES CÔTES DE NUITS » plutôt que « CÔTES DE NUITS », lu dans les mêmes lignes.
+        return trouvees.filter { t -> trouvees.none { it != t && " $t " in " $it " } }
     }
 
     // ------------------------------------------------ Degré et contenant
 
-    private val regexDegre = Regex("(\\d{1,2})\\s*(?:[,.]\\s*(\\d))?\\s*%\\s*(?:VOL|ALC|$)", RegexOption.IGNORE_CASE)
+    private val regexDegre = Regex("(?<!\\d)(?<!\\d[,.])(\\d{1,2})\\s*(?:[,.]\\s*(\\d))?\\s*(?:%\\s*(?:VOL|ALC|$)|[S°]?\\s*(?:ALC\\s*/?\\s*)?VOL)", RegexOption.IGNORE_CASE)
+    /** « 312,5% VOL. » : un chiffre voisin collé au degré par la lecture. */
+    private val degreColle = Regex("(1\\d)[,.](\\d)\\s*%\\s*VOL", RegexOption.IGNORE_CASE)
+    /** « Servir à 16° » : la température, pas le degré d'alcool. */
+    private val temperature = Regex("SERVI|TEMPERATURE|DEGUST|ENTRE|BOIRE|CONSERV|FRAIS")
 
     fun trouverDegre(lignes: List<String>): String? = lignes.firstNotNullOfOrNull { l ->
-        regexDegre.find(l.replace("°", "%"))?.let { m ->
+        // « 12 % » seul est un degré ; « élevé en fûts pour 10 % » n'en est pas un.
+        val sansMention = "VOL" !in l.uppercase() && "ALC" !in l.uppercase()
+        if (sansMention && l.trim().length > 12) null
+        else if ('°' in l && "VOL" !in l.uppercase() && temperature.containsMatchIn(Texte.normaliser(l))) null
+        else (regexDegre.find(l.replace("°", "%")) ?: degreColle.find(l))?.let { m ->
             val entier = m.groupValues[1].toInt()
             if (entier !in 8..22) null
             else if (m.groupValues[2].isNotEmpty()) "$entier,${m.groupValues[2]} %" else "$entier %"
@@ -427,9 +688,11 @@ object Reconnaissance {
     }
 
     private val regexVolume = Regex("(\\d{1,4}(?:[,.]\\d{1,2})?)\\s*(CL|ML|L|LITRES?)(?![\\p{L}])", RegexOption.IGNORE_CASE)
+    /** « 75d », « 75c1 » : « 75 cl » mal lu. */
+    private val clMalLu = Regex("(?<!\\d)(37,5|50|75|150)\\s?(?:d|c[1I|])(?![\\p{L}\\d])")
 
     fun trouverContenance(lignes: List<String>): String? = lignes.firstNotNullOfOrNull { l ->
-        regexVolume.findAll(l).firstNotNullOfOrNull { m ->
+        regexVolume.findAll(l.replace(clMalLu, "$1 cl")).firstNotNullOfOrNull { m ->
             val v = m.groupValues[1].replace(",", ".").toDoubleOrNull() ?: return@firstNotNullOfOrNull null
             val cl = when (m.groupValues[2].uppercase()) { "CL" -> v; "ML" -> v / 10; else -> v * 100 }
             when (Math.round(cl * 10).toInt()) {

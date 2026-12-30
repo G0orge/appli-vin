@@ -61,6 +61,15 @@ class VinsConnusTest {
     }
 
     @Test
+    fun `la cuvee seule donne le domaine quand son nom n'est pas lu`() {
+        val id = Reconnaissance.identifier(listOf("CHEMIN DE MOSCOU", "2021"), annee)
+        assertEquals("Gayda – Chemin de Moscou", id.nomAvecCuvee())
+        assertEquals("Pays d'Oc", id.appellation?.nom)
+        // Des mots courants ou une autre appellation ne suffisent pas.
+        assertNull(Reconnaissance.identifier(listOf("CHEMIN DE MOSCOU", "SANCERRE"), annee).vin)
+    }
+
+    @Test
     fun `un cepage seul improbable pour un assemblage n'est pas repris`() {
         val pagodes = VinsConnus.vins.first { it.cuvee == "Pagodes de Cos" }
         assertNull(VinsConnus.cepagesPourFiche(pagodes, BaseAppellations.toutes.first { it.nom == "Saint-Estèphe" }))

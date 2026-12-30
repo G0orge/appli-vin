@@ -41,6 +41,8 @@ object VinsConnus {
     /** Noms des domaines, sans doublon. */
     var domaines: List<String> = emptyList()
         private set
+    internal var nomsDesDomaines: Set<String> = emptySet()
+        private set
     val charge: Boolean get() = vins.isNotEmpty()
 
     private fun couleur(code: String) = when (code) {
@@ -58,6 +60,7 @@ object VinsConnus {
                 appellationSupposee = c[3].trim().startsWith("~"))
         }.toList()
         domaines = vins.map { it.domaine }.distinct()
+        nomsDesDomaines = domaines.toSet()
     }
 
     /** Même logique que [Domaines.memeDomaine], avec les mots déjà calculés. */
@@ -77,17 +80,36 @@ object VinsConnus {
         val candidats = vins.filter { memeDomaine(it.motsDomaine, mp) }
         if (candidats.isEmpty()) return null
         val texte = " " + texteNormalise.trim() + " " + Texte.normaliser(producteur) + " "
-        val motsTexte = texte.trim().split(' ').filter { it.isNotEmpty() }
-        fun lu(m: String) = " $m " in texte ||
-            (m.length >= 6 && motsTexte.any { kotlin.math.abs(it.length - m.length) <= 1 && Texte.distance(m, it, 1) <= 1 })
-
-        val cuvee = candidats.filter { it.motsCuvee.isNotEmpty() && it.motsCuvee.all(::lu) }
+        val lu = lecteur(texte)
+        val cuvee = candidats.filter { it.motsCuvee.isNotEmpty() && it.motsCuvee.all(lu) && compatible(it, appellation) }
             .maxWithOrNull(compareBy<VinConnu> { it.motsCuvee.sumOf { m -> m.length } }
                 .thenBy { if (appellation != null && it.couleur == appellation.couleur) 1 else 0 }
                 .thenBy { if (appellation != null && correspond(it, appellation)) 1 else 0 })
         if (cuvee != null) return cuvee
         if (appellation == null) return null
         return candidats.firstOrNull { it.motsCuvee.isEmpty() && it.couleur == appellation.couleur && correspond(it, appellation) }
+    }
+
+    /** Un mot est-il lu dans [texte] (entouré d'espaces), à une lettre près s'il est assez long ? */
+    private fun lecteur(texte: String): (String) -> Boolean {
+        val mots = texte.trim().split(' ').filter { it.isNotEmpty() }
+        return { m -> " $m " in texte ||
+            (m.length >= 6 && mots.any { kotlin.math.abs(it.length - m.length) <= 1 && Texte.distance(m, it, 1) <= 1 }) }
+    }
+
+    /** Une cuvée d'une autre appellation que celle lue n'est pas la bonne (sauf si l'une des deux est inconnue). */
+    private fun compatible(vin: VinConnu, ap: Appellation?): Boolean {
+        if (ap == null || vin.appellationSupposee) return true
+        val siennes = appellationsDe(vin)
+        return siennes.isEmpty() || siennes.any { it.nom == ap.nom || it.region == ap.region && (it.nom in ap.nom || ap.nom in it.nom) }
+    }
+
+    /** Le vin dont la cuvée, au nom assez long, est lue en entier et n'existe que dans un seul domaine. */
+    internal fun parCuvee(texteNormalise: String, appellation: Appellation?): VinConnu? {
+        val lu = lecteur(" " + texteNormalise.trim() + " ")
+        val trouves = vins.filter { v -> v.motsCuvee.size >= 2 && v.motsCuvee.sumOf { it.length } >= 12 &&
+            v.motsCuvee.none(Reconnaissance::motDEtiquette) && v.motsCuvee.all(lu) && compatible(v, appellation) }
+        return trouves.firstOrNull()?.takeIf { v -> trouves.all { it.domaine == v.domaine } }
     }
 
     private fun correspond(vin: VinConnu, ap: Appellation) = appellationsDe(vin).any { it.nom == ap.nom }

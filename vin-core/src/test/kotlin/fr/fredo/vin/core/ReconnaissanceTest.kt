@@ -277,6 +277,131 @@ class ReconnaissanceTest {
         assertEquals("Fitou", nom("Domaine Bertrand-Bergé", "Fitou", "11350 Paziols - Aude", "2018")?.nom)
     }
 
+    // Les cas suivants viennent de vraies photos de bouteilles (Open Food Facts), lues telles quelles.
+
+    private fun lu(vararg l: String) = Reconnaissance.identifier(l.toList(), annee)
+
+    @Test
+    fun `produit de France n'est pas le Chateau de France`() {
+        assertEquals("Patriarche", lu("FRANCE", "BOURGOGNE", "APPELLATION CRÉMANT DE BOURGOGNE CONTROLEE", "BRUT", "PATRIARCHE", "PERE & FILS").producteur)
+        assertEquals("", lu("PRODUIT DE", "FRANCE", "BORDEAUX", "2019").producteur)
+        assertEquals("Château de France", lu("CHÂTEAU DE FRANCE", "PESSAC-LÉOGNAN", "2016").producteur)
+    }
+
+    @Test
+    fun `un prenom ou un autre type de domaine ne devient pas un chateau connu`() {
+        assertEquals("Jacques Chaput", lu("CHAMPAGNE", "JACQUES CHAPUT", "JACQUES", "BRUT").producteur)
+        assertEquals("Mas Olivier", lu("MAS OLIVIER", "FAUGÈRES").producteur)
+        assertEquals("", lu("TERRES", "BORDEAUX").producteur)
+    }
+
+    @Test
+    fun `les phrases et mentions de l'etiquette ne sont pas des noms`() {
+        assertEquals("", lu("BERGERAC", "Recommandé et sélectionné", "Par notre œnologue", "Moelleux", "Merlot").producteur)
+        assertEquals("", lu("Mis en bouteille au domaine", "CABERNET D'ANJOU").producteur)
+        assertEquals("", lu("CORBIÈRES", "croquant, de la fraîcheur et", "fin et fruité").producteur)
+        assertEquals("Château Galan", lu("âteau Galan", "MÉDOC").producteur)
+        assertEquals("Le Grand Noir", lu("LE GRAND NOIR", "ROSÉ").producteur)
+        assertEquals("Château Grand Marchand", lu("Château Grand Marchand", "BORDEAUX").producteur)
+    }
+
+    @Test
+    fun `l'annee d'une medaille n'est pas le millesime`() {
+        assertEquals(2016, lu("CRU BOURGEOIS", "2016", "HAUT-MÉDOC", "Médaille d'or 2018").millesime)
+        assertEquals(2017, lu("PINOT GRIS", "2017", "Argent 2018").millesime)
+        assertNull(lu("BORDEAUX", "26/06/2021").millesime)
+        // Dans le rond de la médaille, « OR » et l'année sont sur deux lignes.
+        val lignes = listOf(LigneLue("2019", 300, 500, 400, 540), LigneLue("MÉDAILLE", 20, 100, 90, 120),
+            LigneLue("D'OR", 30, 125, 80, 145), LigneLue("2020", 30, 150, 80, 170), LigneLue("CÔTES DU RHÔNE", 200, 300, 500, 340))
+        assertEquals(2019, Reconnaissance.identifier(Reconnaissance.recollerLignes(lignes), annee).millesime)
+    }
+
+    @Test
+    fun `un mot courant n'est pas une appellation mal lue`() {
+        assertNull(lu("BRIQUE", "CARTON", "A RECYCLER").appellation)
+        assertEquals("Champagne", lu("CHAMPAGNE", "Canard-Duchêne", "dans le parc naturel de la Montagne de Reims").appellation?.nom)
+        assertEquals("Champagne", lu("CHAMPAGNE", "Belle Cuvée", "BRUT").appellation?.nom)
+    }
+
+    @Test
+    fun `l'adresse du negociant n'est pas l'appellation`() {
+        assertEquals("Fixin", lu("MOILLARD", "FIXIN", "APPELLATION D'ORIGINE PROTÉGÉE", "Moillard, négociant à F 21190 Meursault").appellation?.nom)
+        assertEquals("Pouilly-Fuissé", lu("POUILLY-FUISSÉ", "21700 Nuits-Saint-Georges").appellation?.nom)
+        assertEquals("Côtes du Rhône", lu("APPELLATION CÔTES DU RHÔNE PROT", "SAINT ROMA").appellation?.nom)
+        assertEquals("Sylvaner d'Alsace", lu("APPELLATION ALSACE CONTROLEE", "Sylvaner").appellation?.nom)
+        // Rien d'autre à lire : l'adresse reste un bon indice.
+        assertEquals("Pauillac", lu("Château Exemple", "33250 Pauillac").appellation?.nom)
+    }
+
+    @Test
+    fun `une appellation coupee sur deux lignes est reconnue`() {
+        fun nom(vararg l: LigneLue) = Reconnaissance.identifier(Reconnaissance.recollerLignes(l.toList()), annee).appellation?.nom
+        // Les lignes sont lues par taille : « Clairette » et « de Die » se retrouvaient séparées.
+        assertEquals("Clairette de Die", nom(LigneLue("Clairette", 100, 100, 400, 180), LigneLue("CUVÉE EXCELLENCE", 100, 20, 400, 90),
+            LigneLue("TRADITION", 100, 260, 400, 325), LigneLue("de Die", 180, 190, 320, 240)))
+        assertEquals("Côtes du Rhône", nom(LigneLue("CÔTES", 100, 100, 300, 160), LigneLue("DU", 180, 170, 220, 190),
+            LigneLue("RHÔNE", 100, 200, 300, 260), LigneLue("LES APHILLANTHES", 50, 300, 350, 330)))
+        assertEquals("Languedoc", nom(LigneLue("LANGUEDOC", 100, 100, 300, 140), LigneLue("Rouge", 100, 600, 200, 620)))
+    }
+
+    @Test
+    fun `le mot chateau seul n'est pas recolle a l'annee`() {
+        val l = listOf(LigneLue("CHÂTEAU", 100, 100, 300, 140), LigneLue("2017", 160, 145, 240, 160), LigneLue("BOURDIEU", 100, 170, 300, 210))
+        assertEquals("Château Bourdieu", Reconnaissance.identifier(Reconnaissance.recollerLignes(l), annee).producteur)
+    }
+
+    @Test
+    fun `degre et contenant mal lus`() {
+        assertEquals("12,5 %", Reconnaissance.trouverDegre(listOf("75d 12,5% vol.")))
+        assertEquals("75 cl", Reconnaissance.trouverContenance(listOf("75d 12,5% vol.")))
+        assertEquals("19 %", Reconnaissance.trouverDegre(listOf("19 Svol.")))
+        assertEquals("15 %", Reconnaissance.trouverDegre(listOf("Alc.15%")))
+        assertNull(Reconnaissance.trouverDegre(listOf("Servir à 16°", "2020°", "élevé en fûts neufs pour 10%")))
+    }
+
+    @Test
+    fun `accents etrangers et lettres prises pour des chiffres`() {
+        assertEquals("Château Exemple", lu("CHẤTEAU EXEMPLE", "MÉDOC").producteur)
+        assertEquals("Côtes du Rhône", lu("Cộtes du Rhộne").appellation?.nom)
+        assertEquals(2018, lu("BORDEAUX", "2O18").millesime)
+        assertEquals(2017, lu("BORDEAUX", "2 O I 7").millesime)
+    }
+
+    @Test
+    fun `une appellation aux lettres espacees ou collees est reconnue`() {
+        assertEquals("Sancerre", lu("SAN CERRE").appellation?.nom)
+        assertEquals("Clairette de Die", lu("CLAIRETTE DEDIE").appellation?.nom)
+        // Ni une adresse, ni un nom à peu près semblable ne prennent la place de l'appellation.
+        assertEquals("Bergerac", lu("BERGERAC", "APPELLATION BERGERAC CONTROLEE", "33330 SAINT-EMILION").appellation?.nom)
+        assertEquals("Bordeaux", lu("TERTRE DE MONT ST", "ST PEY", "BORDEAUX").appellation?.nom)
+    }
+
+    @Test
+    fun `vin jaune plutot que l'appellation du Jura`() {
+        assertEquals("Vin Jaune", lu("CÔTES DU JURA", "VIN JAUNE", "62 cl").appellation?.nom)
+    }
+
+    @Test
+    fun `la mention legale abimee n'est pas un nom`() {
+        assertEquals("", lu("ellation D'ORIGINE PRoTÉGÉ", "BORDEAUX").producteur)
+        assertEquals("", lu("Appellation D'Origine Protege", "BORDEAUX").producteur)
+        assertEquals("", lu("hâäteau", "BORDEAUX").producteur)
+    }
+
+    @Test
+    fun `la bouteille voisine coupee par le bord est ignoree`() {
+        val lignes = listOf(
+            LigneLue("SANCERRE", 0, 300, 130, 340), LigneLue("2011", 40, 400, 120, 430),
+            LigneLue("DOMAINE EXEMPLE", 350, 300, 650, 340), LigneLue("CHINON", 400, 380, 600, 420), LigneLue("2019", 460, 440, 540, 470),
+            LigneLue("Mis en bouteille au domaine", 350, 500, 650, 520),
+        )
+        val lu = Reconnaissance.identifier(Reconnaissance.recollerLignes(lignes, 1000), annee)
+        assertEquals("Chinon", lu.appellation?.nom)
+        assertEquals(2019, lu.millesime)
+        // Pas d'autre année au milieu : celle du bord est gardée.
+        assertEquals(2011, Reconnaissance.identifier(Reconnaissance.recollerLignes(lignes.filter { it.texte != "2019" }, 1000), annee).millesime)
+    }
+
     @Test
     fun baseSansDoublon() {
         val ids = BaseAppellations.toutes.map { it.id }
