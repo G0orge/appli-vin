@@ -67,6 +67,7 @@ import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.RechercheInternet
 import fr.fredo.vin.core.ConseilGarde
 import fr.fredo.vin.core.Couleur
+import fr.fredo.vin.core.CoteChalonnaise
 import fr.fredo.vin.core.DegustationsRvf
 import fr.fredo.vin.core.GrandsCrusAlsace
 import fr.fredo.vin.core.PrixPrimeurs
@@ -1190,7 +1191,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 SousTitre("Le vin")
                 if (ap != null) {
                     Text("${ap.nom} ${(couleurVin ?: ap.couleur).libelle.lowercase()} (${ap.region}). ${styleVin?.nom}. ${styleVin?.gout?.bouche.orEmpty()}")
-                    remember(enCours) { GrandsCrusAlsace.presentation(enCours) }?.let { Text(it) }
+                    remember(enCours) { GrandsCrusAlsace.presentation(enCours) ?: CoteChalonnaise.presentation(enCours) }?.let { Text(it) }
                     conseil?.let { Text(it.explication, style = MaterialTheme.typography.bodySmall) }
                 } else {
                     Text("Choisis l'appellation pour obtenir la description.", style = MaterialTheme.typography.bodySmall)

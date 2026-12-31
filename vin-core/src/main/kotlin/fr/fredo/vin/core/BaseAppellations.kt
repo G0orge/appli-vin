@@ -142,6 +142,9 @@ object BaseAppellations {
         ap("Hautes-Côtes de Beaune", "Bourgogne", ROUGE, PN, 2, 3, 6, 8, ROUGE_PINOT_LEGER, "Bourgogne Hautes-Côtes de Beaune"),
         ap("Bourgogne", "Bourgogne", ROUGE, PN, 1, 2, 5, 8, ROUGE_PINOT_LEGER, "Bourgogne Pinot Noir"),
         ap("Bourgogne", "Bourgogne", BLANC, CH, 1, 1, 4, 6, BLANC_BOURGOGNE, "Bourgogne Chardonnay"),
+        ap("Bourgogne Côte Chalonnaise", "Bourgogne", ROUGE, PN, 1, 2, 5, 8, ROUGE_PINOT_LEGER),
+        ap("Bourgogne Côte Chalonnaise", "Bourgogne", BLANC, CH, 1, 1, 4, 6, BLANC_BOURGOGNE),
+        ap("Bourgogne Côtes du Couchois", "Bourgogne", ROUGE, PN, 1, 2, 5, 8, ROUGE_PINOT_LEGER),
         ap("Bourgogne Aligoté", "Bourgogne", BLANC, "Aligoté", 0, 1, 3, 4, BLANC_MINERAL, "Aligoté"),
         ap("Crémant de Bourgogne", "Bourgogne", EFFERVESCENT, "Chardonnay, Pinot noir", 0, 1, 3, 5, BULLES),
 

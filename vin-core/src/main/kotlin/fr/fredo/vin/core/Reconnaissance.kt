@@ -29,7 +29,7 @@ object Reconnaissance {
 
     /** Appellations régionales très larges : on les retient seulement si rien de plus précis n'est trouvé. */
     private val generiques = setOf(
-        "BORDEAUX", "BORDEAUX SUPERIEUR", "COTES DE BORDEAUX", "BOURGOGNE", "LANGUEDOC", "PAYS D OC",
+        "BORDEAUX", "BORDEAUX SUPERIEUR", "COTES DE BORDEAUX", "BOURGOGNE", "BOURGOGNE COTE CHALONNAISE", "BOURGOGNE COTES DU COUCHOIS", "LANGUEDOC", "PAYS D OC",
         "COTES DU RHONE", "CHAMPAGNE", "RIESLING", "PINOT GRIS", "PINOT BLANC", "GEWURZTRAMINER", "SYLVANER",
         "SAVOIE", "CORSE", "MOSEL", "PORT", "RIOJA",
         // IGP et vins sans appellation : choisis seulement si rien de plus précis n'est lu.
@@ -208,7 +208,7 @@ object Reconnaissance {
             val (distance, passage) = (if (norm.contains(" ${n.normalise} ")) 0 to n.normalise else plusProche(n.normalise, mots))
                 ?: continue
             if (distance > tolerance(n.normalise.length)) continue
-            if (domainesLus.any { " $passage " in it && (distance > 0 || it == " VEGA SICILIA ") }) continue
+            if (domainesLus.any { " $passage " in it && (distance > 0 || it in domainesAuNomDeLieu) }) continue
             var score = n.normalise.length - 30 * distance
             if (n.normalise != "ALSACE" && mention.any { it.contains(" $passage ") }) score += 1000
             if (n.normalise in generiques) score -= 100
@@ -232,6 +232,9 @@ object Reconnaissance {
         }
         return meilleur?.let { choisirCouleur(it.appellation, norm) }
     }
+
+    /** Le nom du domaine contient celui d'une appellation, qui n'est pas la sienne. */
+    private val domainesAuNomDeLieu = setOf(" VEGA SICILIA ", " ALINE BEAUNE ")
 
     private val domainesConnus: List<String> by lazy { Producteurs.connus.map { " ${Texte.normaliser(it)} " } }
 

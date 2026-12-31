@@ -23,4 +23,18 @@ class FichierVinsConnusTest {
         assertEquals(setOf("Hermitage"), fiche("M. Chapoutier", "Ermitage Le Pavillon"))
         assertEquals(setOf("Coteaux du Layon"), fiche("Domaine Cady", "Les Varennes"))
     }
+
+    @Test
+    fun `chaque vin de Cote chalonnaise est reconnu parmi tous ceux du fichier`() {
+        val fichier = listOf("donnees/vins-connus.tsv", "vin-core/donnees/vins-connus.tsv").map(::File).first { it.exists() }
+        VinsConnus.charger(fichier.readText())
+        val rates = DegustationsRvf.toutes.filter { it.source == DegustationsRvf.N704 }.filter { d ->
+            val lignes = listOf(d.domaine.uppercase(), d.appellation.uppercase(), d.cuvee.uppercase(),
+                if (d.couleur == Couleur.ROUGE) "VIN ROUGE" else "VIN BLANC", "${d.millesimes[0]}").filter { it.isNotEmpty() }
+            val id = Reconnaissance.identifier(lignes, 2026)
+            val b = BouteilleCave("x", 0, null, id.nomAvecCuvee(), id.appellation?.id, id.millesime, 1, texteLu = id.texteLu)
+            DegustationsRvf.pour(b) != listOf(d)
+        }
+        assertEquals(emptyList(), rates.map { "${it.vin}" })
+    }
 }

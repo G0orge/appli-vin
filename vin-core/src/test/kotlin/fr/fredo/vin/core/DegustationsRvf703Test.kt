@@ -31,12 +31,15 @@ class DegustationsRvf703Test {
 
     // ------------------------------------------------ Alsace
 
-    @Test
-    fun `chaque assemblage d'Alsace est reconnu sur son etiquette`() {
+    // En deux moitiés : la version web limite chaque test à deux secondes.
+    @Test fun `chaque assemblage d'Alsace est reconnu sur son etiquette, premiere moitie`() = assemblagesReconnus(0)
+    @Test fun `chaque assemblage d'Alsace est reconnu sur son etiquette, seconde moitie`() = assemblagesReconnus(1)
+
+    private fun assemblagesReconnus(moitie: Int) {
         VinsConnus.charger(extrait)
         val n703 = DegustationsRvf.toutes.filter { it.source == DegustationsRvf.N703 }
         assertEquals(71, n703.size)
-        n703.forEach { d ->
+        n703.filterIndexed { i, _ -> i % 2 == moitie }.forEach { d ->
             val ap = if (d.appellation == "Alsace Grand Cru") listOf("ALSACE GRAND CRU", d.cru.uppercase()) else listOf(d.appellation.uppercase())
             val lignes = listOf(d.domaine.uppercase(), d.cuvee.uppercase()) + ap + (d.millesimes.firstOrNull() ?: 2022).toString()
             val b = lue(*lignes.filter { it.isNotBlank() }.toTypedArray())

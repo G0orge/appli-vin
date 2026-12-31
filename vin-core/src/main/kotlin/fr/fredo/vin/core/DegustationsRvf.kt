@@ -3,13 +3,14 @@ package fr.fredo.vin.core
 /**
  * Cuvées dégustées par La Revue du vin de France : n° 705 (vieux vins doux naturels et rancios secs du Roussillon, blancs secs
  * des crus classés de 1855) et n° 706 (rieslings des Grands crus d'Alsace, Châteauneuf-du-Pape ; voir [DegustationsRvf706]),
- * n° 703 (alsaces de plusieurs cépages ; voir [DegustationsRvf703]). Les grands bordeaux des n° 653 et 703 sont dans [GrandsBordeaux].
+ * n° 704 (Côte chalonnaise ; voir [DegustationsRvf704]), n° 703 (alsaces de plusieurs cépages ; voir [DegustationsRvf703]). Les grands bordeaux des n° 653 et 703 sont dans [GrandsBordeaux].
  * On n'en reprend que des faits (cuvée, cépages, millésimes goûtés, plat conseillé, aptitude à la garde), dits avec nos mots :
  * ni les commentaires de dégustation, ni les notes, ni les prix.
  */
 object DegustationsRvf {
     const val N653 = "La Revue du vin de France n° 653 (septembre 2021)"
     const val N703 = "La Revue du vin de France n° 703 (septembre 2026)"
+    const val N704 = "La Revue du vin de France n° 704 (octobre 2026)"
     const val N705 = "La Revue du vin de France n° 705 (novembre 2026)"
     const val N706 = "La Revue du vin de France n° 706 (décembre 2026 / janvier 2027)"
 
@@ -27,22 +28,29 @@ object DegustationsRvf {
         /** Conseils de garde qui ne valent que pour un millésime goûté. */
         val gardeParMillesime: Map<Int, String> = emptyMap(),
         val type: TypeAlsace? = null,
-        /** Vieillit mieux qu'un simple alsace : garde d'un riesling d'Alsace. */
+        /** Vieillit mieux que son appellation (un simple alsace, un bouzeron). */
         val deGarde: Boolean = false,
     ) {
         /** Vin d'Alsace de plusieurs cépages (n° 703). */
         internal val assemblage get() = source == N703
+        /** Vin de la Côte chalonnaise (n° 704) : sa cuvée est souvent un climat, partagé par plusieurs domaines. */
+        internal val climat get() = source == N704
         /** « Tradition » est le nom que la revue donne à la cuvée principale ; il est rarement sur l'étiquette. */
         internal val principale get() = cuvee.isEmpty() || cuvee == "Tradition"
         internal val vin = VinConnu(domaine, listOf(if (cru.isEmpty()) "" else if (assemblage) "Grand Cru $cru" else "Riesling Grand Cru $cru", cuvee.takeUnless { principale }.orEmpty())
             .filter { it.isNotEmpty() }.joinToString(" "), couleur, appellation, cepages, degre = "", cepagesSurs = true,
-            assemblage = assemblage, nePasDeduire = assemblage || cru.isNotEmpty())
+            assemblage = assemblage, nePasDeduire = assemblage || climat || cru.isNotEmpty())
         /** « Pinot », « Blanc » : un nom trop courant pour reconnaître la cuvée au scan. */
         internal val nomCourant get() = !principale && (vin.motsCuvee.isEmpty() || cuvee == "Pinot" || cuvee.startsWith("Assemblage"))
         /** Mots de la cuvée, sans l'article. Une cuvée d'une ou deux lettres (« K », « HW ») se cherche telle quelle. */
         internal val motsCuvee: List<String> = if (principale) emptyList() else
             VinConnu(domaine, cuvee, couleur, "", emptyList(), "").motsCuvee.filter { it != "LES" }.ifEmpty { listOf(Texte.normaliser(cuvee)) }
     }
+
+    /** Les climats s'écrivent de plusieurs façons : Velley, Velleys, Veleys ou Vellées ; Champs Martin ou Martins. */
+    private fun ecritureDeClimat(texteNormalise: String) = texteNormalise.replace(VELLEYS, "VELLEY").replace(PLURIEL, "")
+    private val VELLEYS = "\\bVELL?E(YS?|ES?)\\b".toRegex()
+    private val PLURIEL = "S\\b".toRegex()
 
     /** Le style d'un alsace de plusieurs cépages, quand la revue le donne. */
     enum class TypeAlsace(val code: String, val phrase: String, val style: Style) {
@@ -198,6 +206,18 @@ Château du Tertre||B|Atlantique|2025,2014|Chardonnay, Sauvignon blanc, Gros man
             TypeAlsace.entries.firstOrNull { it.code == c[5] }, deGarde = c[7].startsWith("+"))
     }
 
+    private fun coteChalonnaise(): List<Degustation> {
+        var appellation = ""
+        return DegustationsRvf704.DONNEES.trim().lines().mapNotNull { l ->
+            val c = l.split('|').map { it.trim() }
+            if (c.size == 1) { appellation = l.trim(); return@mapNotNull null }
+            require(c.size == 5) { l }
+            val cepages = when (appellation) { "Bouzeron", "Bourgogne Aligoté" -> listOf("Aligoté"); "Montagny" -> listOf("Chardonnay"); else -> emptyList() }
+            Degustation(c[1], c[2], if (c[0] == "R") Couleur.ROUGE else Couleur.BLANC, appellation, listOf(c[3].toInt()), cepages, emptyList(), "", N704,
+                gardeParMillesime = if (c[4].isEmpty()) emptyMap() else mapOf(c[3].toInt() to c[4].removePrefix("+")), deGarde = c[4].startsWith("+"))
+        }
+    }
+
     /** [conseil] : ce que la revue dit du millésime entier, quand elle ne dit rien du vin lui-même. */
     private fun chateauneuf(donnees: String, couleur: Couleur, millesime: Int, conseil: String) = donnees.trim().lines().map { l ->
         val c = l.split('|').map { it.trim() }
@@ -207,7 +227,7 @@ Château du Tertre||B|Atlantique|2025,2014|Chardonnay, Sauvignon blanc, Gros man
     }
 
     val toutes: List<Degustation> by lazy {
-        numero705() + rieslings() + assemblages() +
+        numero705() + rieslings() + assemblages() + coteChalonnaise() +
             chateauneuf(DegustationsRvf706.CHATEAUNEUF_ROUGES_2024, Couleur.ROUGE, 2024, "Les rouges de 2024 gagnent à attendre une bonne année en bouteille.") +
             chateauneuf(DegustationsRvf706.CHATEAUNEUF_BLANCS_2025, Couleur.BLANC, 2025, "Les blancs de 2025 se boivent dès maintenant ou se gardent.") +
             chateauneuf(DegustationsRvf706.CHATEAUNEUF_BLANCS_2024, Couleur.BLANC, 2024, "Les blancs de 2024 ont un bel avenir.")
@@ -219,6 +239,8 @@ Château du Tertre||B|Atlantique|2025,2014|Chardonnay, Sauvignon blanc, Gros man
 
     /** Un assemblage a pu être rangé sous le cépage lu en premier (« Riesling d'Alsace ») : sa cuvée suffit à le reconnaître. */
     private fun appellationPossible(d: Degustation, ap: Appellation, b: BouteilleCave) = when {
+        // Le bourgogne d'un domaine n'est pas son aligoté ; mais un « Côte chalonnaise » a pu être rangé en simple bourgogne.
+        d.climat -> d.appellation == ap.nom || (d.appellation == "Bourgogne Côte Chalonnaise" && ap.nom == "Bourgogne")
         !d.assemblage -> appellationVoisine(d.appellation, ap)
         d.cru.isNotEmpty() -> ap.nom.startsWith("Alsace Grand Cru") && (d.cuvee.isNotEmpty() || !monocepage(b))
         d.appellation == "Alsace" -> ap.region == "Alsace" && !ap.nom.startsWith("Alsace Grand Cru")
@@ -238,7 +260,7 @@ Château du Tertre||B|Atlantique|2025,2014|Chardonnay, Sauvignon blanc, Gros man
      */
     private fun duMemeDomaine(candidates: List<Degustation>, producteur: String): List<Degustation> {
         val mots = Domaines.mots(producteur)
-        val parDomaine = candidates.filter { Domaines.memeDomaine(it.domaine, producteur) }.groupBy { Domaines.mots(it.domaine) }
+        val parDomaine = candidates.filter { Domaines.memeDomaine(it.domaine, producteur) || Domaines.mots(it.domaine) == mots }.groupBy { Domaines.mots(it.domaine) }
         val entiers = parDomaine.filterKeys { mots.containsAll(it) }
         if (entiers.isEmpty()) return parDomaine.values.singleOrNull().orEmpty()
         val taille = entiers.keys.maxOf { it.size }
@@ -260,16 +282,20 @@ Château du Tertre||B|Atlantique|2025,2014|Chardonnay, Sauvignon blanc, Gros man
         val ap = b.appellation ?: return emptyList()
         val cruLu = GrandsCrusAlsace.de(b)?.nom
         val cru = cruLu.takeIf { GrandsCrusAlsace.estRiesling(b) }
-        val duDomaine = duMemeDomaine(toutes.filter {
+        val possibles = toutes.filter {
             it.couleur == b.couleur && appellationPossible(it, ap, b) &&
                 (it.cru.isEmpty() || it.cru == if (it.assemblage) cruLu else cru)
-        }, b.producteur)
+        }
+        // Le domaine d'abord : « Domaine de la Folie – Clos Saint-Jacques » n'est pas du Domaine Saint-Jacques.
+        val duDomaine = duMemeDomaine(possibles, b.producteur.substringBefore(" – ")).ifEmpty { duMemeDomaine(possibles, b.producteur) }
         if (duDomaine.isEmpty()) return emptyList()
         val nom = " " + Texte.normaliser(b.producteur + " " + b.texteLu) + " "
         // « Pinot » d'Ostertag n'est pas son « Pinot Gris ».
         val sansCepage = nom.replace(PINOTS, " ")
+        val climats = ecritureDeClimat(nom)
         val nommees = duDomaine.filter { d ->
-            d.motsCuvee.isNotEmpty() && d.motsCuvee.all { " $it " in if (d.cuvee in setOf("Pinot", "Blanc")) sansCepage else nom }
+            if (d.climat) d.motsCuvee.isNotEmpty() && d.motsCuvee.all { " ${ecritureDeClimat(it)} " in climats }
+            else d.motsCuvee.isNotEmpty() && d.motsCuvee.all { " $it " in if (d.cuvee in setOf("Pinot", "Blanc")) sansCepage else nom }
         }
         // La cuvée au nom le plus précis : « La Sémillante » plutôt que « Sémillon ».
         val precision = nommees.maxOfOrNull { d -> d.motsCuvee.sumOf { it.length } }
@@ -289,7 +315,9 @@ Château du Tertre||B|Atlantique|2025,2014|Chardonnay, Sauvignon blanc, Gros man
 
     /** Appellation avec la garde de la cuvée, plus longue que celle d'un simple alsace. */
     internal fun avecGarde(b: BouteilleCave, ap: Appellation): Appellation =
-        if (assemblage(b)?.deGarde != true) ap else ap.copy(debut = 1, apogeeDebut = 3, apogeeFin = 8, fin = 12)
+        // Un bouzeron se boit d'ordinaire dans les cinq ans ; la revue voit celui-ci à son sommet au bout de douze.
+        if (ap.nom == "Bouzeron" && pour(b).any { it.deGarde && b.millesime in it.millesimes }) ap.copy(debut = 2, apogeeDebut = 8, apogeeFin = 13, fin = 16)
+        else if (assemblage(b)?.deGarde != true) ap else ap.copy(debut = 1, apogeeDebut = 3, apogeeFin = 8, fin = 12)
 
     fun conseils(b: BouteilleCave): Conseils? {
         GrandsBordeaux.conseils(b)?.let { return it }
