@@ -416,7 +416,7 @@ object RechercheParPlat {
         val rangStyle = classement.withIndex().associate { (i, st) -> st to i }
         val pret = setOf(StatutGarde.APOGEE, StatutGarde.BUVABLE, StatutGarde.DECLIN)
         val dansLaCave = cave
-            .filter { it.quantite > 0 && it.appellation?.style in rangStyle }
+            .filter { it.quantite > 0 && stylePourPlat(it) in rangStyle }
             .sortedWith(
                 compareBy<BouteilleCave> {
                     when (it.conseil(anneeCourante)?.statut) {
@@ -427,13 +427,13 @@ object RechercheParPlat {
                 }
                     // À maturité égale, mes vins les mieux notés passent devant.
                     .thenByDescending { it.noteSur100 ?: -1 }
-                    .thenBy { rangStyle[it.appellation!!.style] }
+                    .thenBy { rangStyle[stylePourPlat(it)] }
                     .thenBy { it.conseil(anneeCourante)?.boireAvant ?: Int.MAX_VALUE },
             )
         val aDefaut = if (dansLaCave.isNotEmpty() || classement.isEmpty()) emptyList() else {
             val cibles = classement
             fun distance(b: BouteilleCave): Double {
-                val st = b.appellation!!.style
+                val st = stylePourPlat(b)!!
                 return cibles.withIndex().minOf { (i, c) -> Proximite.distance(st, c) + i * 0.3 }
             }
             cave.filter { it.quantite > 0 && it.appellation != null }
@@ -447,6 +447,9 @@ object RechercheParPlat {
         return ResultatPlat(trouvees, dansLaCave, styles, aDefaut)
     }
 }
+
+/** Un vin orange n'est cité par aucune famille de plats : il va où va un blanc aromatique. */
+private fun stylePourPlat(b: BouteilleCave): Style? = b.style.let { if (it == Styles.BLANC_MACERATION) BLANC_AROMATIQUE else it }
 
 /** Ressemblance entre deux styles de vin : sorte (bulles, blanc, rosé, rouge, doux) et corps (1 léger à 5 puissant). */
 internal object Proximite {

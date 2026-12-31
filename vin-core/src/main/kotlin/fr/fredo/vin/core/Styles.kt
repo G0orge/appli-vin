@@ -291,6 +291,19 @@ object Styles {
         listOf("Viandes rouges", "Poissons délicats"),
         "9-11", "Pas besoin de carafer.",
     )
+    /** Blanc macéré avec ses peaux. Aucune appellation n'en fait sa règle : seules des cuvées connues ont ce style. */
+    val BLANC_MACERATION = Style(
+        "Blanc de macération (vin orange)",
+        listOf(
+            a("Cuisine indienne ou marocaine", "Les tanins légers et les épices du vin répondent aux currys et aux tajines."),
+            a("Volaille rôtie aux épices", "Assez de structure pour la peau grillée."),
+            a("Fromages affinés (comté, tomme)", "La mâche du vin accompagne une pâte pressée."),
+            a("Légumes rôtis, courge, champignons", "Des saveurs terriennes à la hauteur du vin."),
+            a("Porc laqué ou au caramel", "Le sucré-salé adoucit les tanins."),
+        ),
+        listOf("Poissons délicats", "Huîtres"),
+        "12-14", "Ouvrir 30 min avant.",
+    )
     val BLANC_LOIRE_CHENIN = Style(
         "Chenin de Loire sec ou demi-sec",
         listOf(

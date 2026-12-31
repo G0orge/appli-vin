@@ -92,6 +92,12 @@ object Reconnaissance {
         if (vin == null && noms.none { it in VinsConnus.nomsDesDomaines || it in connus }) {
             VinsConnus.parCuvee(norm, appellation)?.let { vin = it; noms = listOf(it.domaine) + noms }
         }
+        // « Canon » de Sylvie Spielmann n'est pas Château Canon : le domaine est celui de la cuvée reconnue.
+        vin?.takeIf { it.assemblage && it.domaine in noms }?.let { noms = listOf(it.domaine) + (noms - it.domaine) }
+        // Un assemblage alsacien n'a pas l'appellation du premier cépage cité.
+        vin?.takeIf { it.assemblage && appellation?.region == "Alsace" && appellation?.couleur == Couleur.BLANC }
+            ?.let(VinsConnus::appellationDe)?.takeIf { it.nom.startsWith("Alsace Grand Cru") == appellation!!.nom.startsWith("Alsace Grand Cru") }
+            ?.let { appellation = it }
         // Appellation illisible mais cuvée reconnue : on reprend l'appellation de la cuvée.
         val nonLue = appellation == null
         if (nonLue && vin != null) appellation = VinsConnus.appellationDe(vin!!)
@@ -603,7 +609,14 @@ object Reconnaissance {
         }
         val trouves = LinkedHashSet<String>()
         val texteEntier = Texte.normaliser(lignes.joinToString(" "))
-        (lignes + candidats).forEach { l -> reconnaitre(l, liste, texteEntier)?.let { trouves += it.nom } }
+        // « Château Rouget », lu en entier sur sa ligne, n'est pas Château Pouget, si connu soit-il.
+        val grandeListe = if (etendus.isEmpty()) emptyList() else listeEtendue(etendus)
+        val exactes = lignes.filter { l ->
+            val n = Texte.normaliser(l)
+            if (n.substringBefore(' ') !in setOf("CHATEAU", "DOMAINE", "CLOS")) return@filter false
+            (liste.firstOrNull { it.n == n } ?: grandeListe.firstOrNull { it.n == n })?.let { trouves += it.nom } != null
+        }.toSet()
+        (lignes + candidats).filter { it !in exactes }.forEach { l -> reconnaitre(l, liste, texteEntier)?.let { trouves += it.nom } }
         // Puis les ~9 000 domaines de X-Wines, seulement là où aucun nom de la liste courte ou de la cave n'a été trouvé.
         if (etendus.isNotEmpty()) {
             val grande = listeEtendue(etendus)

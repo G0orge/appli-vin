@@ -69,6 +69,7 @@ import fr.fredo.vin.core.ConseilGarde
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.DegustationsRvf
 import fr.fredo.vin.core.GrandsCrusAlsace
+import fr.fredo.vin.core.PrixPrimeurs
 import fr.fredo.vin.core.Domaines
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.RechercheParPlat
@@ -1171,20 +1172,24 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             }
             val conseilsRvf = remember(enCours) { DegustationsRvf.conseils(enCours) }
             conseilsRvf?.garde?.let {
-                Text("Cette cuvée : $it D'après ${conseilsRvf.source}.",
+                Text("${conseilsRvf.sujet} : $it D'après ${conseilsRvf.source}.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            remember(enCours) { PrixPrimeurs.phrase(enCours) }?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             conseilBouteille?.let { c -> CourbeApogee(c, annee ?: enCours.boireDes ?: vm.anneeCourante, vm.anneeCourante) }
             CarteDegustations(fiche.bouteille) { vm.annulerDerniereSortie(fiche.bouteille.id) }
 
             // ---- Rubriques repliables, sur le modèle des fiches de vin des guides.
             val conseil = conseilBouteille
+            val styleVin = remember(enCours) { enCours.style }
             val evolue = conseil?.statut in setOf(StatutGarde.APOGEE, StatutGarde.DECLIN, StatutGarde.PASSE)
 
             Carte("Les détails", ouverteAuDepart = false) {
                 SousTitre("Le vin")
                 if (ap != null) {
-                    Text("${ap.nom} ${(couleurVin ?: ap.couleur).libelle.lowercase()} (${ap.region}). ${ap.style.nom}. ${ap.style.gout?.bouche.orEmpty()}")
+                    Text("${ap.nom} ${(couleurVin ?: ap.couleur).libelle.lowercase()} (${ap.region}). ${styleVin?.nom}. ${styleVin?.gout?.bouche.orEmpty()}")
                     remember(enCours) { GrandsCrusAlsace.presentation(enCours) }?.let { Text(it) }
                     conseil?.let { Text(it.explication, style = MaterialTheme.typography.bodySmall) }
                 } else {
@@ -1202,12 +1207,12 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 LigneTechnique("Millésime", 0, annee?.toString() ?: "—")
                 LigneTechnique("Pays", 1, ap?.pays ?: "—")
                 LigneTechnique("Région", 2, ap?.region ?: "—")
-                LigneTechnique("Type", 3, ap?.style?.nom ?: "—")
+                LigneTechnique("Type", 3, styleVin?.nom ?: "—")
                 LigneTechnique("Couleur", 4, couleurVin?.libelle ?: "—")
                 LigneTechnique("Appellation", 5, ap?.nom ?: "—")
                 LigneTechnique("Cépage", 6, cepagesPerso.ifBlank { ap?.composition ?: "—" })
-                LigneTechnique("Température", 7, ap?.let { "À servir entre ${it.style.temperature.replace("-", " et ")} °C" } ?: "—")
-                LigneTechnique("Carafage", 8, ap?.style?.carafage ?: "—")
+                LigneTechnique("Température", 7, styleVin?.let { "À servir entre ${it.temperature.replace("-", " et ")} °C" } ?: "—")
+                LigneTechnique("Carafage", 8, styleVin?.carafage ?: "—")
                 LigneTechnique("Garde", 9, conseil?.let { c ->
                     if (c.boireAPartirDe != null && c.boireAvant != null) "De ${c.boireAPartirDe} à ${c.boireAvant} (idéal ${c.apogee?.first}–${c.apogee?.last})"
                     else "${ap?.debut}–${ap?.fin} ans après le millésime"
@@ -1216,11 +1221,11 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 LigneTechnique("Contenance", 11, contenance.ifBlank { "—" })
             }
 
-            if (ap != null) {
-                val gout = ap.style.gout
+            if (ap != null && styleVin != null) {
+                val gout = styleVin.gout
                 Carte("La dégustation", ouverteAuDepart = false) {
                     SousTitre("L'œil")
-                    Text(robeAttendue(couleurVin ?: ap.couleur, evolue))
+                    Text(robeAttendue(couleurVin ?: ap.couleur, evolue, styleVin))
                     if (gout != null) {
                         SousTitre("Le nez")
                         Text(
@@ -1241,13 +1246,13 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                         Text("D'après ${conseilsRvf.source}.", style = MaterialTheme.typography.bodySmall)
                         SousTitre("Pour ce type de vin")
                     }
-                    ap.style.accords.forEach {
+                    styleVin.accords.forEach {
                         Text("• ${it.plat}", fontWeight = FontWeight.SemiBold)
                         Text(it.pourquoi, style = MaterialTheme.typography.bodySmall)
                     }
-                    if (ap.style.aEviter.isNotEmpty()) {
+                    if (styleVin.aEviter.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
-                        Text("À éviter : ${ap.style.aEviter.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
+                        Text("À éviter : ${styleVin.aEviter.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
