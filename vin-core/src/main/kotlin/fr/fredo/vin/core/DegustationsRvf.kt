@@ -1,13 +1,14 @@
 package fr.fredo.vin.core
 
 /**
- * Cuvées dégustées par La Revue du vin de France, n° 705 (novembre 2026) : vieux vins doux naturels et rancios secs
- * du Roussillon, blancs secs des crus classés de 1855.
+ * Cuvées dégustées par La Revue du vin de France : n° 705 (vieux vins doux naturels et rancios secs du Roussillon, blancs secs
+ * des crus classés de 1855) et n° 706 (rieslings des Grands crus d'Alsace, Châteauneuf-du-Pape ; voir [DegustationsRvf706]).
  * On n'en reprend que des faits (cuvée, cépages, millésimes goûtés, plat conseillé, aptitude à la garde), dits avec nos mots :
  * ni les commentaires de dégustation, ni les notes, ni les prix.
  */
 object DegustationsRvf {
-    const val SOURCE = "La Revue du vin de France n° 705 (novembre 2026)"
+    const val N705 = "La Revue du vin de France n° 705 (novembre 2026)"
+    const val N706 = "La Revue du vin de France n° 706 (décembre 2026 / janvier 2027)"
 
     class Degustation(
         val domaine: String, val cuvee: String, val couleur: Couleur, val appellation: String,
@@ -17,12 +18,23 @@ object DegustationsRvf {
         /** Plats conseillés, avec le millésime auquel le conseil s'applique s'il y en a un. */
         val accords: List<Pair<Int?, String>>,
         val garde: String,
+        val source: String = N705,
+        /** Grand cru d'Alsace dont vient le vin. */
+        val cru: String = "",
+        /** Conseils de garde qui ne valent que pour un millésime goûté. */
+        val gardeParMillesime: Map<Int, String> = emptyMap(),
     ) {
-        internal val vin = VinConnu(domaine, cuvee, couleur, appellation, cepages, degre = "", cepagesSurs = true)
+        /** « Tradition » est le nom que la revue donne à la cuvée principale ; il est rarement sur l'étiquette. */
+        internal val principale get() = cuvee.isEmpty() || cuvee == "Tradition"
+        internal val vin = VinConnu(domaine, listOf(if (cru.isEmpty()) "" else "Riesling Grand Cru $cru", cuvee.takeUnless { principale }.orEmpty())
+            .filter { it.isNotEmpty() }.joinToString(" "), couleur, appellation, cepages, degre = "", cepagesSurs = true)
+        /** Mots de la cuvée, sans l'article. Une cuvée d'une ou deux lettres (« K », « HW ») se cherche telle quelle. */
+        internal val motsCuvee: List<String> = if (principale) emptyList() else
+            VinConnu(domaine, cuvee, couleur, "", emptyList(), "").motsCuvee.filter { it != "LES" }.ifEmpty { listOf(Texte.normaliser(cuvee)) }
     }
 
     /** Ce que la revue dit de la bouteille : lignes prêtes à afficher. */
-    data class Conseils(val accords: List<String>, val garde: String?)
+    data class Conseils(val accords: List<String>, val garde: String?, val source: String)
 
     // domaine | cuvée | couleur | appellation | millésimes goûtés | cépages | accords (« année: plat » ; séparés par « ; ») | garde
     private const val DONNEES = """
@@ -126,7 +138,7 @@ Château Palmer||B|Vin de France|2024|Muscadelle, Sauvignon gris, Lauzet||
 Château du Tertre||B|Atlantique|2025,2014|Chardonnay, Sauvignon blanc, Gros manseng, Viognier||Excellent jeune ; se garde quelques années.
 """
 
-    val toutes: List<Degustation> by lazy {
+    private fun numero705() =
         DONNEES.trim().lines().map { l ->
             val c = l.split('|').map { it.trim() }
             require(c.size == 8) { l }
@@ -139,25 +151,73 @@ Château du Tertre||B|Atlantique|2025,2014|Chardonnay, Sauvignon blanc, Gros man
                 },
                 c[7])
         }
+
+    private fun cepages(s: String) = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+    private fun rieslings() = DegustationsRvf706.RIESLINGS.trim().lines().map { l ->
+        val c = l.split('|').map { it.trim() }
+        require(c.size == 5) { l }
+        val (parAnnee, general) = c[4].split(';').map { it.trim() }.filter { it.isNotEmpty() }.partition { it.getOrNull(4) == ':' }
+        Degustation(c[1], c[2], Couleur.BLANC, "Alsace Grand Cru Riesling", c[3].split(',').map { it.toInt() }, listOf("Riesling"),
+            emptyList(), general.joinToString(" "), N706, cru = c[0],
+            gardeParMillesime = parAnnee.associate { it.take(4).toInt() to it.drop(5).trim() })
+    }
+
+    /** [conseil] : ce que la revue dit du millésime entier, quand elle ne dit rien du vin lui-même. */
+    private fun chateauneuf(donnees: String, couleur: Couleur, millesime: Int, conseil: String) = donnees.trim().lines().map { l ->
+        val c = l.split('|').map { it.trim() }
+        require(c.size == 4) { l }
+        Degustation(c[0], c[1], couleur, "Châteauneuf-du-Pape", listOf(millesime), cepages(c[2]), emptyList(), "", N706,
+            gardeParMillesime = mapOf(millesime to c[3].ifEmpty { conseil }))
+    }
+
+    val toutes: List<Degustation> by lazy {
+        numero705() + rieslings() +
+            chateauneuf(DegustationsRvf706.CHATEAUNEUF_ROUGES_2024, Couleur.ROUGE, 2024, "Les rouges de 2024 gagnent à attendre une bonne année en bouteille.") +
+            chateauneuf(DegustationsRvf706.CHATEAUNEUF_BLANCS_2025, Couleur.BLANC, 2025, "Les blancs de 2025 se boivent dès maintenant ou se gardent.") +
+            chateauneuf(DegustationsRvf706.CHATEAUNEUF_BLANCS_2024, Couleur.BLANC, 2024, "Les blancs de 2024 ont un bel avenir.")
     }
 
     /** « Rivesaltes » vaut pour « Rivesaltes ambré » ; un médoc blanc d'avant 2025 est un bordeaux blanc. */
     private fun appellationVoisine(a: String, ap: Appellation) =
         a == ap.nom || a.startsWith(ap.nom + " ") || ap.nom.startsWith("$a ") || (a == "Médoc blanc" && ap.nom == "Bordeaux")
 
+    /**
+     * Parmi des domaines dont les noms s'emboîtent (« Clos des Papes », « Clos de l'Oratoire des Papes »), celui de la bouteille :
+     * le nom le plus long qu'elle porte en entier. Un nom incomplet (« Mann ») n'est retenu que s'il ne désigne qu'un domaine.
+     */
+    private fun duMemeDomaine(candidates: List<Degustation>, producteur: String): List<Degustation> {
+        val mots = Domaines.mots(producteur)
+        val parDomaine = candidates.filter { Domaines.memeDomaine(it.domaine, producteur) }.groupBy { Domaines.mots(it.domaine) }
+        val entiers = parDomaine.filterKeys { mots.containsAll(it) }
+        if (entiers.isEmpty()) return parDomaine.values.singleOrNull().orEmpty()
+        val taille = entiers.keys.maxOf { it.size }
+        return entiers.filterKeys { it.size == taille }.values.singleOrNull().orEmpty()
+    }
+
+    /** La fiche nomme-t-elle, après le tiret, une cuvée que la revue n'a pas goûtée ? */
+    private fun autreCuvee(b: BouteilleCave, d: Degustation): Boolean {
+        val cuvee = b.producteur.substringAfter(" – ", "")
+        if (cuvee.isEmpty()) return false
+        val connus = (Texte.normaliser(d.domaine + " " + d.appellation + " " + d.cru) + " " + SANS_CUVEE).split(' ').toSet()
+        return VinConnu("", cuvee, null, "", emptyList(), "").motsCuvee.any { it !in connus }
+    }
+    private const val SANS_CUVEE = "TRADITION RIESLING ALSACE THANN LES"
+
     /** Les dégustations qui concernent ce vin : sa cuvée si elle est nommée, sinon le vin du domaine sans nom de cuvée. */
     fun pour(b: BouteilleCave): List<Degustation> {
         val ap = b.appellation ?: return emptyList()
-        val duDomaine = toutes.filter {
-            it.couleur == b.couleur && appellationVoisine(it.appellation, ap) && Domaines.memeDomaine(it.domaine, b.producteur)
-        }
+        val cru = if (GrandsCrusAlsace.estRiesling(b)) GrandsCrusAlsace.de(b)?.nom else null
+        val duDomaine = duMemeDomaine(toutes.filter {
+            it.couleur == b.couleur && appellationVoisine(it.appellation, ap) && (it.cru.isEmpty() || it.cru == cru)
+        }, b.producteur)
         if (duDomaine.isEmpty()) return emptyList()
         val nom = " " + Texte.normaliser(b.producteur + " " + b.texteLu) + " "
-        val nommees = duDomaine.filter { d -> d.vin.motsCuvee.isNotEmpty() && d.vin.motsCuvee.all { " $it " in nom } }
+        val nommees = duDomaine.filter { d -> d.motsCuvee.isNotEmpty() && d.motsCuvee.all { " $it " in nom } }
         // La cuvée au nom le plus précis : « La Sémillante » plutôt que « Sémillon ».
-        val precision = nommees.maxOfOrNull { d -> d.vin.motsCuvee.sumOf { it.length } }
-        return if (precision != null) nommees.filter { d -> d.vin.motsCuvee.sumOf { it.length } == precision }
-        else duDomaine.filter { it.vin.motsCuvee.isEmpty() }
+        val precision = nommees.maxOfOrNull { d -> d.motsCuvee.sumOf { it.length } }
+        return if (precision != null) nommees.filter { d -> d.motsCuvee.sumOf { it.length } == precision }
+        else duDomaine.filter { it.principale && !autreCuvee(b, it) }
     }
 
     fun conseils(b: BouteilleCave): Conseils? {
@@ -167,6 +227,7 @@ Château du Tertre||B|Atlantique|2025,2014|Chardonnay, Sauvignon blanc, Gros man
         // De même quand la fiche ne dit pas le type (« Maury ») alors que le conseil vaut pour un seul (« Maury tuilé »).
         val nomFiche = b.appellation?.nom.orEmpty()
         fun lequel(d: Degustation) = when {
+            d.cru.isNotEmpty() -> ""
             d.appellation.startsWith("$nomFiche ") -> listOf(d.appellation, d.cuvee).filter { it.isNotEmpty() }.joinToString(", ") + " : "
             trouvees.size == 1 -> ""
             else -> d.cuvee.ifEmpty { d.appellation } + " : "
@@ -174,11 +235,16 @@ Château du Tertre||B|Atlantique|2025,2014|Chardonnay, Sauvignon blanc, Gros man
         val accords = trouvees.flatMap { d -> d.accords.map { (annee, plat) -> Triple(d, annee, plat) } }
             .sortedBy { (_, annee, _) -> if (annee != null && annee == b.millesime) 0 else 1 }
             .map { (d, annee, plat) -> lequel(d) + plat + if (annee != null) " (pour le $annee)" else "" }
-        val garde = trouvees.filter { it.garde.isNotEmpty() || it.millesimes.isNotEmpty() }.joinToString(" ") { d ->
+        val garde = trouvees.mapNotNull { d ->
+            // Rien à dire d'une bouteille de 2015 quand la revue n'a goûté que le 2024 et n'en parle qu'au présent.
+            val annees = d.gardeParMillesime.filterKeys { b.millesime == null || it == b.millesime }
+                .map { (a, conseil) -> if (b.millesime != null || "de $a" in conseil) conseil else "Le $a : ${conseil.replaceFirstChar { it.lowercase() }}" }
+            if (d.garde.isEmpty() && annees.isEmpty() && (d.millesimes.isEmpty() || d.source == N706 && b.millesime != null && b.millesime !in d.millesimes)) return@mapNotNull null
             val goutes = d.millesimes.takeIf { it.isNotEmpty() }
                 ?.let { (if (it.size > 1) "Millésimes goûtés en 2026 : " else "Millésime goûté en 2026 : ") + it.joinToString(", ") + "." }
-            lequel(d) + listOfNotNull(d.garde.ifEmpty { null }, goutes).joinToString(" ")
-        }
-        return Conseils(accords, garde.ifEmpty { null })
+            lequel(d) + (listOfNotNull(d.garde.ifEmpty { null }) + annees + listOfNotNull(goutes)).joinToString(" ")
+        }.joinToString(" ")
+        if (accords.isEmpty() && garde.isEmpty()) return null
+        return Conseils(accords, garde.ifEmpty { null }, trouvees.first().source)
     }
 }

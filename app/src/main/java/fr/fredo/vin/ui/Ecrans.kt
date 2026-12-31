@@ -68,6 +68,7 @@ import fr.fredo.vin.core.RechercheInternet
 import fr.fredo.vin.core.ConseilGarde
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.DegustationsRvf
+import fr.fredo.vin.core.GrandsCrusAlsace
 import fr.fredo.vin.core.Domaines
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.RechercheParPlat
@@ -1170,7 +1171,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
             }
             val conseilsRvf = remember(enCours) { DegustationsRvf.conseils(enCours) }
             conseilsRvf?.garde?.let {
-                Text("Cette cuvée : $it D'après ${DegustationsRvf.SOURCE}.",
+                Text("Cette cuvée : $it D'après ${conseilsRvf.source}.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             conseilBouteille?.let { c -> CourbeApogee(c, annee ?: enCours.boireDes ?: vm.anneeCourante, vm.anneeCourante) }
@@ -1184,6 +1185,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 SousTitre("Le vin")
                 if (ap != null) {
                     Text("${ap.nom} ${(couleurVin ?: ap.couleur).libelle.lowercase()} (${ap.region}). ${ap.style.nom}. ${ap.style.gout?.bouche.orEmpty()}")
+                    remember(enCours) { GrandsCrusAlsace.presentation(enCours) }?.let { Text(it) }
                     conseil?.let { Text(it.explication, style = MaterialTheme.typography.bodySmall) }
                 } else {
                     Text("Choisis l'appellation pour obtenir la description.", style = MaterialTheme.typography.bodySmall)
@@ -1236,7 +1238,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                     if (conseilsRvf != null && conseilsRvf.accords.isNotEmpty()) {
                         SousTitre("Pour cette cuvée")
                         conseilsRvf.accords.forEach { Text("• $it", fontWeight = FontWeight.SemiBold) }
-                        Text("D'après ${DegustationsRvf.SOURCE}.", style = MaterialTheme.typography.bodySmall)
+                        Text("D'après ${conseilsRvf.source}.", style = MaterialTheme.typography.bodySmall)
                         SousTitre("Pour ce type de vin")
                     }
                     ap.style.accords.forEach {
