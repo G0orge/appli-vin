@@ -77,7 +77,9 @@ object Reconnaissance {
         var appellation = trouverAppellation(norm, lignes)
         appellation = appellation?.let { preciser(it, norm, millesime) }
         appellation = appellation?.let { typeDeVinDoux(it, norm) ?: blancDuMedoc(it, norm, millesime) ?: grandCruAlsace(it, norm, lignes) ?: it }
-        var noms = corrigerAvecConnus(lignes, candidatsProducteur(lignes, appellation), connus, VinsConnus.domaines)
+        var noms = corrigerAvecConnus(lignes, candidatsProducteur(lignes, appellation), connus, VinsConnus.domaines) { nom ->
+            appellation?.let { VinsConnus.faitUn(nom, it) } == true
+        }
         var vin = noms.take(2).firstNotNullOfOrNull { VinsConnus.trouver(it, appellation, norm) }
         val memeNom = BaseAppellations.toutes.filter { it.nom == appellation?.nom }
         val couleurSupposee = memeNom.size > 1 && couleurLue(norm) == null && appellation?.couleur != Couleur.LIQUOREUX
@@ -556,7 +558,7 @@ object Reconnaissance {
     }
 
     /** Cherche un nom connu dans le texte lu, malgré les fautes de lecture (une lettre sur six environ). */
-    private fun reconnaitre(texte: String, connus: List<Connu>, texteEntier: String): Connu? {
+    private fun reconnaitre(texte: String, connus: List<Connu>, texteEntier: String, confirme: (String) -> Boolean = { false }): Connu? {
         val n = Texte.normaliser(texte)
         val c = coeur(n)
         if (c.replace(" ", "").length < 4) return null
@@ -577,9 +579,11 @@ object Reconnaissance {
                 if (c == k.coeur) return@mapNotNull k to 0
                 if (k.lettres < 6 || (!aMotCle && k.lettres < 9)) return@mapNotNull null
                 val tol = k.coeur.length / 7
-                if (kotlin.math.abs(c.length - k.coeur.length) > tol) return@mapNotNull null
-                val d = Texte.distance(c, k.coeur, tol)
-                return@mapNotNull if (d <= tol) k to d else null
+                // « Château Bois-Fleurd » (lettres anglaises) : une faute de plus si l'appellation lue est bien la sienne.
+                val large = if (type != null && type == k.type && k.lettres >= 9) tol + 1 else tol
+                if (kotlin.math.abs(c.length - k.coeur.length) > large) return@mapNotNull null
+                val d = Texte.distance(c, k.coeur, large)
+                return@mapNotNull if (d <= tol || d <= large && confirme(k.nom)) k to d else null
             }
             val tolerance = maxOf(1, k.coeur.length / 6)
             val d = if (kotlin.math.abs(colle.length - k.colle.length) > tolerance) tolerance + 1 else minOf(Texte.distance(c, k.coeur, tolerance), Texte.distance(colle, k.colle, tolerance))
@@ -595,6 +599,8 @@ object Reconnaissance {
     /** Remplace les noms mal lus par leur orthographe connue, et met en tête les noms connus trouvés sur l'étiquette. */
     fun corrigerAvecConnus(
         lignes: List<String>, candidats: List<String>, connus: List<String>, etendus: List<String> = emptyList(),
+        /** Ce domaine de la grande liste fait-il l'appellation lue ? */
+        confirme: (String) -> Boolean = { false },
     ): List<String> {
         val liste = connus.filter { it.isNotBlank() }.distinct().map {
             val n = Texte.normaliser(it)
@@ -608,7 +614,7 @@ object Reconnaissance {
         if (etendus.isNotEmpty()) {
             val grande = listeEtendue(etendus)
             (lignes + candidats).forEach { l ->
-                if (reconnaitre(l, liste, texteEntier) == null) reconnaitre(l, grande, texteEntier)?.let { k ->
+                if (reconnaitre(l, liste, texteEntier) == null) reconnaitre(l, grande, texteEntier, confirme)?.let { k ->
                     if (trouves.none { Domaines.memeDomaine(it, k.nom) }) trouves += k.nom
                 }
             }

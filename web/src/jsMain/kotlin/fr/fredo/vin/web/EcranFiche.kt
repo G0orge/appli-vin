@@ -18,7 +18,7 @@ import fr.fredo.vin.core.robeAttendue
 import fr.fredo.vin.core.aVerifier
 import fr.fredo.vin.core.cepagesReconnus
 import fr.fredo.vin.core.degreOuBase
-import fr.fredo.vin.core.nomAvecCuvee
+import fr.fredo.vin.core.nomApresRelecture
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.launch
@@ -474,7 +474,7 @@ private fun reidentifier(f: EtatFiche, fichier: org.w3c.files.File?) {
             val id = App.reidentifier(f.texteLu, fichier) { f.photoChoisie = it }
             if (id == null) f.info = "Aucun texte à relire : reprends une photo de l'étiquette."
             else {
-                if (id.producteur.isNotBlank()) f.producteur = id.nomAvecCuvee()
+                f.producteur = id.nomApresRelecture(f.producteur, f.texteLu)
                 id.appellation?.let { f.appellation = it; f.couleurPerso = null }
                 // Cuvée reconnue : cépages et degré complétés s'ils n'étaient pas déjà saisis.
                 if (f.cepagesPerso.isBlank()) f.cepagesPerso = id.cepagesReconnus()

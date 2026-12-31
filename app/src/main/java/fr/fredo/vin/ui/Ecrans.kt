@@ -79,7 +79,7 @@ import fr.fredo.vin.core.StatutGarde
 import fr.fredo.vin.core.aVerifier
 import fr.fredo.vin.core.cepagesReconnus
 import fr.fredo.vin.core.degreOuBase
-import fr.fredo.vin.core.nomAvecCuvee
+import fr.fredo.vin.core.nomApresRelecture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -893,7 +893,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     val reidentificationEnCours by vm.reidentificationEnCours.collectAsStateWithLifecycle()
     LaunchedEffect(reidentification) {
         reidentification?.let { id ->
-            if (id.producteur.isNotBlank()) producteur = id.nomAvecCuvee()
+            producteur = id.nomApresRelecture(producteur, texteLu)
             id.appellation?.let { appellation = it; couleurPerso = null }
             // Cuvée reconnue : cépages et degré complétés s'ils n'étaient pas déjà saisis.
             if (cepagesPerso.isBlank()) cepagesPerso = id.cepagesReconnus()

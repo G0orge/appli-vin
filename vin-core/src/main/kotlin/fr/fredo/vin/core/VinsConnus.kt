@@ -161,6 +161,8 @@ object VinsConnus {
         return trouves.firstOrNull()?.takeIf { v -> trouves.all { it.domaine == v.domaine } }
     }
 
+    internal fun faitUn(domaine: String, ap: Appellation) = vins.any { it.domaine == domaine && correspond(it, ap) }
+
     private fun correspond(vin: VinConnu, ap: Appellation) = appellationsDe(vin).any { it.nom == ap.nom }
 
     /** L'appellation de la base de l'appli qui correspond à celle du vin, dans sa couleur. */
@@ -249,6 +251,17 @@ fun Identification.nomAvecCuvee(): String {
     val np = Texte.normaliser(producteur)
     if (vin!!.motsCuvee.all { " $it " in " $np " }) return producteur // la cuvée est déjà dans le nom lu
     return "$producteur – $cuvee"
+}
+
+/**
+ * Nom à garder quand on relance l'identification d'une fiche nommée [actuel], dont l'étiquette avait donné [ancienTexte].
+ * Un nom corrigé à la main ne cède la place qu'à un domaine reconnu, jamais à une lecture brute (« Buis-Flrd »).
+ */
+fun Identification.nomApresRelecture(actuel: String, ancienTexte: String, connus: List<String> = Producteurs.connus): String {
+    if (producteur.isBlank()) return actuel
+    val lu = " " + Texte.normaliser(ancienTexte) + " "
+    val saisi = Domaines.mots(actuel).any { " $it " !in lu }
+    return if (saisi && producteur !in connus && producteur !in VinsConnus.nomsDesDomaines) actuel else nomAvecCuvee()
 }
 
 /** Cépages de la cuvée reconnue, s'ils sont plausibles pour l'appellation (sinon vide). */
