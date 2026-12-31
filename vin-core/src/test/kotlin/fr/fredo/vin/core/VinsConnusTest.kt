@@ -70,6 +70,47 @@ class VinsConnusTest {
     }
 
     @Test
+    fun `l'appellation non ecrite est celle du domaine`() {
+        // L'étiquette de face ne porte que le nom, parfois lu avec une faute.
+        for (nom in listOf("SIMONE", "SIMONF")) {
+            val id = Reconnaissance.identifier(listOf("Château", nom), annee)
+            assertEquals("Palette", id.appellation?.nom)
+            assertEquals(Couleur.BLANC, id.appellation?.couleur)
+            assertTrue(id.appellationDeduite && id.couleurSupposee)
+        }
+        assertEquals(Couleur.ROSE, Reconnaissance.identifier(listOf("Château Simone", "Rosé"), annee).appellation?.couleur)
+        // Ce qui est écrit passe avant le domaine.
+        val ecrit = Reconnaissance.identifier(listOf("Château Simone", "Bandol", "Rouge"), annee)
+        assertEquals("Bandol", ecrit.appellation?.nom)
+        assertEquals(false, ecrit.appellationDeduite)
+    }
+
+    @Test
+    fun `un domaine qui fait plusieurs appellations n'en donne aucune`() {
+        VinsConnus.charger("Domaine Exemple\tA\tR\tChinon\t\t\nDomaine Exemple\tB\tR\tBourgueil\t\t\nDomaine Unique\t\tR\tChinon\t\t")
+        assertNull(Reconnaissance.identifier(listOf("Domaine Exemple"), annee).appellation)
+        assertNull(Reconnaissance.identifier(listOf("Maison E. Guigal"), annee).appellation)
+        assertEquals("Chinon", Reconnaissance.identifier(listOf("Domaine Unique"), annee).appellation?.nom)
+    }
+
+    @Test
+    fun `un chateau connu n'est pas une appellation mal lue`() {
+        assertEquals("Saint-Estèphe", Reconnaissance.identifier(listOf("CHÂTEAU CALON-SÉGUR"), annee).appellation?.nom)
+        assertEquals("Saint-Émilion Grand Cru", Reconnaissance.identifier(listOf("CHÂTEAU CANON"), annee).appellation?.nom)
+        assertEquals("Ribera del Duero", Reconnaissance.identifier(listOf("VEGA SICILIA"), annee).appellation?.nom)
+    }
+
+    @Test
+    fun `chaque domaine emblematique a une appellation de la base`() {
+        val noms = BaseAppellations.toutes.map { it.nom }.toSet()
+        for ((domaine, appellation) in Producteurs.appellations) {
+            assertTrue(domaine in Producteurs.connus, domaine)
+            assertTrue(appellation in noms, appellation)
+            assertEquals(appellation, Reconnaissance.identifier(listOf(domaine), annee).appellation?.nom?.removeSuffix(" millésimé"), domaine)
+        }
+    }
+
+    @Test
     fun `un cepage seul improbable pour un assemblage n'est pas repris`() {
         val pagodes = VinsConnus.vins.first { it.cuvee == "Pagodes de Cos" }
         assertNull(VinsConnus.cepagesPourFiche(pagodes, BaseAppellations.toutes.first { it.nom == "Saint-Estèphe" }))

@@ -75,10 +75,7 @@ object Reconnaissance {
         val norm = " " + Texte.normaliser(lignes.joinToString(" ")) + " "
         val millesime = trouverMillesime(lignes, anneeCourante)
         var appellation = trouverAppellation(norm, lignes)
-        if (appellation?.nom == "Champagne" && millesime != null) {
-            appellation = BaseAppellations.toutes.first { it.nom == "Champagne millésimé" }
-        }
-        if (appellation?.nom == "Porto") appellation = typeDePorto(norm) ?: appellation
+        appellation = appellation?.let { preciser(it, norm, millesime) }
         appellation = appellation?.let { typeDeVinDoux(it, norm) ?: blancDuMedoc(it, norm, millesime) ?: grandCruAlsace(it, norm, lignes) ?: it }
         var noms = corrigerAvecConnus(lignes, candidatsProducteur(lignes, appellation), connus, VinsConnus.domaines)
         var vin = noms.take(2).firstNotNullOfOrNull { VinsConnus.trouver(it, appellation, norm) }
@@ -96,11 +93,25 @@ object Reconnaissance {
             VinsConnus.parCuvee(norm, appellation)?.let { vin = it; noms = listOf(it.domaine) + noms }
         }
         // Appellation illisible mais cuvée reconnue : on reprend l'appellation de la cuvée.
-        val appellationDeduite = appellation == null && vin != null
-        if (appellationDeduite) appellation = VinsConnus.appellationDe(vin!!)
+        val nonLue = appellation == null
+        if (nonLue && vin != null) appellation = VinsConnus.appellationDe(vin!!)
+        // Ni appellation ni cuvée lisibles (« Château Simone » n'écrit que son nom devant) : l'appellation du domaine.
+        var couleurDuDomaine = false
+        if (appellation == null) noms.firstOrNull()?.let { nom ->
+            appellation = VinsConnus.appellationDuDomaine(nom, norm)?.let { preciser(it, norm, millesime) }
+            couleurDuDomaine = couleurLue(norm) == null && BaseAppellations.toutes.count { it.nom == appellation?.nom } > 1
+            vin = VinsConnus.trouver(nom, appellation, norm)
+        }
         return Identification(noms.firstOrNull().orEmpty(), appellation, millesime, texte, noms.drop(1).take(5),
             degre = trouverDegre(lignes), contenance = trouverContenance(lignes), vin = vin,
-            couleurSupposee = couleurSupposee, appellationDeduite = appellationDeduite)
+            couleurSupposee = couleurSupposee || couleurDuDomaine, appellationDeduite = nonLue && appellation != null)
+    }
+
+    /** Champagne d'une année, porto tawny… : la fiche du type exact. */
+    private fun preciser(ap: Appellation, norm: String, millesime: Int?): Appellation = when {
+        ap.nom == "Champagne" && millesime != null -> BaseAppellations.toutes.first { it.nom == "Champagne millésimé" }
+        ap.nom == "Porto" -> typeDePorto(norm) ?: ap
+        else -> ap
     }
 
     /** Le lecteur du téléphone voit parfois des accents vietnamiens (« CHẤTEAU », « Rộsé ») : on rend l'accent français. */
@@ -180,12 +191,16 @@ object Reconnaissance {
         val horsAdresses = lignesNorm.zip(lignes).filterNot { (n, brut) -> estAdresse(n, brut) }
             .joinToString("  ", " ", " ") { it.first }
 
+        // « Château Canon » n'est pas « Château-Chalon », ni « Vega Sicilia » un vin de Sicile.
+        val domainesLus = domainesConnus.filter { it in norm }
+
         var meilleur: Nom? = null
         var meilleurScore = Int.MIN_VALUE
         for (n in noms) {
             val (distance, passage) = (if (norm.contains(" ${n.normalise} ")) 0 to n.normalise else plusProche(n.normalise, mots))
                 ?: continue
             if (distance > tolerance(n.normalise.length)) continue
+            if (domainesLus.any { " $passage " in it && (distance > 0 || it == " VEGA SICILIA ") }) continue
             var score = n.normalise.length - 30 * distance
             if (n.normalise != "ALSACE" && mention.any { it.contains(" $passage ") }) score += 1000
             if (n.normalise in generiques) score -= 100
@@ -202,13 +217,15 @@ object Reconnaissance {
         }
         // Lettres collées, espacées ou mal lues (« SAN CERRE », « CLAIRETTE DEDIE ») : on compare sans les espaces.
         val sur = meilleur?.takeIf { meilleurScore >= 0 && it.normalise !in generiques }
-        espacesIgnores(lignesNorm.zip(lignes).filterNot { (n, brut) -> estAdresse(n, brut) }.map { it.first }, sur, meilleur != null)?.let { meilleur = it }
+        espacesIgnores(lignesNorm.zip(lignes).filterNot { (n, brut) -> estAdresse(n, brut) || domainesLus.any { it in " $n " } }.map { it.first }, sur, meilleur != null)?.let { meilleur = it }
         // « Vin jaune » est écrit en plus de l'appellation du Jura, qui ne dit pas de quel vin il s'agit.
         if ("VIN JAUNE" in lignesNorm && meilleur?.appellation?.nom in setOf("Côtes du Jura", "Arbois", "L'Étoile")) {
             BaseAppellations.toutes.firstOrNull { it.nom == "Vin Jaune" }?.let { return it }
         }
         return meilleur?.let { choisirCouleur(it.appellation, norm) }
     }
+
+    private val domainesConnus: List<String> by lazy { Producteurs.connus.map { " ${Texte.normaliser(it)} " } }
 
     private val nomsColles: List<Pair<String, Nom>> by lazy { noms.map { it.normalise.replace(" ", "") to it }.filter { it.first.length >= 7 } }
 
@@ -277,7 +294,7 @@ object Reconnaissance {
     }
 
     /** Parmi les fiches de même nom (rouge, blanc, rosé), prend la couleur indiquée sur l'étiquette. */
-    private fun choisirCouleur(trouvee: Appellation, norm: String): Appellation {
+    internal fun choisirCouleur(trouvee: Appellation, norm: String): Appellation {
         val memeNom = BaseAppellations.toutes.filter { it.nom == trouvee.nom }
         if (memeNom.size == 1) return trouvee
         return memeNom.firstOrNull { it.couleur == couleurLue(norm) }
@@ -287,7 +304,7 @@ object Reconnaissance {
     }
 
     /** La couleur écrite sur l'étiquette, ou celle des cépages cités ; null si rien ne la donne. */
-    private fun couleurLue(norm: String): Couleur? = when {
+    internal fun couleurLue(norm: String): Couleur? = when {
         motsRose.any { it in norm } -> Couleur.ROSE
         motsBlanc.any { it in norm } -> Couleur.BLANC
         motsRouge.any { it in norm } -> Couleur.ROUGE
@@ -298,7 +315,7 @@ object Reconnaissance {
     private val couleurHabituelle = mapOf(
         "Meursault" to Couleur.BLANC, "Chassagne-Montrachet" to Couleur.BLANC, "Saint-Aubin" to Couleur.BLANC,
         "Puligny-Montrachet" to Couleur.BLANC, "Vin de Savoie" to Couleur.BLANC, "Côtes de Thau" to Couleur.BLANC,
-        "Franche-Comté" to Couleur.BLANC, "Côtes de Provence" to Couleur.ROSE,
+        "Franche-Comté" to Couleur.BLANC, "Palette" to Couleur.BLANC, "Côtes de Provence" to Couleur.ROSE,
     )
 
     // La couleur écrite sur l'étiquette, en français et dans les langues des vins européens.
