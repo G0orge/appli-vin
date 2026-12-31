@@ -109,6 +109,36 @@ object VinsConnus {
         return candidats.firstOrNull { it.motsCuvee.isEmpty() && it.couleur == appellation.couleur && correspond(it, appellation) }
     }
 
+    /**
+     * L'appellation du domaine [nom] quand l'étiquette [texteNormalise] ne la donne pas : celle qui a fait son nom
+     * ([Producteurs.appellations]), sinon la seule ou presque de ses vins de la base. Null s'il en fait plusieurs, ou si le
+     * nom n'est pas sûr : on ne devine pas.
+     */
+    fun appellationDuDomaine(nom: String, texteNormalise: String): Appellation? {
+        val lu = Domaines.mots(nom).all { " $it " in texteNormalise }
+        val vraiNom = Texte.normaliser(nom).substringBefore(' ').takeIf { it in setOf("CHATEAU", "DOMAINE", "CLOS", "MAS") }
+        // « La Perrière » n'est pas Château Ferrière : un nom mal lu demande au moins le mot « Château ».
+        if (!lu && (vraiNom == null || " $vraiNom " !in texteNormalise)) return null
+        val siens = vins.filter { it.domaine == nom }
+        val emblematique = Producteurs.appellations[nom]
+        val trouvee = emblematique ?: run {
+            // « La Perle », « Horizon » : trop courants. Hors des domaines les plus connus, il faut un vrai nom, lu sans faute.
+            if (nom !in Producteurs.connus && (vraiNom == null || !lu)) return null
+            val parNom = siens.groupBy { v -> if (v.appellationSupposee) null else appellationDe(v)?.nom }
+            val (ap, vinsDuNom) = parNom.maxByOrNull { it.value.size } ?: return null
+            // Le vin qui porte le seul nom du domaine doit en être, comme au moins les trois quarts des autres.
+            if (ap == null || vinsDuNom.size * 4 < siens.size * 3 || siens.any { it.motsCuvee.isEmpty() && it !in vinsDuNom }) return null
+            ap
+        }
+        val parDefaut = Reconnaissance.choisirCouleur(BaseAppellations.toutes.first { it.nom == trouvee }, texteNormalise)
+        if (Reconnaissance.couleurLue(texteNormalise) != null) return parDefaut
+        // Couleur non lue : celle de la plupart de ses vins dans cette appellation, sinon la plus courante pour elle.
+        val couleurs = siens.filter { appellationDe(it)?.nom == trouvee }.groupBy { it.couleur }
+        val (couleur, vinsDeCetteCouleur) = couleurs.maxByOrNull { it.value.size } ?: return parDefaut
+        if (vinsDeCetteCouleur.size * 3 < couleurs.values.sumOf { it.size } * 2) return parDefaut
+        return BaseAppellations.toutes.firstOrNull { it.nom == trouvee && it.couleur == couleur } ?: parDefaut
+    }
+
     /** Un mot est-il lu dans [texte] (entouré d'espaces), à une lettre près s'il est assez long ? */
     private fun lecteur(texte: String): (String) -> Boolean {
         val mots = texte.trim().split(' ').filter { it.isNotEmpty() }
