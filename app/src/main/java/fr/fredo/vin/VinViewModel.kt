@@ -373,7 +373,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val (photo, jpeg) = withContext(Dispatchers.IO) { Photos.preparer(getApplication(), uri) }
                 _ecran.value = Ecran.Lecture(photo)
-                val lecture = LecteurEtiquette.lire(photo)
+                val lecture = LecteurEtiquette.lire(getApplication(), photo)
                 var lignes = lecture.lignes
                 val codes = lecture.codesBarres
                 // Code-barres connu d'Open Food Facts (gratuit, sans clé) : son nom passe en tête de la lecture.
@@ -415,7 +415,7 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * Relance la reconnaissance : avec une nouvelle photo (qui remplacera l'ancienne à l'enregistrement),
-     * ou, sans photo, en relisant le texte déjà lu sur l'étiquette.
+     * ou, sans nouvelle photo, en relisant celle de la fiche.
      */
     fun reidentifier(fiche: Ecran.Fiche, uri: Uri?) {
         viewModelScope.launch {
@@ -425,13 +425,13 @@ class VinViewModel(app: Application) : AndroidViewModel(app) {
                 val lignes = if (uri != null) {
                     val (photo, jpeg) = withContext(Dispatchers.IO) { Photos.preparer(getApplication(), uri) }
                     _photoChoisie.value = jpeg
-                    LecteurEtiquette.lire(photo).lignes
+                    LecteurEtiquette.lire(getApplication(), photo).lignes
                 } else {
-                    fiche.bouteille.texteLu.lines().filter { it.isNotBlank() }.ifEmpty {
-                        val octets = _photoChoisie.value ?: fiche.jpeg
-                        val image = withContext(Dispatchers.IO) { Photos.charger(octets, fiche.bouteille.photo, 1600) }
-                        image?.let { LecteurEtiquette.lire(it).lignes } ?: emptyList()
-                    }
+                    // On relit la photo : le lecteur a pu progresser depuis. L'ancien texte complète, au cas où elle vient d'Internet.
+                    val octets = _photoChoisie.value ?: fiche.jpeg
+                    val image = withContext(Dispatchers.IO) { Photos.charger(octets, fiche.bouteille.photo, 1600) }
+                    val relues = image?.let { runCatching { LecteurEtiquette.lire(getApplication(), it).lignes }.getOrNull() }.orEmpty()
+                    (relues + fiche.bouteille.texteLu.lines()).filter { it.isNotBlank() }.distinct()
                 }
                 if (lignes.isEmpty()) {
                     _infoPhoto.value = "Aucun texte à relire : reprends une photo de l'étiquette."

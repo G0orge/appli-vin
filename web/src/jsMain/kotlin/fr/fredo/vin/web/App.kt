@@ -380,13 +380,17 @@ object App {
         }
     }
 
-    /** Relit une photo (nouvelle) ou le texte déjà lu, pour la fiche en cours d'édition. */
-    suspend fun reidentifier(texteLu: String, fichier: File?, nouvellePhoto: (Blob) -> Unit): Identification? {
+    /** Relit une nouvelle photo, sinon celle de la fiche ([ancienne]) complétée par le texte déjà lu. */
+    suspend fun reidentifier(texteLu: String, ancienne: Blob?, fichier: File?, nouvellePhoto: (Blob) -> Unit): Identification? {
         val lignes = if (fichier != null) {
             val toile = Photos.preparer(fichier)
             nouvellePhoto(Photos.jpeg(toile))
             Lecteur.lire(toile)
-        } else texteLu.lines().filter { it.isNotBlank() }
+        } else {
+            // Le lecteur a pu progresser depuis. L'ancien texte complète, au cas où la photo vient d'Internet.
+            val relues = ancienne?.let { runCatching { Lecteur.lire(Photos.preparer(it)) }.getOrNull() }.orEmpty()
+            (relues + texteLu.lines()).filter { it.isNotBlank() }.distinct()
+        }
         if (lignes.isEmpty()) return null
         return Reconnaissance.identifier(lignes, annee, nomsConnus())
     }

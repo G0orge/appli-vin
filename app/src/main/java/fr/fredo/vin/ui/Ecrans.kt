@@ -888,7 +888,7 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
     // Fiche verrouillée par défaut ; une nouvelle bouteille s'ouvre directement en édition pour vérifier la lecture.
     var edition by remember(fiche) { mutableStateOf(fiche.nouvelle) }
     val nouvellePhoto = rememberPrisePhoto(vm::remplacerPhoto)
-    // Relancer l'identification : nouvelle photo, photo de la galerie, ou relecture du texte déjà lu.
+    // Relancer l'identification : nouvelle photo, photo de la galerie, ou relecture de celle de la fiche.
     val photoReidentif = rememberPrisePhoto { vm.reidentifier(fiche, it) }
     var menuReidentif by remember { mutableStateOf(false) }
     val reidentification by vm.reidentification.collectAsStateWithLifecycle()

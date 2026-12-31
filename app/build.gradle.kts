@@ -10,6 +10,8 @@ android {
 
     // Liste des vins connus (X-Wines), partagée avec l'appli web : lue au démarrage pour reconnaître domaines et cuvées.
     sourceSets.getByName("main").assets.srcDir("../vin-core/donnees")
+    // Modèles du lecteur d'étiquettes, partagés avec l'appli web (voir web/lecture/LISEZMOI.md).
+    sourceSets.getByName("main").assets.srcDir("../web/lecture")
 
     defaultConfig {
         applicationId = "fr.fredo.vin"
@@ -58,6 +60,12 @@ android {
     testOptions { unitTests.isIncludeAndroidResources = true }
 
     packaging {
+        jniLibs {
+            // Bibliothèques compressées dans l'APK : la mise à jour se télécharge plus vite.
+            useLegacyPackaging = true
+            // Anciens téléphones 32 bits : trop lents pour le nouveau lecteur, ML Kit y lit seul.
+            excludes += "lib/armeabi-v7a/libonnxruntime*.so"
+        }
         resources {
             excludes += setOf(
                 "META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*",
@@ -93,7 +101,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 
-    // Lecture du texte de l'étiquette sur le téléphone, gratuite et hors ligne (modèle intégré à l'APK).
+    // Moteur du lecteur d'étiquettes PP-OCRv6 (LecteurModeles), gratuit et hors ligne.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.31.1")
+    // Seconde lecture de l'étiquette, elle aussi gratuite et hors ligne (modèle intégré à l'APK).
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Lecture du code-barres de la contre-étiquette (gratuit, hors ligne).
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
@@ -102,6 +112,8 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16.1")
+    // Le même moteur pour ordinateur : les tests lisent une vraie image.
+    testImplementation("com.microsoft.onnxruntime:onnxruntime:1.31.1")
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
