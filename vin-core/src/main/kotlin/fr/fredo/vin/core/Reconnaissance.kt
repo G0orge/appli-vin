@@ -79,10 +79,11 @@ object Reconnaissance {
             appellation = BaseAppellations.toutes.first { it.nom == "Champagne millésimé" }
         }
         if (appellation?.nom == "Porto") appellation = typeDePorto(norm) ?: appellation
+        appellation = appellation?.let { typeDeVinDoux(it, norm) ?: blancDuMedoc(it, norm, millesime) ?: it }
         var noms = corrigerAvecConnus(lignes, candidatsProducteur(lignes, appellation), connus, VinsConnus.domaines)
         var vin = noms.take(2).firstNotNullOfOrNull { VinsConnus.trouver(it, appellation, norm) }
         val memeNom = BaseAppellations.toutes.filter { it.nom == appellation?.nom }
-        val couleurSupposee = memeNom.size > 1 && couleurLue(norm) == null
+        val couleurSupposee = memeNom.size > 1 && couleurLue(norm) == null && appellation?.couleur != Couleur.LIQUOREUX
         if (couleurSupposee) {
             // Couleur non écrite : celle du vin de la base (« Meursault » rouge de tel domaine) vaut mieux qu'une supposition.
             if (vin == null) vin = noms.take(2).firstNotNullOfOrNull { n ->
@@ -126,6 +127,30 @@ object Reconnaissance {
         }
         return BaseAppellations.toutes.firstOrNull { it.nom == nom }
     }
+
+    /**
+     * Ambré, tuilé, grenat… : le type d'un vin doux du Roussillon, souvent écrit loin du nom, change la garde et les accords.
+     * « Maury » seul désigne le rouge sec ; un type ou « vin doux naturel » en fait un vin doux.
+     */
+    private fun typeDeVinDoux(ap: Appellation, norm: String): Appellation? {
+        fun lu(vararg mots: String) = mots.any { " $it " in norm }
+        fun fiche(nom: String, couleur: Couleur = Couleur.LIQUOREUX) = BaseAppellations.toutes.first { it.nom == nom && it.couleur == couleur }
+        if (ap.nom == "Côtes Catalanes" || ap.nom == "Côte Vermeille") return if (lu("RANCIO")) fiche("Rancio sec", Couleur.BLANC) else null
+        if (ap.nom !in setOf("Rivesaltes", "Maury", "Banyuls") || (ap.nom == "Maury" && lu("MAURY SEC"))) return null
+        val banyuls = ap.nom == "Banyuls"
+        return when {
+            lu("AMBRE") -> fiche("${ap.nom} ambré")
+            lu("TUILE") || (banyuls && lu("TRADITIONNEL")) -> fiche(if (banyuls) "Banyuls traditionnel" else "${ap.nom} tuilé")
+            lu("GRENAT", "RIMAGE") -> fiche(if (banyuls) "Banyuls rimage" else "${ap.nom} grenat")
+            lu("VIN DOUX NATUREL", "HORS D AGE") -> fiche(ap.nom)
+            else -> null
+        }
+    }
+
+    /** Le Médoc n'a droit au blanc que depuis le millésime 2025. */
+    private fun blancDuMedoc(ap: Appellation, norm: String, millesime: Int?): Appellation? =
+        if (ap.nom == "Médoc" && (millesime ?: 0) >= 2025 && couleurLue(norm) == Couleur.BLANC)
+            BaseAppellations.toutes.first { it.nom == "Médoc blanc" } else null
 
     /** [lignes] : les mêmes textes ligne par ligne, pour préférer un nom seul sur sa ligne à un mot d'une phrase. */
     fun trouverAppellation(texteNormalise: String, lignes: List<String> = listOf(texteNormalise)): Appellation? {

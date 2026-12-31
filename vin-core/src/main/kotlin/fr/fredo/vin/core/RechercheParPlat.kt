@@ -10,7 +10,10 @@ import fr.fredo.vin.core.Styles.BLANC_RHONE
 import fr.fredo.vin.core.Styles.BLANC_SUD
 import fr.fredo.vin.core.Styles.EFFERVESCENT
 import fr.fredo.vin.core.Styles.LIQUOREUX
+import fr.fredo.vin.core.Styles.MUSCAT_DOUX
 import fr.fredo.vin.core.Styles.MUTE
+import fr.fredo.vin.core.Styles.MUTE_GRENAT
+import fr.fredo.vin.core.Styles.MUTE_OXYDATIF
 import fr.fredo.vin.core.Styles.ROSE
 import fr.fredo.vin.core.Styles.ROSE_GASTRO
 import fr.fredo.vin.core.Styles.ROUGE_BORDEAUX_GARDE
@@ -68,16 +71,16 @@ object RechercheParPlat {
             ROUGE_BORDEAUX_GARDE, ROUGE_RHONE_SUD, ROUGE_RHONE_NORD, ROUGE_ESPAGNE, ROUGE_LANGUEDOC, ROUGE_MEDITERRANEE),
         f("Gibier à poil", "gibier, chevreuil, sanglier, biche, cerf, lievre, marcassin, venaison",
             "Chair puissante et sauces corsées : un rouge de caractère, idéalement avec quelques années de bouteille.",
-            ROUGE_RHONE_NORD, ROUGE_BOURGOGNE_GARDE, ROUGE_SUD_OUEST, ROUGE_ITALIE_GARDE, ROUGE_BORDEAUX_GARDE),
+            ROUGE_RHONE_NORD, ROUGE_BOURGOGNE_GARDE, ROUGE_SUD_OUEST, ROUGE_ITALIE_GARDE, ROUGE_BORDEAUX_GARDE, MUTE_OXYDATIF),
         f("Gibier à plume", "faisan, perdreau, perdrix, pigeon, caille, becasse, colvert, palombe, canard sauvage",
             "Chair fine et goûteuse : un pinot noir ou un bordeaux évolué, aux arômes de sous-bois.",
             ROUGE_BOURGOGNE_GARDE, ROUGE_BORDEAUX_GARDE, ROUGE_BORDEAUX_MERLOT, ROUGE_RHONE_NORD),
         f("Canard", "canard, magret, confit, aiguillettes, canette, parmentier de canard, canard a l orange, canard aux cerises, pommes sarladaises, cassoulet au canard",
             "Le gras du canard demande des tanins : Sud-Ouest pour le confit, merlot pour les sauces aux fruits.",
-            ROUGE_SUD_OUEST, ROUGE_BORDEAUX_MERLOT, ROUGE_RHONE_SUD, ROUGE_BOURGOGNE_GARDE),
+            ROUGE_SUD_OUEST, ROUGE_BORDEAUX_MERLOT, ROUGE_RHONE_SUD, ROUGE_BOURGOGNE_GARDE, MUTE_OXYDATIF),
         f("Foie gras", "foie gras, foie gras poele, terrine de foie gras",
             "Froid : un liquoreux pas trop sucré ou un blanc aromatique. Poêlé : un rouge tannique du Sud-Ouest marche aussi.",
-            LIQUOREUX, BLANC_AROMATIQUE, EFFERVESCENT, ROUGE_SUD_OUEST),
+            LIQUOREUX, BLANC_AROMATIQUE, EFFERVESCENT, ROUGE_SUD_OUEST, MUTE_OXYDATIF, MUSCAT_DOUX),
         f("Abats", "rognons, ris de veau, foie de veau, tete de veau, langue, tripes, andouillette, boudin noir, andouille, boudin, gesier",
             "Goût franc et texture riche : un vin avec de la fraîcheur pour ne pas alourdir.",
             ROUGE_PINOT_LEGER, ROUGE_LOIRE, ROUGE_RHONE_NORD, BLANC_BOURGOGNE),
@@ -161,7 +164,7 @@ object RechercheParPlat {
         f("Cuisine chinoise", "chinois, chinoise, canard laque, porc laque, aigre doux, porc au caramel, poulet aux noix de cajou, riz cantonais, dim sum, bao, raviolis vapeur, wonton, sichuan, mapo tofu, nouilles sautees",
             "Sucré-salé et laqué : un blanc aromatique ou un riesling. Le canard laqué aime aussi un pinot noir léger ; " +
                 "le Sichuan pimenté veut un vin frais et peu alcoolisé.",
-            BLANC_AROMATIQUE, BLANC_ALSACE_SEC, ROUGE_PINOT_LEGER, EFFERVESCENT, ROSE),
+            BLANC_AROMATIQUE, BLANC_ALSACE_SEC, ROUGE_PINOT_LEGER, EFFERVESCENT, ROSE, MUTE_OXYDATIF),
         f("Cuisine thaïe et vietnamienne", "thai, thaie, thailandais, vietnamien, pad thai, curry vert, curry rouge, tom yum, tom kha, bo bun, pho, nems, rouleaux de printemps, banh mi, lait de coco, larb, tigre qui pleure, rouleau de printemps",
             "Citronnelle, coriandre, piment et lait de coco : un blanc aromatique, un riesling ou un chenin demi-sec. " +
                 "Évitez le boisé et les tanins, que le piment rend amers.",
@@ -178,13 +181,13 @@ object RechercheParPlat {
             BLANC_AROMATIQUE, BLANC_ALSACE_SEC, BLANC_MINERAL, ROSE),
         f("Cuisine indienne et currys", "curry, indien, tandoori, biryani, tikka, massala, korma, dahl, naan, butter chicken, vindaloo, samoussa",
             "Les épices apaisées par un vin aromatique, légèrement moelleux ; éviter l'alcool et les tanins forts.",
-            BLANC_AROMATIQUE, BLANC_RHONE, ROSE_GASTRO, LIQUOREUX),
+            BLANC_AROMATIQUE, BLANC_RHONE, ROSE_GASTRO, LIQUOREUX, MUTE_OXYDATIF),
         f("Cuisine créole et antillaise", "creole, antillais, antillaise, reunionnais, rougail, colombo, carry, boudin creole, boudin antillais, poulet boucane, accras, rougail saucisse",
             "Épices douces, piment et tomate : un vin fruité et frais, sans tanins, ou un blanc aromatique.",
             ROSE_GASTRO, BLANC_AROMATIQUE, ROUGE_PINOT_LEGER, ROUGE_RHONE_SUD),
         f("Cuisine orientale", "tajine, couscous, pastilla, mezze, houmous, falafel, kefta, libanais, marocain, taboule, chakchouka, shakshuka, shawarma, harira, brick a l oeuf, brick au thon, feuille de vigne",
             "Épices douces et fruits secs : un rouge solaire et fruité, ou un rosé de gastronomie.",
-            ROUGE_RHONE_SUD, ROSE_GASTRO, ROUGE_LANGUEDOC, BLANC_AROMATIQUE, ROUGE_MEDITERRANEE),
+            ROUGE_RHONE_SUD, ROSE_GASTRO, ROUGE_LANGUEDOC, BLANC_AROMATIQUE, ROUGE_MEDITERRANEE, MUTE_OXYDATIF),
         f("Plats épicés", "epice, epicee, chili, mexicain, tacos, piment, fajitas, burritos, cajun, chili con carne, guacamole, enchilada, quesadilla, nachos",
             "Le piment amplifie l'alcool et les tanins : choisir un vin fruité, frais et pas trop fort.",
             ROUGE_NOUVEAU_MONDE, BLANC_AROMATIQUE, ROSE_GASTRO, ROUGE_ESPAGNE),
@@ -231,7 +234,7 @@ object RechercheParPlat {
             BLANC_MINERAL, BLANC_LOIRE_CHENIN, ROUGE_LOIRE, BLANC_SUD),
         f("Fromages bleus", "roquefort, bleu, fourme, stilton, gorgonzola, bleu d auvergne",
             "Le sel et la force du bleu demandent du sucre : un sauternes ou un porto, accord d'opposition.",
-            LIQUOREUX, MUTE),
+            LIQUOREUX, MUTE, MUTE_OXYDATIF, MUTE_GRENAT, MUSCAT_DOUX),
         f("Fromages à croûte lavée", "munster, epoisses, maroilles, langres, livarot, pont l eveque, mont d or, vacherin, reblochon",
             "Fromages puissants qui écrasent les rouges : un blanc aromatique, un vieux bourgogne pour les régionaux.",
             BLANC_AROMATIQUE, ROUGE_BOURGOGNE_GARDE, BLANC_ALSACE_SEC, BLANC_BOURGOGNE),
@@ -244,22 +247,22 @@ object RechercheParPlat {
         // ---------------------------------------------------------------- Desserts
         f("Desserts aux fruits", "dessert, tarte, fruits, pomme, abricot, poire, tatin, crumble, clafoutis, peche, mirabelle, coing, salade de fruits, poire au vin",
             "Le vin doit être au moins aussi sucré que le dessert, sinon il paraît aigre.",
-            LIQUOREUX, EFFERVESCENT, BLANC_AROMATIQUE, BLANC_LOIRE_CHENIN),
+            LIQUOREUX, EFFERVESCENT, BLANC_AROMATIQUE, BLANC_LOIRE_CHENIN, MUSCAT_DOUX, MUTE_OXYDATIF),
         f("Fruits rouges", "fraise, framboise, fruits rouges, cerise, charlotte, fraisier, soupe de fruits rouges",
             "Un champagne rosé ou un vin doux naturel rouge, pour le fruit et la fraîcheur.",
-            EFFERVESCENT, MUTE),
+            EFFERVESCENT, MUTE, MUTE_GRENAT),
         f("Desserts aux agrumes", "tarte au citron, citron, orange, agrumes, crepe suzette, pamplemousse, crepes suzette",
             "L'acidité du dessert veut un liquoreux qui a lui-même de la vivacité (Jurançon, Loire, Sauternes jeune).",
-            LIQUOREUX, BLANC_LOIRE_CHENIN, EFFERVESCENT),
+            LIQUOREUX, BLANC_LOIRE_CHENIN, EFFERVESCENT, MUSCAT_DOUX),
         f("Desserts crémeux et pâtisseries", "creme brulee, creme caramel, flan, ile flottante, tiramisu, millefeuille, eclair, paris brest, gateau, galette des rois, macaron, buche, pain perdu, brioche, riz au lait, panna cotta, profiterole, cheesecake, gaufre, crepe, beignet, churros, cannele, kouign amann, baba au rhum, far breton, madeleine, saint honore, baklava, glace, sorbet, omelette norvegienne",
             "Vanille, caramel et beurre : un liquoreux ou un vin muté tuilé.",
-            LIQUOREUX, MUTE, EFFERVESCENT),
+            LIQUOREUX, MUTE, MUTE_OXYDATIF, EFFERVESCENT, MUSCAT_DOUX),
         f("Chocolat", "chocolat, fondant, brownie, mousse au chocolat, moelleux au chocolat, foret noire",
             "Le chocolat noir écrase presque tous les vins ; seuls les vins mutés (Banyuls, Maury, porto) lui tiennent tête.",
-            MUTE),
+            MUTE, MUTE_GRENAT, MUTE_OXYDATIF),
         f("Fruits secs et noix", "noix, noisette, amande, fruits secs, figue, datte, nougat, pain d epice",
             "Les notes de fruits secs des vins oxydatifs et mutés.",
-            MUTE, LIQUOREUX),
+            MUTE, MUTE_OXYDATIF, LIQUOREUX),
         // ---------------------------------------------------------------- Apéritif et fêtes
         f("Apéritif", "aperitif, apero, gougere, amuse bouche, toast, chips, olives, cacahuetes, feuillete, verrines",
             "Un vin léger qui ouvre l'appétit : des bulles ou un blanc sec, jamais un vin lourd.",
@@ -463,6 +466,7 @@ internal object Proximite {
             ROUGE_SUD_OUEST to Profil(Sorte.ROUGE, 4), ROUGE_NOUVEAU_MONDE to Profil(Sorte.ROUGE, 4), ROUGE_ITALIE_GARDE to Profil(Sorte.ROUGE, 4),
             ROUGE_BORDEAUX_GARDE to Profil(Sorte.ROUGE, 5),
             LIQUOREUX to Profil(Sorte.DOUX, 4), MUTE to Profil(Sorte.DOUX, 5),
+            MUTE_OXYDATIF to Profil(Sorte.DOUX, 5), MUTE_GRENAT to Profil(Sorte.DOUX, 5), MUSCAT_DOUX to Profil(Sorte.DOUX, 4),
             ROUGE_MEDITERRANEE to Profil(Sorte.ROUGE, 4), VIN_SOUS_VOILE to Profil(Sorte.BLANC, 3),
         )
     }

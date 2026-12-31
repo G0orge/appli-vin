@@ -12,6 +12,10 @@ import fr.fredo.vin.core.Styles.BLANC_SUD
 import fr.fredo.vin.core.Styles.EFFERVESCENT as BULLES
 import fr.fredo.vin.core.Styles.LIQUOREUX as DOUX
 import fr.fredo.vin.core.Styles.MUTE
+import fr.fredo.vin.core.Styles.MUSCAT_DOUX
+import fr.fredo.vin.core.Styles.MUTE_GRENAT
+import fr.fredo.vin.core.Styles.MUTE_OXYDATIF
+import fr.fredo.vin.core.Styles.VIN_SOUS_VOILE
 import fr.fredo.vin.core.Styles.ROSE as ROSE_SEC
 import fr.fredo.vin.core.Styles.ROSE_GASTRO
 import fr.fredo.vin.core.Styles.ROUGE_BORDEAUX_GARDE
@@ -37,13 +41,13 @@ object BaseAppellations {
     private fun ap(
         nom: String, region: String, couleur: Couleur, cepages: String,
         debut: Int, apogeeDebut: Int, apogeeFin: Int, fin: Int, style: Style,
-        vararg alias: String, pays: String = "France",
+        vararg alias: String, pays: String = "France", sansAnnee: Boolean = false,
     ) = Appellation(
         id = Texte.normaliser("$nom ${couleur.name}").replace(' ', '-'),
         nom = nom, region = region, pays = pays, couleur = couleur,
         cepages = cepages.split(",").map { it.trim() },
         debut = debut, apogeeDebut = apogeeDebut, apogeeFin = apogeeFin, fin = fin,
-        style = style, alias = alias.toList(),
+        style = style, alias = alias.toList(), sansAnnee = sansAnnee,
     )
 
     // Compositions typiques (fourchettes habituelles ; chaque domaine fait son propre assemblage).
@@ -87,7 +91,7 @@ object BaseAppellations {
         ap("Côtes de Bordeaux", "Bordeaux", ROUGE, MERLOT_CF, 1, 3, 6, 10, ROUGE_BORDEAUX_SIMPLE),
         ap("Bordeaux Supérieur", "Bordeaux", ROUGE, MERLOT_CS, 2, 3, 7, 10, ROUGE_BORDEAUX_SIMPLE),
         ap("Bordeaux", "Bordeaux", ROUGE, MERLOT_CS, 1, 2, 5, 8, ROUGE_BORDEAUX_SIMPLE),
-        ap("Bordeaux", "Bordeaux", BLANC, SAUV_SEM, 0, 1, 3, 5, BLANC_BORDEAUX),
+        ap("Bordeaux", "Bordeaux", BLANC, SAUV_SEM, 0, 1, 3, 5, BLANC_BORDEAUX, "Pavillon Blanc du Château Margaux"),
         ap("Bordeaux", "Bordeaux", ROSE, "Merlot 50-80 %, Cabernet franc et sauvignon 20-50 %", 0, 0, 1, 2, ROSE_SEC),
         ap("Entre-Deux-Mers", "Bordeaux", BLANC, SAUV_SEM, 0, 1, 3, 4, BLANC_MINERAL),
         ap("Sauternes", "Bordeaux", LIQUOREUX, SEM_SAUV, 5, 10, 30, 50, DOUX),
@@ -263,9 +267,23 @@ object BaseAppellations {
         ap("Picpoul de Pinet", "Languedoc", BLANC, "Picpoul", 0, 0, 2, 3, BLANC_MINERAL),
         ap("Collioure", "Roussillon", ROUGE, "Grenache, Syrah, Mourvèdre", 2, 3, 8, 12, ROUGE_LANGUEDOC),
         ap("Côtes du Roussillon", "Roussillon", ROUGE, "Grenache, Carignan, Syrah", 1, 3, 6, 10, ROUGE_LANGUEDOC),
-        ap("Banyuls", "Roussillon", LIQUOREUX, "Grenache", 2, 5, 20, 40, MUTE),
-        ap("Maury", "Roussillon", LIQUOREUX, "Grenache", 2, 5, 20, 40, MUTE),
-        ap("Rivesaltes", "Roussillon", LIQUOREUX, "Grenache, Muscat", 2, 5, 20, 40, MUTE),
+        // Vins doux naturels : la fiche au nom seul sert quand l'étiquette ne dit pas le type (voir Reconnaissance.typeDeVinDoux).
+        // Ambrés et tuilés, élevés à l'air, sont vendus prêts et tiennent des décennies ; les grenats, mis en bouteille tôt, moins.
+        ap("Banyuls", "Roussillon", LIQUOREUX, "Grenache", 2, 5, 30, 50, MUTE, sansAnnee = true),
+        ap("Banyuls ambré", "Roussillon", LIQUOREUX, "Grenache blanc, Grenache gris, Macabeu, Malvoisie du Roussillon", 3, 3, 45, 60, MUTE_OXYDATIF, sansAnnee = true),
+        ap("Banyuls traditionnel", "Roussillon", LIQUOREUX, "Grenache noir, Grenache gris", 3, 3, 45, 60, MUTE_OXYDATIF, "Banyuls tuilé", sansAnnee = true),
+        ap("Banyuls rimage", "Roussillon", LIQUOREUX, "Grenache noir", 1, 3, 15, 25, MUTE_GRENAT),
+        ap("Maury", "Roussillon", LIQUOREUX, "Grenache", 2, 5, 30, 50, MUTE, sansAnnee = true),
+        ap("Maury ambré", "Roussillon", LIQUOREUX, "Grenache blanc, Grenache gris, Macabeu", 3, 3, 45, 60, MUTE_OXYDATIF, sansAnnee = true),
+        ap("Maury tuilé", "Roussillon", LIQUOREUX, "Grenache noir", 3, 3, 50, 65, MUTE_OXYDATIF, sansAnnee = true),
+        ap("Maury grenat", "Roussillon", LIQUOREUX, "Grenache noir", 1, 3, 20, 30, MUTE_GRENAT),
+        ap("Rivesaltes", "Roussillon", LIQUOREUX, "Grenache, Macabeu, Malvoisie du Roussillon", 2, 5, 30, 50, MUTE, sansAnnee = true),
+        ap("Rivesaltes ambré", "Roussillon", LIQUOREUX, "Grenache blanc, Grenache gris, Macabeu, Malvoisie du Roussillon", 3, 3, 60, 80, MUTE_OXYDATIF, sansAnnee = true),
+        ap("Rivesaltes tuilé", "Roussillon", LIQUOREUX, "Grenache noir 50 % min., Grenache gris, Grenache blanc", 3, 3, 45, 60, MUTE_OXYDATIF, sansAnnee = true),
+        ap("Rivesaltes grenat", "Roussillon", LIQUOREUX, "Grenache noir 75 % min.", 1, 2, 12, 20, MUTE_GRENAT),
+        ap("Rancio sec", "Roussillon", BLANC, "Macabeu, Grenache, Carignan", 5, 5, 45, 60, VIN_SOUS_VOILE, "Vin de rancio", sansAnnee = true),
+        // Blancs du Médoc : appellation ouverte à partir du millésime 2025 (bordeaux blancs auparavant).
+        ap("Médoc blanc", "Bordeaux", BLANC, SAUV_SEM, 1, 2, 7, 10, BLANC_BORDEAUX),
         ap("Pays d'Oc", "Languedoc", ROUGE, "Cépages variés", 1, 2, 5, 7, ROUGE_LANGUEDOC, "IGP Pays d'Oc", "Vin de Pays d'Oc"),
 
         // ---------------- Provence & Corse ----------------
@@ -569,7 +587,7 @@ object BaseAppellations {
         ap("Ajaccio", "Corse", ROSE, "Sciaccarellu", 0, 0, 1, 2, ROSE_SEC),
         ap("Ajaccio", "Corse", BLANC, "Vermentinu", 0, 1, 3, 5, BLANC_SUD),
         ap("Patrimonio", "Corse", ROSE, "Niellucciu", 0, 0, 1, 2, ROSE_SEC),
-        ap("Muscat du Cap Corse", "Corse", LIQUOREUX, "Muscat à petits grains", 0, 1, 5, 10, MUTE),
+        ap("Muscat du Cap Corse", "Corse", LIQUOREUX, "Muscat à petits grains", 0, 1, 5, 10, MUSCAT_DOUX),
 
         // ---------------- Languedoc ----------------
         ap("La Clape", "Languedoc", ROUGE, "Syrah, Grenache, Mourvèdre", 2, 4, 10, 15, ROUGE_LANGUEDOC),
@@ -591,10 +609,10 @@ object BaseAppellations {
         ap("Limoux", "Languedoc", ROUGE, "Merlot, Malbec, Pinot noir", 1, 3, 7, 10, ROUGE_LANGUEDOC),
         ap("Crémant de Limoux", "Languedoc", EFFERVESCENT, "Chardonnay, Chenin, Mauzac, Pinot noir", 0, 1, 3, 4, BULLES),
         ap("Clairette du Languedoc", "Languedoc", BLANC, "Clairette", 0, 1, 3, 5, BLANC_SUD),
-        ap("Muscat de Frontignan", "Languedoc", LIQUOREUX, "Muscat à petits grains", 0, 1, 5, 10, MUTE, "Frontignan", "Muscat de Frontignan vin doux naturel"),
-        ap("Muscat de Lunel", "Languedoc", LIQUOREUX, "Muscat à petits grains", 0, 1, 4, 8, MUTE),
-        ap("Muscat de Mireval", "Languedoc", LIQUOREUX, "Muscat à petits grains", 0, 1, 4, 8, MUTE),
-        ap("Muscat de Saint-Jean-de-Minervois", "Languedoc", LIQUOREUX, "Muscat à petits grains", 0, 1, 4, 8, MUTE, "Muscat de St-Jean-de-Minervois"),
+        ap("Muscat de Frontignan", "Languedoc", LIQUOREUX, "Muscat à petits grains", 0, 1, 5, 10, MUSCAT_DOUX, "Frontignan", "Muscat de Frontignan vin doux naturel"),
+        ap("Muscat de Lunel", "Languedoc", LIQUOREUX, "Muscat à petits grains", 0, 1, 4, 8, MUSCAT_DOUX),
+        ap("Muscat de Mireval", "Languedoc", LIQUOREUX, "Muscat à petits grains", 0, 1, 4, 8, MUSCAT_DOUX),
+        ap("Muscat de Saint-Jean-de-Minervois", "Languedoc", LIQUOREUX, "Muscat à petits grains", 0, 1, 4, 8, MUSCAT_DOUX, "Muscat de St-Jean-de-Minervois"),
 
         // ---------------- Roussillon ----------------
         ap("Côtes du Roussillon Villages", "Roussillon", ROUGE, "Grenache, Carignan, Syrah, Mourvèdre", 2, 3, 8, 12, ROUGE_LANGUEDOC,
@@ -604,8 +622,8 @@ object BaseAppellations {
         ap("Collioure", "Roussillon", BLANC, "Grenache blanc, Grenache gris", 1, 2, 5, 8, BLANC_SUD),
         ap("Collioure", "Roussillon", ROSE, "Grenache, Mourvèdre, Syrah", 0, 0, 1, 3, ROSE_GASTRO),
         ap("Maury", "Roussillon", ROUGE, "Grenache, Syrah, Carignan", 2, 4, 10, 15, ROUGE_LANGUEDOC, "Maury sec"),
-        ap("Banyuls Grand Cru", "Roussillon", LIQUOREUX, "Grenache 75 % min.", 5, 10, 30, 50, MUTE),
-        ap("Muscat de Rivesaltes", "Roussillon", LIQUOREUX, "Muscat à petits grains, Muscat d'Alexandrie", 0, 1, 4, 8, MUTE),
+        ap("Banyuls Grand Cru", "Roussillon", LIQUOREUX, "Grenache 75 % min.", 3, 5, 35, 55, MUTE_OXYDATIF, sansAnnee = true),
+        ap("Muscat de Rivesaltes", "Roussillon", LIQUOREUX, "Muscat à petits grains, Muscat d'Alexandrie", 0, 1, 4, 8, MUSCAT_DOUX),
         ap("Grand Roussillon", "Roussillon", LIQUOREUX, "Grenache, Macabeu, Malvoisie", 2, 5, 20, 30, MUTE),
 
         // ---------------- Sud-Ouest ----------------
