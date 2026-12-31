@@ -111,6 +111,24 @@ class VinsConnusTest {
     }
 
     @Test
+    fun `une faute de plus est admise si l'appellation est celle du domaine`() {
+        VinsConnus.charger("Château Bois-Fleuret\t\tR\tMédoc\t\t")
+        assertEquals("Château Bois-Fleuret", Reconnaissance.identifier(listOf("CHÂTEAU Bois-Fleurd", "MÉDOC"), annee).producteur)
+        assertEquals("CHÂTEAU Bois-Fleurd", Reconnaissance.identifier(listOf("CHÂTEAU Bois-Fleurd", "MARGAUX"), annee).producteur)
+    }
+
+    @Test
+    fun `relancer l'identification ne remplace pas un nom corrige par une lecture brute`() {
+        val texte = "Buis-Flrd\nCHÂTEAU\nMÉDOC 2020"
+        val id = Reconnaissance.identifier(texte.lines(), annee)
+        assertEquals("Buis-Flrd", id.producteur)
+        assertEquals("Château Bois-Fleuret", id.nomApresRelecture("Château Bois-Fleuret", texte))
+        assertEquals("Buis-Flrd", id.nomApresRelecture("", texte))
+        val reconnu = Reconnaissance.identifier(listOf("CHÂTEAU PALMER", "MARGAUX"), annee)
+        assertEquals("Château Palmer", reconnu.nomApresRelecture("Mon vin", texte))
+    }
+
+    @Test
     fun `un cepage seul improbable pour un assemblage n'est pas repris`() {
         val pagodes = VinsConnus.vins.first { it.cuvee == "Pagodes de Cos" }
         assertNull(VinsConnus.cepagesPourFiche(pagodes, BaseAppellations.toutes.first { it.nom == "Saint-Estèphe" }))
