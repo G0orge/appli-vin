@@ -69,7 +69,9 @@ object VinsConnus {
 
     /** Ajoute les cuvées de [DegustationsRvf] ; celles déjà connues sont précisées (cépages) et gardent leur degré. */
     private fun completer(xwines: List<VinConnu>): List<VinConnu> {
-        fun cle(v: VinConnu) = listOf(v.domaine, v.couleur, v.appellationNormalisee, v.motsCuvee.toSet())
+        // X-Wines répète souvent l'appellation dans la cuvée (« Les Cailloux Châteauneuf-du-Pape Blanc »).
+        fun cle(v: VinConnu) = listOf(v.domaine, v.couleur, v.appellationNormalisee,
+            v.motsCuvee.toSet() - v.appellationNormalisee.split(' ').toSet() - "TRADITION")
         val ajouts = DegustationsRvf.toutes.associateTo(LinkedHashMap()) { cle(it.vin) to it.vin }
         val noms = ajouts.values.map { it.domaine }.toSet()
         val precises = xwines.map { v ->

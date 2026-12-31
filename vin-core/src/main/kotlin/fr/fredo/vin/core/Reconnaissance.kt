@@ -79,7 +79,7 @@ object Reconnaissance {
             appellation = BaseAppellations.toutes.first { it.nom == "Champagne millésimé" }
         }
         if (appellation?.nom == "Porto") appellation = typeDePorto(norm) ?: appellation
-        appellation = appellation?.let { typeDeVinDoux(it, norm) ?: blancDuMedoc(it, norm, millesime) ?: it }
+        appellation = appellation?.let { typeDeVinDoux(it, norm) ?: blancDuMedoc(it, norm, millesime) ?: grandCruAlsace(it, norm, lignes) ?: it }
         var noms = corrigerAvecConnus(lignes, candidatsProducteur(lignes, appellation), connus, VinsConnus.domaines)
         var vin = noms.take(2).firstNotNullOfOrNull { VinsConnus.trouver(it, appellation, norm) }
         val memeNom = BaseAppellations.toutes.filter { it.nom == appellation?.nom }
@@ -151,6 +151,22 @@ object Reconnaissance {
     private fun blancDuMedoc(ap: Appellation, norm: String, millesime: Int?): Appellation? =
         if (ap.nom == "Médoc" && (millesime ?: 0) >= 2025 && couleurLue(norm) == Couleur.BLANC)
             BaseAppellations.toutes.first { it.nom == "Médoc blanc" } else null
+
+    /**
+     * Le riesling d'un Grand cru d'Alsace a sa fiche (garde plus longue). L'étiquette écrit « Grand Cru », le cépage et le lieu-dit
+     * séparément : « Alsace Grand Cru » avec riesling pour seul cépage, ou « Riesling » avec « Grand Cru Brand » sur une ligne courte.
+     */
+    private fun grandCruAlsace(ap: Appellation, norm: String, lignes: List<String>): Appellation? {
+        fun fiche(nom: String) = BaseAppellations.toutes.first { it.nom == nom }
+        val riesling = " RIESLING " in norm && AUTRES_CEPAGES_ALSACE.none { " $it " in norm }
+        if (ap.nom == "Alsace Grand Cru") return if (riesling) fiche("Alsace Grand Cru Riesling") else null
+        if (ap.region != "Alsace" || ap.couleur != Couleur.BLANC || ap.nom == "Alsace Grand Cru Riesling") return null
+        // Une phrase (« nos parcelles voisines du Grand Cru Brand ») ne dit rien du vin lui-même.
+        val courtes = lignes.map { Texte.normaliser(it) }.filter { it.count { c -> c == ' ' } < 7 }.joinToString(" ", " ", " ")
+        if (!GrandsCrusAlsace.annonce(courtes)) return null
+        return if (riesling) fiche("Alsace Grand Cru Riesling") else fiche("Alsace Grand Cru").takeIf { " RIESLING " !in norm }
+    }
+    private val AUTRES_CEPAGES_ALSACE = listOf("GEWURZTRAMINER", "GEWURZ", "PINOT", "MUSCAT", "SYLVANER")
 
     /** [lignes] : les mêmes textes ligne par ligne, pour préférer un nom seul sur sa ligne à un mot d'une phrase. */
     fun trouverAppellation(texteNormalise: String, lignes: List<String> = listOf(texteNormalise)): Appellation? {
