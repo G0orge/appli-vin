@@ -22,9 +22,11 @@ class VinConnu(
     val nePasDeduire: Boolean = false,
 ) {
     internal val motsDomaine: Set<String> = Domaines.mots(domaine)
+    /** Avec les mots courants : « Clos du Cellier aux Moines », du Domaine du Cellier aux Moines, ne se distingue que par « Clos ». */
+    private val nomComplet: Set<String> = Texte.normaliser(domaine).split(' ').toSet()
     /** Mots qui distinguent la cuvée sur l'étiquette (« CHEMIN », « MOSCOU »). */
     internal val motsCuvee: List<String> = Texte.normaliser(cuvee).split(' ')
-        .filter { it.length >= 3 && it !in VinsConnus.motsSansValeur && it !in motsDomaine }
+        .filter { it.length >= 3 && it !in VinsConnus.motsSansValeur && it !in nomComplet }
     internal val appellationNormalisee: String = Texte.normaliser(appellation)
 
     override fun toString() = "$domaine${if (cuvee.isNotEmpty()) " — $cuvee" else ""} ($appellation)"
@@ -67,7 +69,8 @@ object VinsConnus {
         }.toList()
         vins = if (xwines.isEmpty()) xwines else completer(xwines)
         // « Cave L'Étoile » (Banyuls) prendrait la place du domaine sur les étiquettes de L'Étoile, dans le Jura.
-        domaines = vins.map { it.domaine }.distinct() - "Cave L'Étoile"
+        // « Clos Saint-Jacques » est un cru de Gevrey et de Rully avant d'être un domaine.
+        domaines = vins.map { it.domaine }.distinct() - setOf("Cave L'Étoile", "Domaine Saint-Jacques")
         nomsDesDomaines = domaines.toSet()
     }
 
@@ -90,6 +93,7 @@ object VinsConnus {
     /** Même logique que [Domaines.memeDomaine], avec les mots déjà calculés. */
     private fun memeDomaine(a: Set<String>, b: Set<String>): Boolean {
         if (a.isEmpty() || b.isEmpty()) return false
+        if (a == b) return true // « Domaine Mia » : court, mais complet.
         val (court, long) = if (a.size <= b.size) a to b else b to a
         return court.sumOf { it.length } >= 4 && long.containsAll(court)
     }
@@ -162,7 +166,7 @@ object VinsConnus {
     /** Le vin dont la cuvée, au nom assez long, est lue en entier et n'existe que dans un seul domaine. */
     internal fun parCuvee(texteNormalise: String, appellation: Appellation?): VinConnu? {
         val lu = lecteur(" " + texteNormalise.trim() + " ")
-        val trouves = vins.filter { v -> v.motsCuvee.size >= 2 && v.motsCuvee.sumOf { it.length } >= 12 &&
+        val trouves = vins.filter { v -> (!v.nePasDeduire || v.assemblage) && v.motsCuvee.size >= 2 && v.motsCuvee.sumOf { it.length } >= 12 &&
             v.motsCuvee.none(Reconnaissance::motDEtiquette) && v.motsCuvee.all(lu) && compatible(v, appellation) }
         return trouves.firstOrNull()?.takeIf { v -> trouves.all { it.domaine == v.domaine } }
     }

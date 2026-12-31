@@ -7,6 +7,7 @@ import fr.fredo.vin.core.BaseAppellations
 import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.ConseilGarde
+import fr.fredo.vin.core.CoteChalonnaise
 import fr.fredo.vin.core.Couleur
 import fr.fredo.vin.core.DegustationsRvf
 import fr.fredo.vin.core.GrandsCrusAlsace
@@ -209,7 +210,7 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
         add("h4", null, "Le vin")
         if (ap != null) {
             add("p", null, "${ap.nom} ${(couleurVin ?: ap.couleur).libelle.lowercase()} (${ap.region}). ${styleVin?.nom}. ${styleVin?.gout?.bouche.orEmpty()}")
-            GrandsCrusAlsace.presentation(enCours)?.let { add("p", null, it) }
+            (GrandsCrusAlsace.presentation(enCours) ?: CoteChalonnaise.presentation(enCours))?.let { add("p", null, it) }
             conseil?.let { add("p", "petit", it.explication) }
         } else add("p", "petit", "Choisis l'appellation pour obtenir la description.")
         add("h4", null, "La vinification")

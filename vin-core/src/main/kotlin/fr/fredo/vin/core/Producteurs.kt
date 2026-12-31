@@ -57,7 +57,7 @@ object Producteurs {
         "Maison Louis Latour", "Maison Albert Bichot", "Maison Chanson", "Maison Joseph Faiveley",
         "Domaine Jean-Marc Boillot", "Domaine Henri Gouges", "Domaine Michel Gros", "Domaine Anne Gros",
         "Domaine Jacques Prieur", "Domaine Tollot-Beaut", "Domaine Chandon de Briailles",
-        "Domaine Michel Juillot", "Domaine Faiveley Mercurey", "Domaine Jacqueson", "Domaine A. et P. de Villaine",
+        "Aline Beauné", "Domaine Michel Juillot", "Domaine Faiveley Mercurey", "Domaine Jacqueson", "Domaine A. et P. de Villaine",
         "Château de Chamirey", "Château de Rully", "Domaine Bruno Lorenzon", "Domaine Jean-Marc Brocard",
         "Domaine Laroche", "La Chablisienne", "Château de la Maltroye", "Château de Meursault", "Château de Pommard",
         "Château de Santenay", "Château Fuissé", "Domaine Ferret", "Domaine Jean Grivot", "Domaine Hudelot-Noëllat",
