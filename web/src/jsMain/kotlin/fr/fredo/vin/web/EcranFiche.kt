@@ -475,7 +475,7 @@ private fun reidentifier(f: EtatFiche, fichier: org.w3c.files.File?) {
         f.info = null
         App.rafraichir()
         try {
-            val id = App.reidentifier(f.texteLu, fichier) { f.photoChoisie = it }
+            val id = App.reidentifier(f.texteLu, f.photoChoisie ?: f.jpeg ?: f.bouteille.photo?.let { Stockage.photo(it) }, fichier) { f.photoChoisie = it }
             if (id == null) f.info = "Aucun texte à relire : reprends une photo de l'étiquette."
             else {
                 f.producteur = id.nomApresRelecture(f.producteur, f.texteLu)

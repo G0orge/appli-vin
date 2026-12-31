@@ -2,7 +2,7 @@
 
 Modèles « small » de [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR) (licence Apache 2.0, voir
 `LICENSE-PaddleOCR.txt`) : `detection.onnx` trouve les lignes de texte, `lecture.onnx` les lit avec les lettres de
-`caracteres.txt`.
+`caracteres.txt`. L'appli Android utilise ces mêmes fichiers (`LecteurModeles.kt`).
 
 Les poids sont arrondis sur 8 bits par `outils/alleger_modeles.py` (31 Mo → 8 Mo) puis remis en nombres à virgule au
 chargement : même vitesse, et autant d'étiquettes reconnues lors des essais. Originaux (SHA-256) :

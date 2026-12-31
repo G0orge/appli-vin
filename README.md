@@ -2,7 +2,7 @@
 
 Application **gratuite et hors ligne** pour gérer sa cave à vin, sur Android et sur iPhone ([appli web installable](web/README.md)) :
 
-1. **Scanner l'étiquette** : le texte est lu sur le téléphone (ML Kit de Google, sans Internet, sans clé, sans abonnement).
+1. **Scanner l'étiquette** : le texte est lu sur le téléphone (modèles libres PP-OCRv6, complétés sur Android par ML Kit de Google, sans Internet, sans clé, sans abonnement).
 2. **Identifier la bouteille** : domaine, appellation, couleur et millésime, reconnus grâce à une base de plus de 950 appellations (France, Europe, États-Unis) et d'une liste d'environ 9 000 domaines français, intégrées à l'appli. Tout reste modifiable à la main.
 3. **Savoir quand l'ouvrir** : trop jeune (et combien d'années attendre), prêt, à son apogée, à boire vite.
    L'appli signale les vins qui arrivent à leur apogée ou qu'il faut boire bientôt : en haut de Ma cave et, sur Android, par une notification même quand elle est fermée.
@@ -28,7 +28,7 @@ Une demande de fusion vers `sans-cle-et-cave` lance tous les tests sans rien pub
 
 - `vin-core/` : logique pure Kotlin, testée sans Android : base d'appellations (`BaseAppellations.kt`), familles d'accords (`Styles.kt`, `Gouts.kt`), recherche par plat (`RechercheParPlat.kt`), reconnaissance du texte (`Reconnaissance.kt`, `Producteurs.kt`), calcul de garde (`Garde.kt`), tri de la cave (`Cave.kt`), casiers et places (`Casiers.kt`), dessin et animation de la cave en 3D (`Cave3D.kt`).
 - `web/` : la même appli pour iPhone, qui compile `vin-core` en JavaScript.
-- `app/` : application Android (Jetpack Compose) : appareil photo, lecture ML Kit, écrans cave, fiche, mets & vins et statistiques, sauvegarde locale, mise à jour depuis GitHub.
+- `app/` : application Android (Jetpack Compose) : appareil photo, lecture de l'étiquette, écrans cave, fiche, mets & vins et statistiques, sauvegarde locale, mise à jour depuis GitHub.
 
 Tests, tous lancés par la CI :
 
