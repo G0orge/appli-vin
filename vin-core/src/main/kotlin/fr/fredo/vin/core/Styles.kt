@@ -397,6 +397,54 @@ object Styles {
         "14-16", "Carafer les Vintage pour enlever le dépôt.",
     )
 
+    val MUTE_OXYDATIF = Style(
+        "Vin doux naturel ambré ou tuilé (Rivesaltes, Maury, Banyuls)",
+        listOf(
+            a("Foie gras, chutney de mangue ou d'échalotes", "Le vin a digéré son sucre : il équilibre le gras sans l'alourdir."),
+            a("Lièvre à la royale, civet", "Cacao, café et épices du vin face à la sauce la plus corsée."),
+            a("Canard laqué, canard à l'orange", "Le laqué et l'écorce d'orange se retrouvent dans le vin."),
+            a("Tajine de poulet au citron confit ou aux abricots", "Fruits confits et épices douces des deux côtés."),
+            a("Porc aux épices, porc au caramel", "Le sucré-salé répond aux notes de caramel de l'élevage."),
+            a("Curry et cuisine indienne", "Noix et épices du vin prolongent le curry."),
+            a("Fourme d'Ambert et vieux comté", "Le sucre contre le sel, la noix avec la noix."),
+            a("Tarte Tatin, tarte aux abricots", "Fruits cuits et caramel, comme dans le verre."),
+            a("Opéra, tiramisu", "Le café et le cacao du vin prolongent le dessert."),
+            a("Anchois et fruits secs à l'apéritif", "L'accord catalan, pour les plus vieux."),
+        ),
+        listOf("Poissons délicats", "Crudités et salades vinaigrées"),
+        "12-14", "Pas besoin de carafer ; ouvrir une heure avant. Une fois ouverte, la bouteille se garde plusieurs semaines.",
+    )
+    val MUTE_GRENAT = Style(
+        "Vin doux naturel grenat ou rimage (Maury, Banyuls, Rivesaltes)",
+        listOf(
+            a("Fondant au chocolat noir", "Fruit noir et tanins doux face au cacao."),
+            a("Forêt-noire", "Cerise et chocolat, dans l'assiette et dans le verre."),
+            a("Soupe de fruits rouges", "Le vin a le même fruit que le dessert."),
+            a("Agneau de sept heures aux pruneaux", "Viande fondante et fruit confit, tanins encore présents."),
+            a("Rôti de porc aux pruneaux", "Le fruit du vin prolonge celui de la sauce."),
+            a("Viande grillée, confit de tomate", "Le sucré de la tomate confite fait le lien."),
+            a("Cuisine du Sichuan", "Le sucre apaise le piment."),
+            a("Roquefort et fromages bleus", "Le sucre contre le sel."),
+        ),
+        listOf("Poissons", "Plats légers"),
+        "14-16", "Carafer 30 min les plus jeunes. Une fois ouverte, la bouteille se boit en une à deux semaines.",
+    )
+    val MUSCAT_DOUX = Style(
+        "Muscat doux naturel (Rivesaltes, Frontignan, Cap Corse)",
+        listOf(
+            a("Tarte au citron, salade d'oranges", "Les agrumes du vin répondent à ceux du dessert."),
+            a("Tarte aux abricots ou aux pêches", "Fruit frais et parfumé des deux côtés."),
+            a("Melon", "L'entrée classique du Midi."),
+            a("Roquefort et gorgonzola", "Le sucre contre le sel."),
+            a("Foie gras", "Pour les amateurs de vins très parfumés, en petite quantité."),
+            a("Tajine de poulet au citron confit", "Surtout avec un muscat de quelques années."),
+            a("Homard rôti, lotte à l'armoricaine", "Accord audacieux, avec un muscat évolué et peu sucré en bouche."),
+            a("Taboulé aux agrumes et à la menthe", "Menthe et agrumes se retrouvent dans le vin."),
+        ),
+        listOf("Viandes rouges", "Chocolat noir"),
+        "8-10", "Pas besoin de carafer.",
+    )
+
     val ROUGE_MEDITERRANEE = Style(
         "Rouge solaire du Sud de l'Europe (primitivo, nero d'avola, touriga, agiorgitiko)",
         listOf(
@@ -413,7 +461,7 @@ object Styles {
         "16-18", "Carafer 1 h les cuvées concentrées.",
     )
     val VIN_SOUS_VOILE = Style(
-        "Vin sec sous voile ou oxydatif (fino, manzanilla, amontillado)",
+        "Vin sec sous voile ou oxydatif (fino, amontillado, rancio sec)",
         listOf(
             a("Jambon ibérique (jamón)", "L'accord andalou : le sel du jambon et la salinité du fino."),
             a("Amandes salées et olives", "L'apéritif espagnol par excellence."),
@@ -425,7 +473,7 @@ object Styles {
             a("Champignons et morilles (amontillado)", "Notes boisées et oxydatives pour le sous-bois."),
         ),
         listOf("Desserts sucrés", "Viandes rouges en sauce"),
-        "7-9 (fino, manzanilla), 12-14 (amontillado, oloroso)",
+        "7-9 (fino, manzanilla), 12-14 (amontillado, oloroso, rancio sec)",
         "Pas besoin de carafer. Une fois ouverte, la bouteille de fino se boit en quelques jours.",
     )
 
@@ -435,7 +483,7 @@ object Styles {
             ROUGE_RHONE_NORD, ROUGE_RHONE_SUD, ROUGE_SUD_OUEST, ROUGE_LOIRE, ROUGE_LANGUEDOC, ROUGE_ITALIE_GARDE,
             ROUGE_ESPAGNE, ROUGE_NOUVEAU_MONDE, BLANC_BOURGOGNE, BLANC_MINERAL, BLANC_BORDEAUX, BLANC_RHONE,
             BLANC_ALSACE_SEC, BLANC_AROMATIQUE, BLANC_LOIRE_CHENIN, BLANC_SUD, ROSE, ROSE_GASTRO, EFFERVESCENT,
-            LIQUOREUX, MUTE, ROUGE_MEDITERRANEE, VIN_SOUS_VOILE,
+            LIQUOREUX, MUTE, MUTE_OXYDATIF, MUTE_GRENAT, MUSCAT_DOUX, ROUGE_MEDITERRANEE, VIN_SOUS_VOILE,
         )
     }
 }

@@ -14,6 +14,8 @@ class VinConnu(
     val degre: String,
     /** La base ne donne que la région du domaine : l'appellation en est la plus courante, à vérifier. */
     val appellationSupposee: Boolean = false,
+    /** Cépages relevés cuvée par cuvée : repris tels quels, sans contrôle de vraisemblance. */
+    val cepagesSurs: Boolean = false,
 ) {
     internal val motsDomaine: Set<String> = Domaines.mots(domaine)
     /** Mots qui distinguent la cuvée sur l'étiquette (« CHEMIN », « MOSCOU »). */
@@ -26,7 +28,7 @@ class VinConnu(
 
 /**
  * Les ~23 000 vins français de X-Wines (~9 000 domaines) : leurs noms corrigent la lecture de l'étiquette,
- * et la cuvée reconnue préremplit la fiche (cépages, degré).
+ * et la cuvée reconnue préremplit la fiche (cépages, degré). S'y ajoutent les cuvées de [DegustationsRvf].
  * Le fichier (vin-core/donnees/vins-connus.tsv) est chargé par chaque appli au démarrage avec [charger].
  */
 object VinsConnus {
@@ -52,15 +54,30 @@ object VinsConnus {
 
     /** Charge le contenu du fichier vins-connus.tsv (un texte vide décharge la base). */
     fun charger(texte: String) {
-        vins = texte.lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }.mapNotNull { l ->
+        val xwines = texte.lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }.mapNotNull { l ->
             val c = l.split('\t')
             if (c.size < 6 || c[0].isBlank()) null
             else VinConnu(c[0].trim(), c[1].trim(), couleur(c[2].trim()), c[3].trim().removePrefix("~"),
                 c[4].split(',').map { it.trim() }.filter { it.isNotEmpty() }, c[5].trim(),
                 appellationSupposee = c[3].trim().startsWith("~"))
         }.toList()
-        domaines = vins.map { it.domaine }.distinct()
+        vins = if (xwines.isEmpty()) xwines else completer(xwines)
+        // « Cave L'Étoile » (Banyuls) prendrait la place du domaine sur les étiquettes de L'Étoile, dans le Jura.
+        domaines = vins.map { it.domaine }.distinct() - "Cave L'Étoile"
         nomsDesDomaines = domaines.toSet()
+    }
+
+    /** Ajoute les cuvées de [DegustationsRvf] ; celles déjà connues sont précisées (cépages) et gardent leur degré. */
+    private fun completer(xwines: List<VinConnu>): List<VinConnu> {
+        fun cle(v: VinConnu) = listOf(v.domaine, v.couleur, v.appellationNormalisee, v.motsCuvee.toSet())
+        val ajouts = DegustationsRvf.toutes.associateTo(LinkedHashMap()) { cle(it.vin) to it.vin }
+        val noms = ajouts.values.map { it.domaine }.toSet()
+        val precises = xwines.map { v ->
+            val plus = (if (v.domaine in noms) ajouts.remove(cle(v)) else null) ?: return@map v
+            VinConnu(v.domaine, v.cuvee, v.couleur, plus.appellation, plus.cepages.ifEmpty { v.cepages }, v.degre,
+                cepagesSurs = plus.cepages.isNotEmpty())
+        }
+        return precises + ajouts.values
     }
 
     /** Même logique que [Domaines.memeDomaine], avec les mots déjà calculés. */
@@ -178,6 +195,7 @@ object VinsConnus {
         if (vin.cepages.isEmpty()) return null
         val liste = vin.cepages.joinToString(", ")
         if (appellation == null) return null
+        if (vin.cepagesSurs) return liste
         val typique = " " + Texte.normaliser(appellation.cepages.joinToString(" ")) + " "
         if (" VARIES " in typique) return liste
         fun autorise(c: String): Boolean {

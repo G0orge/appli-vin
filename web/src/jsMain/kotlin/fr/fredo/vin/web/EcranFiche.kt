@@ -8,6 +8,7 @@ import fr.fredo.vin.core.BouteilleCave
 import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.ConseilGarde
 import fr.fredo.vin.core.Couleur
+import fr.fredo.vin.core.DegustationsRvf
 import fr.fredo.vin.core.Domaines
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.StatutGarde
@@ -189,6 +190,8 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
     if (enCours.boireDes == null || enCours.boireAvant == null) {
         enCours.infoMillesime?.let { contenu.add("p", "petit discret", it.phrase) }
     }
+    val conseilsRvf = DegustationsRvf.conseils(enCours)
+    conseilsRvf?.garde?.let { contenu.add("p", "petit discret", "Cette cuvée : $it D'après ${DegustationsRvf.SOURCE}.") }
     conseil?.let { courbeApogee(contenu, it, f.annee ?: enCours.boireDes ?: annee, annee) }
 
     carteDegustations(contenu, f.bouteille)
@@ -255,6 +258,12 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
             add("p", "petit", "Description typique de l'appellation, pas propre à ce domaine.")
         }
         contenu.carte("Les accords mets et vins", ouverteAuDepart = false) {
+            if (conseilsRvf != null && conseilsRvf.accords.isNotEmpty()) {
+                add("h4", null, "Pour cette cuvée")
+                conseilsRvf.accords.forEach { add("p", "gras", "• $it") }
+                add("p", "petit", "D'après ${DegustationsRvf.SOURCE}.")
+                add("h4", null, "Pour ce type de vin")
+            }
             ap.style.accords.forEach {
                 add("p", "gras", "• ${it.plat}")
                 add("p", "petit", it.pourquoi)

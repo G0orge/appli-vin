@@ -67,6 +67,7 @@ import fr.fredo.vin.core.Cave
 import fr.fredo.vin.core.RechercheInternet
 import fr.fredo.vin.core.ConseilGarde
 import fr.fredo.vin.core.Couleur
+import fr.fredo.vin.core.DegustationsRvf
 import fr.fredo.vin.core.Domaines
 import fr.fredo.vin.core.Garde
 import fr.fredo.vin.core.RechercheParPlat
@@ -1167,6 +1168,11 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                     Text(info.phrase, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            val conseilsRvf = remember(enCours) { DegustationsRvf.conseils(enCours) }
+            conseilsRvf?.garde?.let {
+                Text("Cette cuvée : $it D'après ${DegustationsRvf.SOURCE}.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             conseilBouteille?.let { c -> CourbeApogee(c, annee ?: enCours.boireDes ?: vm.anneeCourante, vm.anneeCourante) }
             CarteDegustations(fiche.bouteille) { vm.annulerDerniereSortie(fiche.bouteille.id) }
 
@@ -1227,6 +1233,12 @@ private fun EcranFiche(vm: VinViewModel, fiche: Ecran.Fiche) {
                 }
 
                 Carte("Les accords mets et vins", ouverteAuDepart = false) {
+                    if (conseilsRvf != null && conseilsRvf.accords.isNotEmpty()) {
+                        SousTitre("Pour cette cuvée")
+                        conseilsRvf.accords.forEach { Text("• $it", fontWeight = FontWeight.SemiBold) }
+                        Text("D'après ${DegustationsRvf.SOURCE}.", style = MaterialTheme.typography.bodySmall)
+                        SousTitre("Pour ce type de vin")
+                    }
                     ap.style.accords.forEach {
                         Text("• ${it.plat}", fontWeight = FontWeight.SemiBold)
                         Text(it.pourquoi, style = MaterialTheme.typography.bodySmall)
