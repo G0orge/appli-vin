@@ -12,6 +12,7 @@ import fr.fredo.vin.core.DegustationsRvf
 import fr.fredo.vin.core.GrandsCrusAlsace
 import fr.fredo.vin.core.Domaines
 import fr.fredo.vin.core.Garde
+import fr.fredo.vin.core.PrixPrimeurs
 import fr.fredo.vin.core.StatutGarde
 import fr.fredo.vin.core.gout
 import fr.fredo.vin.core.robeAttendue
@@ -192,7 +193,8 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
         enCours.infoMillesime?.let { contenu.add("p", "petit discret", it.phrase) }
     }
     val conseilsRvf = DegustationsRvf.conseils(enCours)
-    conseilsRvf?.garde?.let { contenu.add("p", "petit discret", "Cette cuvée : $it D'après ${conseilsRvf.source}.") }
+    conseilsRvf?.garde?.let { contenu.add("p", "petit discret", "${conseilsRvf.sujet} : $it D'après ${conseilsRvf.source}.") }
+    PrixPrimeurs.phrase(enCours)?.let { contenu.add("p", "petit discret", it) }
     conseil?.let { courbeApogee(contenu, it, f.annee ?: enCours.boireDes ?: annee, annee) }
 
     carteDegustations(contenu, f.bouteille)
@@ -201,11 +203,12 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
     val ap = f.appellation
     val evolue = conseil?.statut in setOf(StatutGarde.APOGEE, StatutGarde.DECLIN, StatutGarde.PASSE)
     val couleurVin = f.couleurVin
+    val styleVin = enCours.style
 
     contenu.carte("Les détails", ouverteAuDepart = false) {
         add("h4", null, "Le vin")
         if (ap != null) {
-            add("p", null, "${ap.nom} ${(couleurVin ?: ap.couleur).libelle.lowercase()} (${ap.region}). ${ap.style.nom}. ${ap.style.gout?.bouche.orEmpty()}")
+            add("p", null, "${ap.nom} ${(couleurVin ?: ap.couleur).libelle.lowercase()} (${ap.region}). ${styleVin?.nom}. ${styleVin?.gout?.bouche.orEmpty()}")
             GrandsCrusAlsace.presentation(enCours)?.let { add("p", null, it) }
             conseil?.let { add("p", "petit", it.explication) }
         } else add("p", "petit", "Choisis l'appellation pour obtenir la description.")
@@ -222,12 +225,12 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
             "Millésime" to (f.annee?.toString() ?: "—"),
             "Pays" to (ap?.pays ?: "—"),
             "Région" to (ap?.region ?: "—"),
-            "Type" to (ap?.style?.nom ?: "—"),
+            "Type" to (styleVin?.nom ?: "—"),
             "Couleur" to (couleurVin?.libelle ?: "—"),
             "Appellation" to (ap?.nom ?: "—"),
             "Cépage" to f.cepagesPerso.ifBlank { ap?.composition ?: "—" },
-            "Température" to (ap?.let { "À servir entre ${it.style.temperature.replace("-", " et ")} °C" } ?: "—"),
-            "Carafage" to (ap?.style?.carafage ?: "—"),
+            "Température" to (styleVin?.let { "À servir entre ${it.temperature.replace("-", " et ")} °C" } ?: "—"),
+            "Carafage" to (styleVin?.carafage ?: "—"),
             "Garde" to (conseil?.let { c ->
                 if (c.boireAPartirDe != null && c.boireAvant != null) "De ${c.boireAPartirDe} à ${c.boireAvant} (idéal ${c.apogee?.first}–${c.apogee?.last})"
                 else "${ap?.debut}–${ap?.fin} ans après le millésime"
@@ -243,11 +246,11 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
         }
     }
 
-    if (ap != null) {
-        val gout = ap.style.gout
+    if (ap != null && styleVin != null) {
+        val gout = styleVin.gout
         contenu.carte("La dégustation", ouverteAuDepart = false) {
             add("h4", null, "L'œil")
-            add("p", null, robeAttendue(couleurVin ?: ap.couleur, evolue))
+            add("p", null, robeAttendue(couleurVin ?: ap.couleur, evolue, styleVin))
             if (gout != null) {
                 add("h4", null, "Le nez")
                 add("p", null,
@@ -266,11 +269,11 @@ fun ecranFiche(contenu: HTMLElement, f: EtatFiche) {
                 add("p", "petit", "D'après ${conseilsRvf.source}.")
                 add("h4", null, "Pour ce type de vin")
             }
-            ap.style.accords.forEach {
+            styleVin.accords.forEach {
                 add("p", "gras", "• ${it.plat}")
                 add("p", "petit", it.pourquoi)
             }
-            if (ap.style.aEviter.isNotEmpty()) add("p", "petit", "À éviter : ${ap.style.aEviter.joinToString(", ")}")
+            if (styleVin.aEviter.isNotEmpty()) add("p", "petit", "À éviter : ${styleVin.aEviter.joinToString(", ")}")
         }
     }
 

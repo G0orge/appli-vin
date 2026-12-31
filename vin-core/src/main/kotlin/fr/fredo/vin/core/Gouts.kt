@@ -54,6 +54,8 @@ object Gouts {
                 "notes pétrolées (riesling), miel, fumé", "Sec à légèrement tendre, acidité vive, très pur."),
             BLANC_AROMATIQUE to g("litchi, rose, raisin frais, épices douces, mangue",
                 "fruits confits, miel", "Très parfumé, rond, souvent légèrement doux."),
+            BLANC_MACERATION to g("écorce d'orange, abricot sec, épices, thé",
+                "noix, miel, fruits secs", "Sec, avec une légère prise tannique et des amers."),
             BLANC_LOIRE_CHENIN to g("pomme, coing, poire, tilleul, miel d'acacia",
                 "cire, miel, fruits secs, camomille", "Acidité tranchante enrobée de rondeur ; sec à demi-sec."),
             BLANC_SUD to g("agrumes, fruits blancs, fleurs, fenouil, herbes de Provence",
@@ -87,7 +89,7 @@ object Gouts {
 val Style.gout: Gout? get() = Gouts.pour(this)
 
 /** Robe attendue (l'œil), selon la couleur et l'âge du vin. */
-fun robeAttendue(couleur: Couleur, evolue: Boolean): String = when (couleur) {
+fun robeAttendue(couleur: Couleur, evolue: Boolean, style: Style? = null): String = if (style == Styles.BLANC_MACERATION) "Doré soutenu à orangé, parfois trouble." else when (couleur) {
     Couleur.ROUGE -> if (evolue) "Rouge grenat, reflets tuilés à orangés sur le bord du verre." else "Rouge rubis à pourpre, brillant, reflets violacés."
     Couleur.BLANC -> if (evolue) "Jaune doré à vieil or, brillant." else "Jaune pâle, reflets verts, limpide."
     Couleur.ROSE -> "Rose pâle à saumoné, brillant."

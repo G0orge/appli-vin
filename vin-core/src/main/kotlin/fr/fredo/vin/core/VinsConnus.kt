@@ -16,6 +16,10 @@ class VinConnu(
     val appellationSupposee: Boolean = false,
     /** Cépages relevés cuvée par cuvée : repris tels quels, sans contrôle de vraisemblance. */
     val cepagesSurs: Boolean = false,
+    /** Alsace de plusieurs cépages : ceux que cite l'étiquette ne font pas son appellation. */
+    val assemblage: Boolean = false,
+    /** Un vin parmi d'autres du domaine, relevé dans une revue : il ne dit rien de l'appellation des autres. */
+    val nePasDeduire: Boolean = false,
 ) {
     internal val motsDomaine: Set<String> = Domaines.mots(domaine)
     /** Mots qui distinguent la cuvée sur l'étiquette (« CHEMIN », « MOSCOU »). */
@@ -72,14 +76,15 @@ object VinsConnus {
         // X-Wines répète souvent l'appellation dans la cuvée (« Les Cailloux Châteauneuf-du-Pape Blanc »).
         fun cle(v: VinConnu) = listOf(v.domaine, v.couleur, v.appellationNormalisee,
             v.motsCuvee.toSet() - v.appellationNormalisee.split(' ').toSet() - "TRADITION")
-        val ajouts = DegustationsRvf.toutes.associateTo(LinkedHashMap()) { cle(it.vin) to it.vin }
+        val ajouts = DegustationsRvf.toutes.filter { !it.nomCourant }.associateTo(LinkedHashMap()) { cle(it.vin) to it.vin }
         val noms = ajouts.values.map { it.domaine }.toSet()
         val precises = xwines.map { v ->
             val plus = (if (v.domaine in noms) ajouts.remove(cle(v)) else null) ?: return@map v
             VinConnu(v.domaine, v.cuvee, v.couleur, plus.appellation, plus.cepages.ifEmpty { v.cepages }, v.degre,
-                cepagesSurs = plus.cepages.isNotEmpty())
+                cepagesSurs = plus.cepages.isNotEmpty(), assemblage = plus.assemblage)
         }
-        return precises + ajouts.values
+        val tous = precises + ajouts.values
+        return tous + GrandsBordeaux.nouveaux(tous.mapTo(HashSet()) { it.domaine })
     }
 
     /** Même logique que [Domaines.memeDomaine], avec les mots déjà calculés. */
@@ -101,7 +106,8 @@ object VinsConnus {
         val texte = " " + texteNormalise.trim() + " " + Texte.normaliser(producteur) + " "
         val lu = lecteur(texte)
         val cuvee = candidats.filter { it.motsCuvee.isNotEmpty() && it.motsCuvee.all(lu) && compatible(it, appellation) }
-            .maxWithOrNull(compareBy<VinConnu> { it.motsCuvee.sumOf { m -> m.length } }
+            .maxWithOrNull(compareBy<VinConnu> { it.assemblage } // « Mosaïque » l'emporte sur les cépages cités avec elle.
+                .thenBy { it.motsCuvee.sumOf { m -> m.length } }
                 .thenBy { if (appellation != null && it.couleur == appellation.couleur) 1 else 0 }
                 .thenBy { if (appellation != null && correspond(it, appellation)) 1 else 0 })
         if (cuvee != null) return cuvee
@@ -119,7 +125,7 @@ object VinsConnus {
         val vraiNom = Texte.normaliser(nom).substringBefore(' ').takeIf { it in setOf("CHATEAU", "DOMAINE", "CLOS", "MAS") }
         // « La Perrière » n'est pas Château Ferrière : un nom mal lu demande au moins le mot « Château ».
         if (!lu && (vraiNom == null || " $vraiNom " !in texteNormalise)) return null
-        val siens = vins.filter { it.domaine == nom }
+        val siens = vins.filter { it.domaine == nom && !it.nePasDeduire }
         val emblematique = Producteurs.appellations[nom]
         val trouvee = emblematique ?: run {
             // « La Perle », « Horizon » : trop courants. Hors des domaines les plus connus, il faut un vrai nom, lu sans faute.

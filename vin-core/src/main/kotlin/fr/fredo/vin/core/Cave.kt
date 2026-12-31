@@ -43,12 +43,15 @@ data class BouteilleCave(
     /** Couleur affichée : celle corrigée à la main, sinon celle de l'appellation. */
     val couleur: Couleur? get() = couleurPerso ?: appellation?.couleur
 
+    /** Style du vin : celui de l'appellation, sauf cuvée connue pour être autrement (alsace moelleux, vin orange…). */
+    val style: Style? get() = DegustationsRvf.style(this) ?: appellation?.style
+
     /**
      * Garde de la bouteille : la fenêtre saisie par l'utilisateur passe avant celle de l'appellation.
      * S'il n'a saisi qu'une des deux années, l'autre vient de l'appellation.
      */
     fun conseil(anneeCourante: Int): ConseilGarde? {
-        val base = appellation?.let {
+        val base = appellation?.let { DegustationsRvf.avecGarde(this, it) }?.let {
             Garde.conseil(it, millesime, anneeCourante,
                 Garde.facteurContenance(contenance) * (if (secondVin) Garde.FACTEUR_SECOND_VIN else 1.0) *
                     Millesimes.facteur(it, millesime))
