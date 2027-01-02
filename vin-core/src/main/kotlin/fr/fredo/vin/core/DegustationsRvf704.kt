@@ -3,7 +3,7 @@ package fr.fredo.vin.core
 /** La Revue du vin de France n° 704 (p. 86 à 95) : la Côte chalonnaise. Voir [DegustationsRvf]. */
 internal object DegustationsRvf704 {
     // Appellation seule sur sa ligne, puis ses vins : couleur | domaine | cuvée | millésime goûté | garde (pour ce millésime ; « + » : bien plus longue que celle de l'appellation)
-    // « Champ la Dame » : note imprimée en rouge, mais le texte de la revue parle d'un blanc.
+    // « Champ la Dame » : la revue écrit « ce blanc », mais sa note est imprimée en rouge et le domaine le vend en rouge.
     const val DONNEES = """
 Bouzeron
 B|Domaine de Villaine||2024|+Une grande bouteille vers 2036.
@@ -37,7 +37,7 @@ R|Domaine Ragot|Les Grands Prétans|2024|A besoin de temps pour s'harmoniser.
 B|Domaine Desvignes|En Chenèves|2024|
 B|Domaine Desvignes|Les Grandes Vignes|2024|Laissez-le prendre un peu d'âge.
 B|Domaine Ragot|Teppe des Chenèves|2024|
-B|Domaine Desvignes|Champ la Dame|2024|
+R|Domaine Desvignes|Champ la Dame|2024|
 Rully
 B|Domaine Vincent Dureuil-Janthial|Le Meix Cadot Vieilles Vignes|2024|Tarde un peu à se livrer.
 B|Domaine Vincent Dureuil-Janthial|Grésigny Vieilles Vignes|2024|
